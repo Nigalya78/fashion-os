@@ -3,8 +3,8 @@
   "globalEnv": ["DATABASE_URL", "BETTER_AUTH_SECRET", "ROOT_DOMAIN", "STOREFRONT_PORT", "DASHBOARD_URL", "ADMIN_URL"],
   "tasks": {
     "generate": { "cache": false },
-    "dev": { "cache": false, "persistent": true, "dependsOn": ["^generate"] },
-    "build": { "dependsOn": ["^generate"], "outputs": [".next/**", "!.next/cache/**"] },
-    "typecheck": { "dependsOn": ["^generate"] }
+    "dev": { "cache": false, "persistent": true, "dependsOn": ["^generate", "@fashionos/db#generate"] },
+    "build": { "dependsOn": ["^generate", "@fashionos/db#generate"], "outputs": [".next/**", "!.next/cache/**"] },
+    "typecheck": { "dependsOn": ["^generate", "@fashionos/db#generate"] }
   }
 }

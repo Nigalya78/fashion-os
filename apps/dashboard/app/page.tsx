@@ -43,7 +43,7 @@ export default async function Home() {
               </ul>
             )}
           </Card>
-          <NewStoreForm />
+          <NewStoreForm host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />
         </div>
       </main>
     </>

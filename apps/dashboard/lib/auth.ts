@@ -19,7 +19,9 @@ export function getAuth() {
 
 /** Cached per request: a layout and its page share one session lookup. */
 export const requireUser = cache(async () => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // Awaited first: it stops `next build` here, before anything needs the database.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) redirect("/sign-in");
   return session.user;
 });

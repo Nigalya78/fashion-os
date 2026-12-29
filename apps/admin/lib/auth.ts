@@ -18,7 +18,9 @@ export function getAuth() {
 
 /** Call at the top of every admin page and action. */
 export async function requirePlatformAdmin() {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // Awaited first: it stops `next build` here, before anything needs the database.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) redirect("/sign-in");
   const user = await getDb().user.findUnique({ where: { id: session.user.id } });
   if (!user?.isPlatformAdmin) notFound();

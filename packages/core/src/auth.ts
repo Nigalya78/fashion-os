@@ -22,6 +22,15 @@ export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOpti
     // The sign-up endpoint can be called directly, so the name is checked here too.
     databaseHooks: {
       user: {
+        update: {
+          // /update-user is public to any signed-in user, so names are checked here too.
+          before: async (user) => {
+            if (user.name === undefined) return;
+            const name = personName.safeParse(user.name);
+            if (!name.success) throw new APIError("BAD_REQUEST", { message: name.error.issues[0]?.message });
+            return { data: { ...user, name: name.data } };
+          },
+        },
         create: {
           before: async (user) => {
             const name = personName.safeParse(user.name);

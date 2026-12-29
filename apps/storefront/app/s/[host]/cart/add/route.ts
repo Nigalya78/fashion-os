@@ -1,11 +1,15 @@
 import { addToCart } from "@fashionos/core";
 import { readCart, writeCart } from "@/lib/cart";
-import { isSameOrigin, readForm, seeOther, storeForRequest } from "@/lib/request";
+import { rateLimiter } from "@/lib/rate-limit";
+import { clientIp, isSameOrigin, readForm, seeOther, storeForRequest } from "@/lib/request";
+
+const allow = rateLimiter(20, 60_000);
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
   const [form, store] = await Promise.all([readForm(request), storeForRequest(request)]);
   if (!form || !store || store.status === "PAUSED") return new Response("Bad request", { status: 400 });
+  if (!allow(`${store.id}:${clientIp(request)}`)) return new Response("Too many requests. Wait a minute.", { status: 429 });
 
   const variantId = String(form.get("variantId") ?? "").slice(0, 40);
   if (!variantId) return seeOther("/cart");

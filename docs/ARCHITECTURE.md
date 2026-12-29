@@ -74,6 +74,7 @@ audit entries, or make anyone a platform admin.
 - `OrderItem` copies title and price, so old orders survive edits.
 - Stock cannot go below zero (database check). Checkout will use a conditional `UPDATE`.
 - Plan limits are rows in `Plan`, with per-shop `planOverrides`. Seeding never overwrites them.
+- An account can own one shop; each shop has its own plan.
 - The first 50 shops get the founding plan and a price locked for 12 months. An advisory lock
   stops two sign-ups taking the last place.
 
@@ -97,6 +98,6 @@ subdomains need the brand domain on Vercel nameservers.
 
 - No email verification or password reset.
 - Admin app has no two-step login. **Do not deploy it until it does.**
-- Rate limiting is only Better Auth's in-memory default; Upstash is still to be added.
-- Only baseline security headers; no full Content-Security-Policy.
-- No caching yet: every storefront request reads the database.
+- Rate limits (login, cart, checkout) are counted per server instance; Upstash is still to be added.
+- The Content-Security-Policy still allows inline scripts, which Next.js needs without nonces.
+- Caching is a 30-second per-instance cache of listings and categories; product pages are not cached.

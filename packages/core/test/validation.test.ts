@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rateLimiter } from "../../../apps/storefront/lib/rate-limit";
 import { ttlCache } from "../../../apps/storefront/lib/ttl-cache";
 import { addressSchema, fieldErrors, personName } from "../src/validation";
 
@@ -31,5 +32,13 @@ describe("browsing cache", () => {
     expect(await cached("bad", load)).toBe(3);
     await cached("c", load);
     expect(await cached("a", load)).toBe(5);
+  });
+});
+
+describe("rate limit", () => {
+  it("blocks past the limit, per key, until the window ends", () => {
+    const allow = rateLimiter(2, 1000);
+    expect([allow("a", 0), allow("a", 1), allow("a", 2), allow("b", 3)]).toEqual([true, true, false, true]);
+    expect(allow("a", 1001)).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import { getDb } from "@fashionos/db";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 
 let instance: ReturnType<typeof createAuth> | undefined;
 
@@ -16,8 +17,8 @@ export function getAuth() {
   return instance;
 }
 
-/** Call at the top of every admin page and action. */
-export async function requirePlatformAdmin() {
+/** Call at the top of every admin page and action. One lookup per request, however often it is called. */
+export const requirePlatformAdmin = cache(async () => {
   // Awaited first: it stops `next build` here, before anything needs the database.
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
@@ -25,4 +26,4 @@ export async function requirePlatformAdmin() {
   const user = await getDb().user.findUnique({ where: { id: session.user.id } });
   if (!user?.isPlatformAdmin) notFound();
   return user;
-}
+});

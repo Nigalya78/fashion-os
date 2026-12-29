@@ -17,7 +17,15 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     withStore(store.id, async (tx) => [
       await tx.product.count({ where: { status: { not: "ARCHIVED" } } }),
       await tx.order.count({ where: { status: "CONFIRMED" } }),
-      await tx.order.aggregate({ where: { status: { not: "CANCELLED" } }, _sum: { totalPaise: true }, _count: true }),
+      // Recent orders only, so this stays quick however long the shop has traded.
+      await tx.order.aggregate({
+        where: {
+          status: { in: ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] },
+          createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) },
+        },
+        _sum: { totalPaise: true },
+        _count: true,
+      }),
     ] as const),
     listOrders(store.id, undefined, 5),
   ]);
@@ -33,7 +41,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Orders to pack" value={newOrders} detail="New cash on delivery orders" />
-        <Stat label="Order value" value={formatPaise(sales._sum.totalPaise ?? 0)} detail={`${sales._count} ${sales._count === 1 ? "order" : "orders"}, not counting cancelled`} />
+        <Stat label="Order value, last 30 days" value={formatPaise(sales._sum.totalPaise ?? 0)} detail={`${sales._count} ${sales._count === 1 ? "order" : "orders"}, not counting cancelled`} />
         <Stat label="Products" value={products} detail={limits.products === -1 ? "Unlimited on your plan" : `of ${limits.products} on your plan`} />
       </div>
 
@@ -63,6 +71,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
             <p className="mt-1.5 text-xs text-stone-500">{products} of {limits.products} products used</p>
           </div>
         )}
+        <p className="mt-3 text-sm text-stone-500">Up to {limits.categories} categories, and {limits.variantsPerProduct} sizes and colours per product.</p>
       </Card>
     </>
   );

@@ -2,6 +2,7 @@ import { getDb, withStore, type OrderStatus, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { MAX_LINES, MAX_QUANTITY, parseShipping, setCartLine, shippingFor, type CartLine } from "./checkout-rules";
 import { findMembership } from "./stores";
+import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
 
 /** An error whose message is safe to show a shopper or owner. */
@@ -171,7 +172,7 @@ export async function listOrders(storeId: string, cursor?: string, pageSize = OR
     tx.order.findMany({
       orderBy: { number: "desc" },
       take: pageSize + 1,
-      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      ...(isId(cursor) && { cursor: { id: cursor }, skip: 1 }),
     }),
   );
   const orders = rows.slice(0, pageSize);
@@ -193,6 +194,7 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 
 /** Cancelling puts the stock back, exactly once. */
 export async function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
+  if (!isId(orderId)) throw new OrderError("Reload the page and try again");
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.store.status === "PAUSED") throw new OrderError("You cannot change this order");
   const storeId = membership.storeId;

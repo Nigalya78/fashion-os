@@ -9,6 +9,7 @@ import { signOutAction } from "./actions";
 export default async function Home() {
   const user = await requireUser();
   const memberships = await listStoresForUser(user.id);
+  const ownsShop = memberships.some((m) => m.role === "OWNER");
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
@@ -18,9 +19,9 @@ export default async function Home() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-8">
-        <PageHeader title={`Welcome, ${user.name}`} description="Choose a shop to manage, or open a new one." />
-        <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-          <Card title="Your shops" flush>
+        <PageHeader title={`Welcome, ${user.name}`} description={ownsShop ? "Choose your shop to manage it." : "Choose a shop to manage, or open your own."} />
+        <div className={ownsShop ? "" : "grid items-start gap-6 lg:grid-cols-[1fr_22rem]"}>
+          <Card title={ownsShop ? "Your shop" : "Shops"} flush>
             {memberships.length === 0 ? (
               <EmptyState icon={<StoreIcon />} title="No shops yet">Create your first shop to start adding products.</EmptyState>
             ) : (
@@ -43,7 +44,7 @@ export default async function Home() {
               </ul>
             )}
           </Card>
-          <NewStoreForm host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />
+          {!ownsShop && <NewStoreForm host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />}
         </div>
       </main>
     </>

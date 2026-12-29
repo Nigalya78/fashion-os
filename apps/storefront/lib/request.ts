@@ -19,6 +19,11 @@ export function readForm(request: Request): Promise<FormData | null> {
   return request.formData().catch(() => null);
 }
 
+/** Vercel sets this header itself, so a visitor cannot forge it there. */
+export function clientIp(request: Request): string {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
 /** Relative, so the browser stays on the shop's own address. */
 export function seeOther(path: string) {
   return new Response(null, { status: 303, headers: { Location: path } });

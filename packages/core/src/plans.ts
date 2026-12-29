@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const limitsSchema = z.object({
   products: z.number().int(),
+  categories: z.number().int(),
+  variantsPerProduct: z.number().int(),
   staffLogins: z.number().int(),
   themes: z.number().int(), // -1 means all
   allPages: z.boolean(),
@@ -22,7 +24,9 @@ export interface PlanSource {
 /** The plan's limits with this shop's overrides applied. */
 export function getLimits(store: PlanSource): Limits {
   const overrides = limitsSchema.partial().parse(store.planOverrides ?? {});
-  return { ...limitsSchema.parse(store.plan.limits), ...overrides };
+  // Plan rows written before these two limits existed get the entry-plan values.
+  const limits = limitsSchema.parse({ categories: 50, variantsPerProduct: 100, ...(store.plan.limits as object) });
+  return { ...limits, ...overrides };
 }
 
 export function can(store: PlanSource, feature: Feature): boolean {

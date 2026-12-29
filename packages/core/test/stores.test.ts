@@ -63,6 +63,7 @@ describe("choosing the shop's look", () => {
   const slug = `look-${run}`;
 
   it("lets the owner pick a palette and style, and nobody else", async () => {
+    userId = await signUp(`look-${run}@example.test`);
     await createStore(userId, { name: "Look", slug });
     await setAppearance(userId, slug, { palette: "royal", style: "classic" });
     const store = await findStoreByHost(`${slug}.localhost`, "localhost");

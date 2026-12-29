@@ -1,6 +1,6 @@
 "use server";
 
-import { createStore, newStoreSchema, NotAllowedError, setAppearance, SlugTakenError } from "@fashionos/core";
+import { createStore, newStoreSchema, NotAllowedError, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
 import { themeChoiceSchema } from "@fashionos/themes";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -21,6 +21,7 @@ export async function createStoreAction(_previous: StoreFormState, form: FormDat
     await createStore(user.id, input.data);
   } catch (error) {
     if (error instanceof SlugTakenError) return { error: error.message, field: "slug", values };
+    if (error instanceof ShopLimitError) return { error: error.message, values };
     throw error;
   }
   redirect(`/${input.data.slug}`);

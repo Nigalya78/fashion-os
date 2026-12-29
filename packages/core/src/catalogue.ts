@@ -1,6 +1,7 @@
 import { Prisma, withStore, type Tx } from "@fashionos/db";
 import { z } from "zod";
-import { getLimits, type PlanSource } from "./plans";
+import { isId } from "./ids";
+import { getLimits, hasRoom, type PlanSource } from "./plans";
 import { findMembership } from "./stores";
 
 export const PAGE_SIZE = 24;
@@ -93,6 +94,10 @@ export async function requireShop(userId: string, storeSlug: string, mode: "read
   return membership.store;
 }
 
+function assertId(value: unknown): asserts value is string {
+  if (!isId(value)) throw new CatalogueError("Reload the page and try again");
+}
+
 // ---------- categories ----------
 
 /** `base`, or `base-2` and so on. One query, however many share the name. */
@@ -116,13 +121,17 @@ export function createCategory(shop: Shop, name: unknown) {
     if (await tx.category.findFirst({ where: { name: { equals: value, mode: "insensitive" } } })) {
       throw new CatalogueError("You already have that category", "name");
     }
+    if (!hasRoom(shop, "categories", await tx.category.count())) {
+      throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories`, "name");
+    }
     const slug = await freeSlug((where) => tx.category.findMany({ where, select: { slug: true } }), slugify(value));
     return tx.category.create({ data: { storeId: shop.id, name: value, slug } });
   });
 }
 
 /** Products stay; they just lose the category. */
-export function deleteCategory(shop: Shop, categoryId: string) {
+export async function deleteCategory(shop: Shop, categoryId: string) {
+  assertId(categoryId);
   return withStore(shop.id, async (tx) => {
     await tx.product.updateMany({ where: { categoryId }, data: { categoryId: null } });
     await tx.category.deleteMany({ where: { id: categoryId } });
@@ -178,7 +187,8 @@ export function createProduct(shop: Shop, product: unknown, firstVariant: unknow
 }
 
 /** The slug is kept, so links already shared on WhatsApp keep working. */
-export function updateProduct(shop: Shop, productId: string, product: unknown) {
+export async function updateProduct(shop: Shop, productId: string, product: unknown) {
+  assertId(productId);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     const current = await tx.product.findFirst({ where: { id: productId } });
@@ -193,12 +203,17 @@ export function updateProduct(shop: Shop, productId: string, product: unknown) {
 export function saveVariant(shop: Shop, productId: string, input: unknown, variantId?: string) {
   // previousStock guards against undoing a sale made since the form was opened.
   const { data, previousStock } = toVariant(input);
+  assertId(productId);
+  if (variantId !== undefined) assertId(variantId);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     if (!(await tx.product.findFirst({ where: { id: productId }, select: { id: true } }))) {
       throw new CatalogueError("Product not found");
     }
     const current = variantId ? await tx.variant.findFirst({ where: { id: variantId, productId } }) : null;
+    if (!variantId && !hasRoom(shop, "variantsPerProduct", await tx.variant.count({ where: { productId } }))) {
+      throw new CatalogueError(`Your plan allows ${getLimits(shop).variantsPerProduct} sizes and colours per product`);
+    }
     let savedId = variantId;
     // Write first, so a reused SKU is reported as such. Any error below rolls this back.
     if (!variantId) {
@@ -225,7 +240,9 @@ export function saveVariant(shop: Shop, productId: string, input: unknown, varia
   }).catch(friendly);
 }
 
-export function deleteVariant(shop: Shop, productId: string, variantId: string) {
+export async function deleteVariant(shop: Shop, productId: string, variantId: string) {
+  assertId(productId);
+  assertId(variantId);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     if ((await tx.variant.count({ where: { productId } })) <= 1) {
@@ -258,7 +275,7 @@ export async function listProducts(storeId: string, { cursor, categorySlug, acti
       include: { variants: { orderBy: { pricePaise: "asc" } }, category: true },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: PAGE_SIZE + 1,
-      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      ...(isId(cursor) && { cursor: { id: cursor }, skip: 1 }),
     }),
   );
   const products = rows.slice(0, PAGE_SIZE);

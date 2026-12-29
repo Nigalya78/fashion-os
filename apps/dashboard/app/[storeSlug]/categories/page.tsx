@@ -1,4 +1,4 @@
-import { listCategories } from "@fashionos/core";
+import { getLimits, listCategories } from "@fashionos/core";
 import { Card, CategoryIcon, EmptyState, Field, PageHeader } from "@fashionos/ui";
 import { createCategoryAction, deleteCategoryAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
@@ -9,7 +9,7 @@ export default async function Categories({ params }: { params: Promise<{ storeSl
   const categories = await listCategories(store.id);
   return (
     <>
-      <PageHeader title="Categories" description="Group products so shoppers can browse, such as Sarees or Kurtis." />
+      <PageHeader title="Categories" description={`Group products so shoppers can browse, such as Sarees or Kurtis. ${categories.length} of ${getLimits(store).categories} used.`} />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <Card flush>
           {categories.length === 0 ? (

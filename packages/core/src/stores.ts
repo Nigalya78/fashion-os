@@ -4,6 +4,11 @@ import { parseHost } from "./host";
 import { storeSlugSchema } from "./slug";
 
 export const FOUNDING_PLACES = 50;
+export class ShopLimitError extends Error {
+  constructor() {
+    super("Your account already has a shop. Each account can have one.");
+  }
+}
 
 export const newStoreSchema = z.object({
   name: z.string({ message: "Enter the shop name" }).trim()
@@ -25,6 +30,10 @@ export async function createStore(userId: string, input: z.input<typeof newStore
     return await getDb().$transaction(async (tx) => {
       // Serialise sign-ups so two shops cannot both take the last founding place.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('founding-places'))::text`;
+      // One subscription, one shop: an account owns at most one.
+      if (await tx.membership.findFirst({ where: { userId, role: "OWNER" }, select: { id: true } })) {
+        throw new ShopLimitError();
+      }
       const founding = await tx.plan.findUniqueOrThrow({ where: { code: "founding" } });
       const taken = await tx.store.count({ where: { planId: founding.id } });
       const isFounding = taken < FOUNDING_PLACES;

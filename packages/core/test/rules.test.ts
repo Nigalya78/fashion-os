@@ -25,6 +25,10 @@ describe("plan limits", () => {
     expect(can(store, "whatsapp")).toBe(true);
     expect(can(store, "fullReports")).toBe(false);
   });
+  it("fills in limits an older plan row does not have", () => {
+    expect(hasRoom(store, "categories", 49)).toBe(true);
+    expect(hasRoom(store, "variantsPerProduct", 100)).toBe(false);
+  });
   it("counts limits, with -1 meaning unlimited", () => {
     expect(hasRoom(store, "products", 1)).toBe(true);
     expect(hasRoom(store, "products", 2)).toBe(false);

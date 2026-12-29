@@ -1,6 +1,7 @@
 import { formatPaise, MAX_QUANTITY, priceCart } from "@fashionos/core";
 import { BagIcon } from "@fashionos/ui";
 import Link from "next/link";
+import { Garment } from "@/components/garment";
 import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
 import { getStore } from "@/lib/store";
@@ -42,9 +43,7 @@ export default async function CartPage({ params, searchParams }: Props) {
         <ul className="shop-panel divide-y divide-stone-200 !py-0 text-stone-900">
           {cart.items.map((item) => (
             <li key={item.variantId} className="flex gap-4 py-5">
-              <div aria-hidden className="shop-swatch h-28 w-20 flex-none">
-                <span className="shop-heading text-3xl">{Array.from(item.variant.product.title)[0]}</span>
-              </div>
+              <Garment names={[item.variant.product.title]} seed={item.variant.product.title} className="shop-card h-28 w-20 flex-none" />
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-3">
                   <Link href={`/p/${item.variant.product.slug}`} className="font-semibold hover:underline">{item.variant.product.title}</Link>

@@ -1,4 +1,4 @@
-import { Assurances, CategoryTiles, Hero, HowItWorks, Spotlights } from "@/components/home-sections";
+import { Assurances, CategoryTiles, Hero } from "@/components/home-sections";
 import { ProductGrid } from "@/components/product-grid";
 import { getCategories } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
@@ -16,22 +16,16 @@ export default async function ShopHome({ params, searchParams }: Props) {
     <div className="-mt-8 sm:-mt-12">
       {!cursor && (
         <>
-          <Hero name={store.name} categories={categories} delivery={delivery} />
-          <Assurances delivery={delivery} />
+          <Hero name={store.name} categories={categories} />
           {categories.length > 0 && <CategoryTiles categories={categories} />}
         </>
       )}
-      <section id="new" className="scroll-mt-32 pt-16">
-        <p className="shop-eyebrow">The edit</p>
-        <h2 className="shop-heading shop-title mb-7">{cursor ? "More from the collection" : "New arrivals"}</h2>
+      <section id="new" className="scroll-mt-32 pt-14">
+        <p className="shop-eyebrow">{cursor ? "The collection" : "Just in"}</p>
+        <h2 className="shop-heading shop-title mb-6">{cursor ? "More to discover" : "Discover your style"}</h2>
         <ProductGrid storeId={store.id} cursor={cursor} />
       </section>
-      {!cursor && (
-        <>
-          <Spotlights categories={categories} />
-          <HowItWorks />
-        </>
-      )}
+      {!cursor && <Assurances delivery={delivery} />}
     </div>
   );
 }

@@ -13,12 +13,12 @@ export const palettes = [
 ] as const;
 
 export const styles = [
-  { id: "modern", name: "Modern", description: "Clean letters, rounded buttons, colour header",
-    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 8, header: "filled" },
+  { id: "modern", name: "Modern", description: "Clean letters, rounded corners, white header",
+    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 12, header: "plain" },
   { id: "classic", name: "Classic", description: "Serif letters, square buttons, centred header",
     font: "var(--font-display-face), Georgia, 'Noto Serif Tamil', serif", radius: 0, header: "centred" },
-  { id: "soft", name: "Soft", description: "Clean letters, pill buttons, light header",
-    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 999, header: "light" },
+  { id: "soft", name: "Soft", description: "Clean letters, pill buttons, tinted header",
+    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 999, header: "tinted" },
 ] as const;
 
 export type PaletteId = (typeof palettes)[number]["id"];
@@ -61,6 +61,7 @@ export function themeCssVariables(theme: Theme): Record<string, string> {
     "--shop-background": theme.backgroundColor,
     "--shop-text": theme.textColor,
     "--shop-radius": `${style.radius}px`,
+    "--shop-button-radius": `${style.radius}px`,
     "--shop-font": style.font,
   };
 }

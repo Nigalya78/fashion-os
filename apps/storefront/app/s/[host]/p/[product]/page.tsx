@@ -2,6 +2,7 @@ import { formatPaise, MAX_QUANTITY } from "@fashionos/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Garment } from "@/components/garment";
 import { getProductBySlug } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { getStore } from "@/lib/store";
@@ -37,8 +38,8 @@ export default async function ProductPage({ params }: Props) {
         <span className="truncate">{product.title}</span>
       </nav>
       <article className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">
-        <div aria-hidden className="shop-swatch mx-auto aspect-[3/4] w-full max-w-md md:sticky md:top-40 md:max-w-none">
-          <span className="shop-heading text-9xl">{Array.from(product.title)[0]}</span>
+        <div className="shop-card mx-auto w-full max-w-md overflow-hidden md:sticky md:top-28 md:max-w-none">
+          <Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" />
         </div>
         <div>
           <h1 className="shop-heading text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>

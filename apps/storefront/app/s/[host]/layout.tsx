@@ -17,9 +17,9 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
 }
 
 const headerClasses = {
-  filled: "bg-[var(--shop-primary)] text-white",
+  plain: "border-b border-stone-200 bg-white text-stone-900 shadow-sm",
   centred: "border-b-4 border-double border-[var(--shop-primary)] bg-[var(--shop-background)] text-[var(--shop-primary)]",
-  light: "bg-white text-[var(--shop-primary)] shadow-sm",
+  tinted: "border-b border-[var(--shop-primary)]/20 bg-[color-mix(in_srgb,var(--shop-primary)_10%,white)] text-[var(--shop-primary)]",
 };
 
 // The one layout every shop shares. Palette and style only change how it looks.
@@ -36,13 +36,13 @@ export default async function ShopLayout({ params, children }: Props) {
   return (
     <div style={style} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
-        <p className="bg-[var(--shop-text)] px-4 py-2 text-center text-xs font-medium tracking-wide text-[var(--shop-background)]">
+        <p className="bg-[var(--shop-primary)] px-4 py-2.5 text-center text-xs font-medium tracking-wide text-white sm:text-sm">
           {deliveryLine(store.shipping)} · Cash on delivery
         </p>
       )}
       <header className={`sticky top-0 z-10 ${headerClasses[header]}`}>
         <div className={`shop-container flex flex-wrap items-center gap-x-8 ${centred ? "justify-center" : ""}`}>
-          <Link href="/" className={`shop-heading py-4 text-2xl font-semibold sm:text-3xl ${centred ? "flex-1 pl-16 text-center" : ""}`}>
+          <Link href="/" className={`shop-heading py-4 text-2xl font-bold text-[var(--shop-primary)] ${centred ? "flex-1 pl-16 text-center" : ""}`}>
             {store.name}
           </Link>
           {categories.length > 0 && (
@@ -72,7 +72,7 @@ export default async function ShopLayout({ params, children }: Props) {
           </div>
         ) : children}
       </main>
-      <footer className="mt-16 bg-[var(--shop-text)] pb-16 text-[var(--shop-background)] md:pb-0">
+      <footer className="mt-16 border-t-4 border-[var(--shop-primary)] bg-[#111111] pb-16 text-white md:pb-0">
         <div className="shop-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
           <div>
             <p className="shop-heading text-2xl font-semibold">{store.name}</p>

@@ -56,8 +56,8 @@ export function AppearancePicker({ action, shopName, theme }: {
       <figure className="lg:sticky lg:top-6">
         <div aria-hidden className="overflow-hidden rounded-xl border border-stone-200 shadow-sm"
           style={{ background: colours.backgroundColor, color: colours.textColor, fontFamily: style.font }}>
-          <div className={`px-4 py-3 font-semibold ${style.header === "centred" ? "border-b-4 border-double text-center" : style.header === "light" ? "bg-white shadow-sm" : ""}`}
-            style={style.header === "filled" ? { background: colours.primaryColor, color: "#fff" }
+          <div className={`px-4 py-3 font-semibold ${style.header === "centred" ? "border-b-4 border-double text-center" : style.header === "plain" ? "border-b border-stone-200 bg-white" : ""}`}
+            style={style.header === "tinted" ? { background: `${colours.primaryColor}1f`, color: colours.primaryColor }
               : { color: colours.primaryColor, borderColor: colours.primaryColor }}>
             {shopName}
           </div>

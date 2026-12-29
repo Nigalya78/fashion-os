@@ -10,9 +10,11 @@ const pages = ttlCache<Awaited<ReturnType<typeof listProducts>>>(TTL_MS);
 
 export const getCategories = cache((storeId: string) => categories(storeId, () => listCategories(storeId, { activeOnly: true })));
 
-export function getProductPage(storeId: string, categorySlug?: string, cursor?: string) {
+export function getProductPage(storeId: string, categorySlug?: string, cursor?: string, search?: string) {
   // Cursors come from the address bar, so only id-shaped ones reach the cache or database.
   const page = cursor && /^[a-z0-9]{1,40}$/i.test(cursor) ? cursor : undefined;
+  // Searches are not cached: any text could be typed, which would push browsing pages out.
+  if (search) return listProducts(storeId, { search, cursor: page, activeOnly: true });
   return pages(JSON.stringify([storeId, categorySlug, page]), () =>
     listProducts(storeId, { categorySlug, cursor: page, activeOnly: true }));
 }

@@ -1,9 +1,11 @@
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  createCategory, createProduct, deleteCategory, deleteVariant, getActiveProduct, getProduct,
-  listCategories, listProducts, requireShop, rupeesToPaise, saveVariant, slugify, updateProduct, type Shop,
+  addVariants, createCategory, createProduct, deleteCategory, deleteVariant, getActiveProduct, getProduct,
+  listCategories, listProducts, moveCategory, requireShop, rupeesToPaise, saveVariant, slugify, updateCategory,
+  updateProduct, type Shop,
 } from "../src/catalogue";
+import { percentOff } from "../src/money";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -114,5 +116,49 @@ describe("catalogue input", () => {
     const product = await make({});
     await expect(saveVariant(shop, product.id, { ...item("CHK2"), colour: "red" })).rejects.toThrow("already has");
     await saveVariant(shop, product.id, { ...item("CHK2"), size: "L" });
+  });
+});
+
+describe("sizes, size charts and categories", () => {
+  let owner: Shop;
+  beforeAll(async () => ({ shop: owner } = await makeShop("catc")));
+
+  it("saves a batch of variants with MRP, all or nothing", async () => {
+    const chart = JSON.stringify([{ size: "M", bust: 36 }]);
+    const product = await createProduct(owner, { title: "Set", sizeChart: chart }, [
+      { ...item("B1"), mrp: "1999", colourHex: "#aa0000" },
+      { ...item("B2"), size: "L" },
+    ]);
+    const saved = (await getProduct(owner.id, product.id))!;
+    expect(saved.sizeChart).toEqual([{ size: "M", bust: 36 }]);
+    expect(saved.variants.map((v) => v.mrpPaise).sort()).toEqual([199900, null]);
+    expect(percentOff(99900, 199900)).toBe(50);
+
+    await expect(addVariants(owner, product.id, [{ ...item("B3"), size: "XL" }, { ...item("B4"), size: "l" }])).rejects.toThrow("already has");
+    expect((await getProduct(owner.id, product.id))!.variants).toHaveLength(2);
+    await expect(addVariants(shop, product.id, item("B5"))).rejects.toThrow("not found");
+    await expect(addVariants(owner, product.id, [{ ...item("B6"), size: "S" }, { ...item("B6"), size: "XS" }])).rejects.toThrow("own SKU");
+    expect(() => createProduct(owner, { title: "Low" }, { ...item("B7"), mrp: "1" })).toThrow("MRP");
+
+    // A save without the chart keeps it.
+    await updateProduct(owner, product.id, { title: "Set" });
+    expect((await getProduct(owner.id, product.id))!.sizeChart).toHaveLength(1);
+    await expect(updateProduct(owner, product.id, { title: "Set", sizeChart: "[{}]" })).rejects.toThrow();
+
+    expect((await listProducts(owner.id, { search: "b2" })).products).toHaveLength(1);
+    expect((await listProducts(owner.id, { search: "nothing" })).products).toHaveLength(0);
+    expect((await listProducts(owner.id, { status: "ACTIVE" })).products).toHaveLength(0);
+  });
+
+  it("edits, hides and reorders categories", async () => {
+    const a = await createCategory(owner, "Alpha");
+    const b = await createCategory(owner, "Beta");
+    const names = async (activeOnly = false) => (await listCategories(owner.id, { activeOnly })).map((c) => c.name);
+    await moveCategory(owner, b.id, "up");
+    expect(await names()).toEqual(["Beta", "Alpha"]);
+    await updateCategory(owner, a.id, "Aari", { isVisible: false, description: "Hand work" });
+    expect(await names(true)).toEqual(["Beta"]);
+    await expect(updateCategory(owner, a.id, "beta", {})).rejects.toThrow("already");
+    await expect(updateCategory(shop, a.id, "Mine", {})).rejects.toThrow("no longer exists");
   });
 });

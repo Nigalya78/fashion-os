@@ -1,4 +1,4 @@
-import { formatPaise, type listProducts } from "@fashionos/core";
+import { formatPaise, percentOff, type listProducts } from "@fashionos/core";
 import { ArrowIcon, BagIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Garment } from "./garment";
@@ -14,6 +14,8 @@ export function ProductCard({ product: p }: { product: Product }) {
   // Quick add only when there is nothing to choose.
   const only = p.variants.length === 1 ? available[0] : undefined;
   const href = `/p/${p.slug}`;
+  // Variants come cheapest first.
+  const off = percentOff(p.variants[0]?.pricePaise ?? 0, p.variants[0]?.mrpPaise);
 
   return (
     <li className="group flex flex-col">
@@ -32,6 +34,12 @@ export function ProductCard({ product: p }: { product: Product }) {
         <p className="mb-3 mt-1.5 font-bold tabular-nums">
           {several && <span className="text-sm font-normal opacity-60">From </span>}
           {p.variants[0] && formatPaise(p.variants[0].pricePaise)}
+          {off > 0 && (
+            <>
+              <s className="ml-2 text-sm font-normal opacity-50">{formatPaise(p.variants[0]!.mrpPaise!)}</s>
+              <span className="ml-2 text-xs font-semibold text-emerald-700">{off}% off</span>
+            </>
+          )}
         </p>
         <div className="mt-auto">
           {only ? (

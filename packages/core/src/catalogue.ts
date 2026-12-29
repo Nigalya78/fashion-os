@@ -45,13 +45,31 @@ const productSchema = z.object({
   occasion: text(60),
   neck: text(60),
   sleeve: text(60),
+  fit: text(60),
+  washCare: text(200),
+  /** Left out, the saved chart is kept. */
+  sizeChart: z.string().max(4000, "The size chart is too large").optional(),
 });
+
+const measure = z.number().min(1, "Measurements must be between 1 and 200").max(200, "Measurements must be between 1 and 200").optional();
+const sizeChartSchema = z.array(z.object({
+  size: z.string().trim().min(1, "Name every size in the chart").max(30),
+  bust: measure,
+  waist: measure,
+  hip: measure,
+  length: measure,
+}), { message: "Check the size chart" }).max(20, "Use at most 20 sizes in the chart");
+
+export type SizeRow = z.infer<typeof sizeChartSchema>[number];
 
 const variantSchema = z.object({
   sku: z.string().trim().min(1, "Enter an SKU (your item code)").max(60),
   size: text(30),
   colour: text(30),
+  colourHex: z.string().regex(/^(#[0-9a-fA-F]{6})?$/, "Pick a colour").optional(),
   price: z.string({ message: "Enter a price" }),
+  /** The crossed-out price. Blank clears it. */
+  mrp: z.string().optional(),
   // Blank is an error, not zero.
   stock: z.preprocess(
     (v) => (String(v ?? "").trim() === "" ? undefined : Number(v)),
@@ -72,11 +90,34 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 
 const toVariant = (input: unknown) => {
-  const { price, previousStock, ...rest } = parse(variantSchema, input);
+  const { price, mrp, previousStock, ...rest } = parse(variantSchema, input);
   const pricePaise = rupeesToPaise(price);
   if (!pricePaise) throw new CatalogueError("The price must be more than zero", "price");
-  return { data: { ...rest, pricePaise }, previousStock };
+  let mrpPaise: number | null | undefined;
+  if (mrp !== undefined) mrpPaise = mrp.trim() ? rupeesToPaise(mrp) : null;
+  if (mrpPaise != null && mrpPaise < pricePaise) throw new CatalogueError("MRP cannot be less than the selling price", "mrp");
+  // No colour, or the picker left on its grey placeholder, means no swatch.
+  if (rest.colourHex !== undefined && (!rest.colour || rest.colourHex === "#d6d3d1")) rest.colourHex = "";
+  return { data: { ...rest, pricePaise, mrpPaise }, previousStock };
 };
+
+/** A batch from the size and colour builder, checked against itself. */
+function toVariants(input: unknown) {
+  const list = Array.isArray(input) ? input : [input];
+  if (!list.length) throw new CatalogueError("Add at least one size or colour");
+  if (list.length > 300) throw new CatalogueError("Add at most 300 sizes and colours at a time");
+  const variants = list.map((item) => toVariant(item).data);
+  const seen = new Set<string>();
+  const skus = new Set<string>();
+  for (const v of variants) {
+    const key = JSON.stringify([v.size.toLowerCase(), v.colour.toLowerCase()]);
+    if (seen.has(key)) throw new CatalogueError("The same size and colour is listed twice", "size");
+    if (skus.has(v.sku)) throw new CatalogueError("Each size and colour needs its own SKU", "sku");
+    seen.add(key);
+    skus.add(v.sku);
+  }
+  return variants;
+}
 
 // ---------- access ----------
 
@@ -114,18 +155,60 @@ async function lockCatalogue(tx: Tx, storeId: string) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${storeId}))::text`;
 }
 
-export function createCategory(shop: Shop, name: unknown) {
+const categoryDetails = z.object({
+  description: text(300),
+  isVisible: z.boolean().default(true),
+});
+
+async function assertNewName(tx: Tx, name: string, id?: string) {
+  if (await tx.category.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id && { id: { not: id } }) } })) {
+    throw new CatalogueError("You already have that category", "name");
+  }
+}
+
+export function createCategory(shop: Shop, name: unknown, details: unknown = {}) {
   const value = parse(categoryName, name);
+  const extra = parse(categoryDetails, details);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
-    if (await tx.category.findFirst({ where: { name: { equals: value, mode: "insensitive" } } })) {
-      throw new CatalogueError("You already have that category", "name");
-    }
-    if (!hasRoom(shop, "categories", await tx.category.count())) {
+    await assertNewName(tx, value);
+    const count = await tx.category.count();
+    if (!hasRoom(shop, "categories", count)) {
       throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories`, "name");
     }
     const slug = await freeSlug((where) => tx.category.findMany({ where, select: { slug: true } }), slugify(value));
-    return tx.category.create({ data: { storeId: shop.id, name: value, slug } });
+    const last = await tx.category.aggregate({ _max: { position: true } });
+    return tx.category.create({ data: { ...extra, storeId: shop.id, name: value, slug, position: (last._max.position ?? -1) + 1 } });
+  });
+}
+
+/** The slug is kept, so shared links keep working. */
+export async function updateCategory(shop: Shop, categoryId: string, name: unknown, details: unknown) {
+  assertId(categoryId);
+  const value = parse(categoryName, name);
+  const extra = parse(categoryDetails, details);
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    await assertNewName(tx, value, categoryId);
+    const { count } = await tx.category.updateMany({ where: { id: categoryId }, data: { ...extra, name: value } });
+    if (!count) throw new CatalogueError("That category no longer exists");
+  });
+}
+
+/** Swaps a category with its neighbour in the shop menu. */
+export async function moveCategory(shop: Shop, categoryId: string, direction: "up" | "down") {
+  assertId(categoryId);
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    const rows = await tx.category.findMany({ orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, position: true } });
+    const from = rows.findIndex((r) => r.id === categoryId);
+    const to = direction === "up" ? from - 1 : from + 1;
+    if (from < 0 || to < 0 || to >= rows.length) return;
+    [rows[from], rows[to]] = [rows[to]!, rows[from]!];
+    // Older rows share position 0, so number only what is out of place.
+    for (const [position, row] of rows.entries()) {
+      if (row.position !== position) await tx.category.update({ where: { id: row.id }, data: { position } });
+    }
   });
 }
 
@@ -141,6 +224,7 @@ export async function deleteCategory(shop: Shop, categoryId: string) {
 export function listCategories(storeId: string, { activeOnly = false } = {}) {
   return withStore(storeId, (tx) =>
     tx.category.findMany({
+      where: activeOnly ? { isVisible: true } : {},
       orderBy: [{ position: "asc" }, { name: "asc" }],
       include: { _count: { select: { products: activeOnly ? { where: { status: "ACTIVE" } } : true } } },
     }),
@@ -158,11 +242,24 @@ async function assertRoomForProduct(tx: Tx, shop: Shop) {
 }
 
 async function productData(tx: Tx, input: unknown) {
-  const { categoryId, fabric, occasion, neck, sleeve, ...rest } = parse(productSchema, input);
+  const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, ...rest } = parse(productSchema, input);
   if (categoryId && !(await tx.category.findFirst({ where: { id: categoryId } }))) {
     throw new CatalogueError("That category no longer exists", "categoryId");
   }
-  return { ...rest, categoryId: categoryId || null, attributes: { fabric, occasion, neck, sleeve } };
+  return {
+    ...rest,
+    categoryId: categoryId || null,
+    attributes: { fabric, occasion, neck, sleeve, fit, washCare },
+    ...(sizeChart !== undefined && { sizeChart: parse(sizeChartSchema, parseJson(sizeChart)) }),
+  };
+}
+
+function parseJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new CatalogueError("Reload the page and try again");
+  }
 }
 
 function friendly(error: unknown): never {
@@ -172,17 +269,42 @@ function friendly(error: unknown): never {
   throw error;
 }
 
-/** A product is created together with its first size/colour. */
-export function createProduct(shop: Shop, product: unknown, firstVariant: unknown) {
-  const { data: variant } = toVariant(firstVariant);
+function assertVariantRoom(shop: Shop, have: number, adding: number) {
+  if (!hasRoom(shop, "variantsPerProduct", have + adding - 1)) {
+    throw new CatalogueError(`Your plan allows ${getLimits(shop).variantsPerProduct} sizes and colours per product`);
+  }
+}
+
+/** A product is created together with its sizes and colours. */
+export function createProduct(shop: Shop, product: unknown, variantInput: unknown) {
+  const variants = toVariants(variantInput);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     const data = await productData(tx, product);
     if (data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
+    assertVariantRoom(shop, 0, variants.length);
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(data.title));
     const created = await tx.product.create({ data: { ...data, slug, storeId: shop.id } });
-    await tx.variant.create({ data: { ...variant, productId: created.id, storeId: shop.id } });
+    await tx.variant.createMany({ data: variants.map((v) => ({ ...v, productId: created.id, storeId: shop.id })) });
     return created;
+  }).catch(friendly);
+}
+
+/** Adds several sizes and colours at once. All are saved, or none. */
+export async function addVariants(shop: Shop, productId: string, input: unknown) {
+  assertId(productId);
+  const variants = toVariants(input);
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    if (!(await tx.product.findFirst({ where: { id: productId }, select: { id: true } }))) {
+      throw new CatalogueError("Product not found");
+    }
+    const current = await tx.variant.findMany({ where: { productId }, select: { size: true, colour: true } });
+    assertVariantRoom(shop, current.length, variants.length);
+    const key = (v: { size: string; colour: string }) => JSON.stringify([v.size.toLowerCase(), v.colour.toLowerCase()]);
+    const taken = new Set(current.map(key));
+    if (variants.some((v) => taken.has(key(v)))) throw new CatalogueError("This product already has that size and colour", "size");
+    await tx.variant.createMany({ data: variants.map((v) => ({ ...v, productId, storeId: shop.id })) });
   }).catch(friendly);
 }
 
@@ -262,15 +384,24 @@ interface ListOptions {
   cursor?: string;
   categorySlug?: string;
   activeOnly?: boolean;
+  /** Matches the product name or an SKU. */
+  search?: string;
+  categoryId?: string;
+  status?: string;
 }
 
 /** Newest first, a page at a time, by cursor. */
-export async function listProducts(storeId: string, { cursor, categorySlug, activeOnly }: ListOptions = {}) {
+export async function listProducts(storeId: string, { cursor, categorySlug, activeOnly, search, categoryId, status }: ListOptions = {}) {
+  const term = search?.trim().slice(0, 60);
+  const contains = { contains: term, mode: "insensitive" as const };
   const rows = await withStore(storeId, (tx) =>
     tx.product.findMany({
       where: {
         ...(activeOnly && { status: "ACTIVE" }),
         ...(categorySlug && { category: { slug: categorySlug } }),
+        ...(isId(categoryId) && { categoryId }),
+        ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),
+        ...(term && { OR: [{ title: contains }, { variants: { some: { sku: contains } } }] }),
       },
       include: { variants: { orderBy: { pricePaise: "asc" } }, category: true },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],

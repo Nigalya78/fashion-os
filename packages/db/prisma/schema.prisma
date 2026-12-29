@@ -226,7 +226,9 @@ model Category {
   storeId  String
   name     String
   slug     String
-  position Int       @default(0)
+  position    Int       @default(0)
+  description String    @default("")
+  isVisible   Boolean   @default(true)
   store    Store     @relation(fields: [storeId], references: [id])
   products Product[]
 
@@ -256,6 +258,7 @@ model Product {
   description String              @default("")
   status      ProductStatus       @default(DRAFT)
   attributes  Json                @default("{}")
+  sizeChart   Json                @default("[]")
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   store       Store               @relation(fields: [storeId], references: [id])
@@ -292,6 +295,8 @@ model Variant {
   size       String      @default("")
   colour     String      @default("")
   pricePaise Int
+  mrpPaise   Int?
+  colourHex  String      @default("")
   stock      Int         @default(0)
   store      Store       @relation(fields: [storeId], references: [id])
   product    Product     @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)

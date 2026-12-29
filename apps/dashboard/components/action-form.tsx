@@ -13,9 +13,11 @@ interface Props {
   /** Clear the fields after a successful save (for "add" forms). */
   resetOnSave?: boolean;
   confirm?: string;
+  /** No "Saved." note, when the page itself shows the change. */
+  quiet?: boolean;
 }
 
-export function ActionForm({ action, submit, variant, children, className = "space-y-3", resetOnSave, confirm }: Props) {
+export function ActionForm({ action, submit, variant, children, className = "space-y-3", resetOnSave, confirm, quiet }: Props) {
   const [state, dispatch, busy] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
 
@@ -47,7 +49,7 @@ export function ActionForm({ action, submit, variant, children, className = "spa
     >
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state.saved && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}
+      {state.saved && !quiet && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}
       <Button type="submit" variant={variant} disabled={busy}>{busy ? "Working…" : submit}</Button>
     </form>
   );

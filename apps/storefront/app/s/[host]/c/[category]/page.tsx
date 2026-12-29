@@ -16,6 +16,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <header className="shop-band -mt-8 mb-8 bg-gradient-to-br from-[var(--shop-primary)]/10 via-white to-[var(--shop-primary)]/15 py-10 text-center sm:-mt-12 sm:py-14">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--shop-primary)]">Collection</p>
         <h1 className="shop-heading mt-3 text-4xl font-bold text-stone-900">{found.name}</h1>
+        {found.description && <p className="mx-auto mt-3 max-w-xl px-4 text-stone-600">{found.description}</p>}
         <p className="mt-2 text-sm text-stone-500">{found._count.products} {found._count.products === 1 ? "piece" : "pieces"}</p>
       </header>
       <ProductGrid storeId={store.id} categorySlug={slug} cursor={(await searchParams).cursor} />

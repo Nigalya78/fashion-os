@@ -26,9 +26,9 @@ export function Hero({ name, categories }: { name: string; categories: Category[
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-stone-600">
             Choose your size and colour, and pay in cash when your order reaches you.
           </p>
-          <a href="#new" className="shop-button mt-7 uppercase tracking-wide">Shop now <ArrowIcon className="h-4 w-4" /></a>
+          <Link href="/shop" className="shop-button mt-7 uppercase tracking-wide">Shop now <ArrowIcon className="h-4 w-4" /></Link>
         </div>
-        <div className="shop-card order-1 h-80 overflow-hidden shadow-xl shadow-[var(--shop-primary)]/10 sm:h-[26rem] lg:order-2 lg:h-[34rem]">
+        <div className="shop-card order-1 h-72 overflow-hidden shadow-xl shadow-[var(--shop-primary)]/10 sm:h-96 lg:order-2 lg:h-[30rem]">
           <Garment names={[first?.name, "dress"]} seed="hero" className="h-full w-full [&>svg]:h-[88%]" />
         </div>
         {cards.length > 0 && (
@@ -51,26 +51,32 @@ export function Hero({ name, categories }: { name: string; categories: Category[
   );
 }
 
+/** A grid while the categories fit one row, a slider beyond that. */
 export function CategoryTiles({ categories }: { categories: Category[] }) {
+  const few = categories.length <= 4;
+  const tiles = categories.map((c) => (
+    <li key={c.id} className={few ? "" : "w-52 flex-none snap-start sm:w-64"}>
+      <Link href={`/c/${c.slug}`} className="shop-card group block h-full overflow-hidden border border-stone-100 bg-white text-stone-900 shadow-sm transition-shadow hover:shadow-xl">
+        <span className="block overflow-hidden">
+          <Garment names={[c.name]} seed={c.id} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105 sm:aspect-square" />
+        </span>
+        <span className="flex items-center justify-between gap-3 p-4">
+          <span className="min-w-0">
+            <span className="shop-heading block truncate text-lg font-semibold">{c.name}</span>
+            <span className="block text-xs text-stone-500">{pieces(c._count.products)}</span>
+          </span>
+          <span className="hidden h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--shop-primary)]/10 text-[var(--shop-primary)] group-hover:bg-[var(--shop-primary)] group-hover:text-white sm:flex">
+            <ArrowIcon className="h-4 w-4" />
+          </span>
+        </span>
+      </Link>
+    </li>
+  ));
   return (
-    <section id="categories" className="scroll-mt-32 pt-12">
+    <section id="categories" className="scroll-mt-32 pt-14">
       <p className="shop-eyebrow">Collections</p>
       <h2 className="shop-heading shop-title mb-6">Shop by category</h2>
-      <Slider footer={<a href="#new" className="flex items-center gap-1.5 text-sm font-medium text-[var(--shop-primary)]">View all <ArrowIcon className="h-4 w-4" /></a>}>
-        {categories.map((c) => (
-          <li key={c.id} className="w-56 flex-none snap-start sm:w-64 lg:w-72">
-            <Link href={`/c/${c.slug}`} className="shop-card group relative block h-64 overflow-hidden sm:h-80">
-              <Garment names={[c.name]} seed={c.id} className="h-full w-full !items-start pt-8 transition-transform duration-700 group-hover:scale-105 [&>svg]:h-[62%]" />
-              <span className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[color-mix(in_srgb,var(--shop-primary),black_35%)] via-[var(--shop-primary)]/70 to-transparent" />
-              <span className="absolute left-4 top-4 rounded-full bg-[var(--shop-primary)] px-3 py-1.5 text-[10px] font-bold text-white">{pieces(c._count.products)}</span>
-              <span className="absolute inset-x-0 bottom-0 p-5 text-white">
-                <span className="block text-lg font-semibold">{c.name}</span>
-                <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-white/80">Explore now <ArrowIcon className="h-3 w-3" /></span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </Slider>
+      {few ? <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{tiles}</ul> : <Slider>{tiles}</Slider>}
     </section>
   );
 }
@@ -83,10 +89,10 @@ export function Assurances({ delivery }: { delivery: string }) {
     { Icon: UserCheckIcon, title: "Quick checkout", text: "No account needed" },
   ];
   return (
-    <section aria-label="Shopping with us" className="pt-14">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+    <section aria-label="Shopping with us" className="pt-8">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {items.map(({ Icon, title, text }) => (
-          <li key={title} className="shop-card flex items-center gap-3 border border-stone-100 bg-white p-4 text-stone-900 shadow-sm">
+          <li key={title} className="shop-card flex flex-col items-center gap-2 border border-stone-100 bg-white p-3 text-center sm:flex-row sm:gap-3 sm:p-4 sm:text-left text-stone-900 shadow-sm">
             <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--shop-primary)]/10 text-[var(--shop-primary)]"><Icon /></span>
             <span>
               <span className="block text-sm font-bold">{title}</span>

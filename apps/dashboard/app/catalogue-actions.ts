@@ -1,8 +1,8 @@
 "use server";
 
 import {
-  CatalogueError, createCategory, createProduct, deleteCategory, deleteVariant,
-  requireShop, saveVariant, updateProduct, type Shop,
+  addVariants, CatalogueError, createCategory, createProduct, deleteCategory, deleteVariant,
+  moveCategory, requireShop, saveVariant, updateCategory, updateProduct, type Shop,
 } from "@fashionos/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -25,8 +25,27 @@ async function run(storeSlug: string, work: (shop: Shop) => Promise<unknown>): P
 
 const fields = (form: FormData) => Object.fromEntries(form);
 
+const categoryDetails = (form: FormData) => ({ description: form.get("description") ?? "", isVisible: form.get("isVisible") === "on" });
+
+/** The rows the size and colour builder sends. */
+function variantRows(form: FormData): unknown {
+  try {
+    return JSON.parse(String(form.get("variants")));
+  } catch {
+    throw new CatalogueError("Reload the page and try again");
+  }
+}
+
 export async function createCategoryAction(storeSlug: string, _: FormState, form: FormData) {
-  return run(storeSlug, (shop) => createCategory(shop, form.get("name")));
+  return run(storeSlug, (shop) => createCategory(shop, form.get("name"), categoryDetails(form)));
+}
+
+export async function updateCategoryAction(storeSlug: string, categoryId: string, _: FormState, form: FormData) {
+  return run(storeSlug, (shop) => updateCategory(shop, categoryId, form.get("name"), categoryDetails(form)));
+}
+
+export async function moveCategoryAction(storeSlug: string, categoryId: string, direction: "up" | "down") {
+  return run(storeSlug, (shop) => moveCategory(shop, categoryId, direction === "up" ? "up" : "down"));
 }
 
 export async function deleteCategoryAction(storeSlug: string, categoryId: string) {
@@ -36,7 +55,7 @@ export async function deleteCategoryAction(storeSlug: string, categoryId: string
 export async function createProductAction(storeSlug: string, _: FormState, form: FormData) {
   let id = "";
   const result = await run(storeSlug, async (shop) => {
-    id = (await createProduct(shop, fields(form), fields(form))).id;
+    id = (await createProduct(shop, fields(form), variantRows(form))).id;
   });
   if (result.error) return result;
   redirect(`/${storeSlug}/products/${id}`);
@@ -50,6 +69,10 @@ export async function saveVariantAction(
   storeSlug: string, productId: string, variantId: string | null, _: FormState, form: FormData,
 ) {
   return run(storeSlug, (shop) => saveVariant(shop, productId, fields(form), variantId ?? undefined));
+}
+
+export async function addVariantsAction(storeSlug: string, productId: string, _: FormState, form: FormData) {
+  return run(storeSlug, (shop) => addVariants(shop, productId, variantRows(form)));
 }
 
 export async function deleteVariantAction(storeSlug: string, productId: string, variantId: string) {

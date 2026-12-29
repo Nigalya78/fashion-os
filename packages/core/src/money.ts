@@ -5,3 +5,8 @@ export function formatPaise(paise: number): string {
   if (!Number.isSafeInteger(paise)) throw new Error("Money must be whole paise");
   return inr.format(paise / 100);
 }
+
+/** Whole percent off the crossed-out price, or 0 when there is no saving. */
+export function percentOff(pricePaise: number, mrpPaise: number | null | undefined): number {
+  return mrpPaise && mrpPaise > pricePaise ? Math.floor(((mrpPaise - pricePaise) * 100) / mrpPaise) : 0;
+}

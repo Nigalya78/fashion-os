@@ -1,0 +1,22 @@
+{
+  "name": "@fashionos/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./host": "./src/host.ts",
+    "./money": "./src/money.ts",
+    "./validation": "./src/validation.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fashionos/db": "*",
+    "@fashionos/themes": "*",
+    "better-auth": "1.7.32",
+    "zod": "4.6.7"
+  }
+}

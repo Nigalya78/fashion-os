@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+// Pure rules: no database, safe to import anywhere.
+
+export const MAX_LINES = 20;
+export const MAX_QUANTITY = 10;
+
+export interface CartLine {
+  variantId: string;
+  quantity: number;
+}
+
+const cartSchema = z.array(z.tuple([z.string().min(1).max(40), z.number().int().min(1).max(MAX_QUANTITY)])).max(MAX_LINES);
+
+/** The cart cookie holds only ids and quantities. Anything odd is an empty cart. */
+export function parseCart(value: string | undefined): CartLine[] {
+  try {
+    return cartSchema.parse(JSON.parse(value ?? "[]")).map(([variantId, quantity]) => ({ variantId, quantity }));
+  } catch {
+    return [];
+  }
+}
+
+export function serialiseCart(lines: CartLine[]): string {
+  return JSON.stringify(lines.map((l) => [l.variantId, l.quantity]));
+}
+
+/** Sets one line's quantity; zero removes it. */
+export function setCartLine(lines: CartLine[], variantId: string, quantity: number): CartLine[] {
+  const q = Math.min(MAX_QUANTITY, Math.max(0, Math.trunc(quantity) || 0));
+  const rest = lines.filter((l) => l.variantId !== variantId);
+  if (q === 0) return rest;
+  const index = lines.findIndex((l) => l.variantId === variantId);
+  if (index === -1) return rest.length >= MAX_LINES ? rest : [...rest, { variantId, quantity: q }];
+  return lines.map((l) => (l.variantId === variantId ? { variantId, quantity: q } : l));
+}
+
+const shippingSchema = z.object({
+  flatPaise: z.number().int().min(0).default(0),
+  freeAbovePaise: z.number().int().min(0).nullable().default(null),
+});
+
+export type Shipping = z.infer<typeof shippingSchema>;
+
+export function parseShipping(value: unknown): Shipping {
+  const result = shippingSchema.safeParse(value ?? {});
+  return result.success ? result.data : { flatPaise: 0, freeAbovePaise: null };
+}
+
+export function shippingFor(shipping: Shipping, subtotalPaise: number): number {
+  return shipping.freeAbovePaise !== null && subtotalPaise >= shipping.freeAbovePaise ? 0 : shipping.flatPaise;
+}

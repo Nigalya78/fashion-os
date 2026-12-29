@@ -1,0 +1,464 @@
+// 22 product models + 3 Better Auth tables (Session, Account, Verification).
+// Money is always whole paise (Int).
+//
+// Every shop-owned model has `storeId`, is protected by row-level security, and links
+// to other shop-owned rows through (storeId, id) so a cross-shop link is impossible.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StoreStatus {
+  ACTIVE
+  READ_ONLY
+  PAUSED
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum DomainStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+  RAZORPAY
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+enum CouponType {
+  PERCENT
+  FLAT
+}
+
+// ---------- Platform (no RLS: guarded in code) ----------
+
+model Plan {
+  id         String  @id @default(cuid())
+  code       String  @unique
+  name       String
+  pricePaise Int
+  limits     Json
+  isPublic   Boolean @default(true)
+  stores     Store[]
+}
+
+model Store {
+  id            String      @id @default(cuid())
+  slug          String      @unique
+  name          String
+  status        StoreStatus @default(ACTIVE)
+  planId        String
+  planOverrides Json        @default("{}")
+  theme         Json        @default("{}")
+  themeDraft    Json        @default("{}")
+  shipping      Json        @default("{}")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  plan           Plan                @relation(fields: [planId], references: [id])
+  domains        Domain[]
+  memberships    Membership[]
+  auditLogs      AuditLog[]
+  categories     Category[]
+  collections    Collection[]
+  products       Product[]
+  variants       Variant[]
+  images         ProductImage[]
+  collectionRows CollectionProduct[]
+  pages          Page[]
+  pageVersions   PageVersion[]
+  menus          Menu[]
+  customers      Customer[]
+  coupons        Coupon[]
+  orders         Order[]
+  orderItems     OrderItem[]
+  payments       Payment[]
+  paymentAccount PaymentAccount?
+
+  @@index([planId])
+}
+
+model Domain {
+  id         String       @id @default(cuid())
+  storeId    String
+  hostname   String       @unique
+  status     DomainStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+  verifiedAt DateTime?
+  store      Store        @relation(fields: [storeId], references: [id])
+
+  @@index([storeId])
+}
+
+model User {
+  id              String       @id
+  name            String
+  email           String       @unique
+  emailVerified   Boolean      @default(false)
+  image           String?
+  isPlatformAdmin Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  memberships     Membership[]
+  sessions        Session[]
+  accounts        Account[]
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  storeId   String
+  role      Role
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store     Store    @relation(fields: [storeId], references: [id])
+
+  @@unique([userId, storeId])
+  @@index([storeId])
+}
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([provider, eventId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  storeId   String?
+  action    String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  store     Store?   @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, createdAt])
+}
+
+// ---------- Better Auth ----------
+
+model Session {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ---------- Catalogue ----------
+
+model Category {
+  id       String    @id @default(cuid())
+  storeId  String
+  name     String
+  slug     String
+  position Int       @default(0)
+  store    Store     @relation(fields: [storeId], references: [id])
+  products Product[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, slug])
+}
+
+model Collection {
+  id          String              @id @default(cuid())
+  storeId     String
+  title       String
+  slug        String
+  description String              @default("")
+  store       Store               @relation(fields: [storeId], references: [id])
+  products    CollectionProduct[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, slug])
+}
+
+model Product {
+  id          String              @id @default(cuid())
+  storeId     String
+  categoryId  String?
+  title       String
+  slug        String
+  description String              @default("")
+  status      ProductStatus       @default(DRAFT)
+  attributes  Json                @default("{}")
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  store       Store               @relation(fields: [storeId], references: [id])
+  category    Category?           @relation(fields: [storeId, categoryId], references: [storeId, id], onDelete: NoAction)
+  variants    Variant[]
+  images      ProductImage[]
+  collections CollectionProduct[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, slug])
+  @@index([storeId, status, createdAt, id])
+  @@index([storeId, createdAt, id])
+  @@index([storeId, categoryId, status, createdAt])
+}
+
+model CollectionProduct {
+  storeId      String
+  collectionId String
+  productId    String
+  position     Int        @default(0)
+  store        Store      @relation(fields: [storeId], references: [id])
+  collection   Collection @relation(fields: [storeId, collectionId], references: [storeId, id], onDelete: Cascade)
+  product      Product    @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
+
+  @@id([collectionId, productId])
+  @@index([storeId, productId])
+}
+
+model Variant {
+  id         String      @id @default(cuid())
+  storeId    String
+  productId  String
+  sku        String
+  size       String      @default("")
+  colour     String      @default("")
+  pricePaise Int
+  stock      Int         @default(0)
+  store      Store       @relation(fields: [storeId], references: [id])
+  product    Product     @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, sku])
+  @@index([storeId, productId])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  storeId   String
+  productId String
+  key       String
+  alt       String  @default("")
+  colour    String  @default("")
+  position  Int     @default(0)
+  store     Store   @relation(fields: [storeId], references: [id])
+  product   Product @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
+
+  @@index([storeId, productId])
+}
+
+// ---------- Store editor ----------
+
+model Page {
+  id        String        @id @default(cuid())
+  storeId   String
+  slug      String
+  title     String
+  draft     Json          @default("[]")
+  published Json          @default("[]")
+  updatedAt DateTime      @updatedAt
+  store     Store         @relation(fields: [storeId], references: [id])
+  versions  PageVersion[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, slug])
+}
+
+model PageVersion {
+  id        String   @id @default(cuid())
+  storeId   String
+  pageId    String
+  sections  Json
+  createdBy String?
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id])
+  page      Page     @relation(fields: [storeId, pageId], references: [storeId, id], onDelete: Cascade)
+
+  @@index([storeId, pageId, createdAt])
+}
+
+model Menu {
+  id      String @id @default(cuid())
+  storeId String
+  handle  String
+  items   Json   @default("[]")
+  store   Store  @relation(fields: [storeId], references: [id])
+
+  @@unique([storeId, handle])
+}
+
+// ---------- Selling ----------
+
+model Customer {
+  id        String   @id @default(cuid())
+  storeId   String
+  name      String
+  phone     String
+  email     String?
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id])
+  orders    Order[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, phone])
+}
+
+model Coupon {
+  id            String     @id @default(cuid())
+  storeId       String
+  code          String
+  type          CouponType
+  value         Int
+  minOrderPaise Int        @default(0)
+  usageLimit    Int?
+  usedCount     Int        @default(0)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  isActive      Boolean    @default(true)
+  store         Store      @relation(fields: [storeId], references: [id])
+  orders        Order[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, code])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  storeId         String
+  number          Int
+  customerId      String?
+  couponId        String?
+  checkoutKey     String?
+  status          OrderStatus
+  paymentMethod   PaymentMethod
+  subtotalPaise   Int
+  discountPaise   Int           @default(0)
+  shippingPaise   Int           @default(0)
+  taxPaise        Int           @default(0)
+  totalPaise      Int
+  shippingAddress Json
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  store           Store         @relation(fields: [storeId], references: [id])
+  customer        Customer?     @relation(fields: [storeId, customerId], references: [storeId, id], onDelete: NoAction)
+  coupon          Coupon?       @relation(fields: [storeId, couponId], references: [storeId, id], onDelete: NoAction)
+  items           OrderItem[]
+  payments        Payment[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, number])
+  @@unique([storeId, checkoutKey])
+  @@index([storeId, status, createdAt])
+  @@index([storeId, customerId, createdAt])
+}
+
+model OrderItem {
+  id             String   @id @default(cuid())
+  storeId        String
+  orderId        String
+  variantId      String?
+  title          String
+  variantLabel   String   @default("")
+  unitPricePaise Int
+  quantity       Int
+  store          Store    @relation(fields: [storeId], references: [id])
+  order          Order    @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+  variant        Variant? @relation(fields: [storeId, variantId], references: [storeId, id], onDelete: NoAction)
+
+  @@index([storeId, orderId])
+  @@index([storeId, variantId])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  storeId           String
+  orderId           String
+  status            PaymentStatus @default(CREATED)
+  amountPaise       Int
+  providerOrderId   String?       @unique
+  providerPaymentId String?       @unique
+  createdAt         DateTime      @default(now())
+  store             Store         @relation(fields: [storeId], references: [id])
+  order             Order         @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+
+  @@index([storeId, orderId])
+}
+
+model PaymentAccount {
+  id              String   @id @default(cuid())
+  storeId         String   @unique
+  provider        String   @default("razorpay")
+  encryptedSecret String
+  publicKeyId     String
+  createdAt       DateTime @default(now())
+  store           Store    @relation(fields: [storeId], references: [id])
+}

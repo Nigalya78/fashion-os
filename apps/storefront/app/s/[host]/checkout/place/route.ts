@@ -1,0 +1,32 @@
+import { OrderError, placeCodOrder } from "@fashionos/core";
+import { cookies } from "next/headers";
+import { cookieOptions, readCart } from "@/lib/cart";
+import { isSameOrigin, readForm, storeForRequest } from "@/lib/request";
+
+const fail = (error: string, status: number) => Response.json({ error }, { status });
+
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return fail("Forbidden", 403);
+  const store = await storeForRequest(request);
+  if (!store) return fail("Shop not found", 404);
+
+  const form = await readForm(request);
+  if (!form) return fail("Bad request", 400);
+  try {
+    const order = await placeCodOrder({
+      storeId: store.id,
+      lines: await readCart(),
+      address: Object.fromEntries(form),
+      checkoutKey: String(form.get("checkoutKey")),
+      expectedTotalPaise: Number(form.get("expectedTotal")),
+    });
+    const jar = await cookies();
+    jar.delete("cart");
+    // Only the browser that placed the order can see its confirmation.
+    jar.set("last_order", order.id, { ...cookieOptions, maxAge: 60 * 60 });
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof OrderError) return Response.json({ error: error.message, fields: error.fields }, { status: 422 });
+    throw error;
+  }
+}

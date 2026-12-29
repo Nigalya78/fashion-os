@@ -1,0 +1,102 @@
+# Architecture
+
+FashionOS (working name) is a multi-tenant store platform for women's boutiques: one codebase,
+one backend, one database, and a separate domain for every shop. This document records how the
+"Boutique Commerce SaaS" blueprint is implemented, and where the code differs from it.
+
+## System
+
+```mermaid
+flowchart TD
+  S[Shoppers<br/>shop domains] --> SF[apps/storefront :3000]
+  O[Shop owners and staff] --> DB_APP[apps/dashboard :3001]
+  P[Platform admin] --> AD[apps/admin :3002]
+  SF --> CORE[packages/core]
+  DB_APP --> CORE
+  AD --> CORE
+  CORE --> DBPKG[packages/db]
+  DBPKG --> PG[(Postgres / Neon)]
+```
+
+| Part | Responsibility | Must not |
+| --- | --- | --- |
+| `apps/*` | HTTP, pages, sessions | Contain business rules |
+| `packages/core` | Shops, plans, hosts, money, auth setup; later cart, orders, payments | Import Next.js |
+| `packages/db` | Schema, migrations, row-level security, `withStore()` | Know about HTTP |
+| `packages/themes` | Theme settings; later the section registry | Accept scripts, CSS or HTML from owners |
+| `packages/ui` | Shared components | Fetch data |
+
+## Request flow (storefront)
+
+1. `proxy.ts` normalises the `Host` header and rewrites to `/s/<host>/...`.
+2. `findStoreByHost` resolves `<slug>.ROOT_DOMAIN`, or a custom domain whose status is `VERIFIED`.
+3. An unknown host is a 404. A paused shop shows a holding message.
+4. The theme is applied as CSS variables from validated settings.
+
+## Cart and checkout
+
+- The cart is a per-shop cookie holding only variant ids and quantities.
+- The shop site uses route handlers, **not server actions**: a server action's redirect is
+  fetched internally under the wrong host, so the proxy loses the shop. Every new POST handler
+  must call `isSameOrigin`.
+- `placeCodOrder` runs in one transaction: conditional stock update, totals from the database,
+  order and items. A checkout key makes a repeated submit return the same order.
+- A phone number can place 5 orders an hour. This is a brake, not real rate limiting.
+
+## Tenant isolation
+
+Layers, each of which holds if the one above has a bug:
+
+1. **Where `storeId` comes from:** the host (storefront) or the signed-in membership (dashboard).
+   Never the request body.
+2. **`withStore(storeId, fn)`:** sets `app.store_id` for one transaction. It is the only way to
+   query shop-owned tables, and it refuses a database role that bypasses RLS.
+3. **Row-level security,** forced, on all 15 shop-owned tables. No context means no rows.
+4. **Composite foreign keys** `(storeId, id)`: a row cannot point at another shop's row.
+   Foreign-key checks ignore RLS, so this closes that gap in the database itself.
+5. **A test** that fails if a new table with `storeId` is added without RLS.
+
+Platform tables (Plan, Store, Domain, User, Membership, WebhookEvent, AuditLog and the login
+tables) have no RLS. They are guarded in code. **Any new query on them needs an explicit
+membership or admin check.** In the database, `app_user` also cannot edit plans, change or delete
+audit entries, or make anyone a platform admin.
+
+## Roles and connections
+
+| Variable | Role | Used by |
+| --- | --- | --- |
+| `DATABASE_URL` | `app_user` (RLS applies) | All three apps |
+| `DATABASE_ADMIN_URL` | Owner | Migrations, seed, `admin:grant`. Never set this on a deployed app |
+
+## Data rules
+
+- Money is whole paise (`Int`).
+- `OrderItem` copies title and price, so old orders survive edits.
+- Stock cannot go below zero (database check). Checkout will use a conditional `UPDATE`.
+- Plan limits are rows in `Plan`, with per-shop `planOverrides`. Seeding never overwrites them.
+- The first 50 shops get the founding plan and a price locked for 12 months. An advisory lock
+  stops two sign-ups taking the last place.
+
+## Differences from the blueprint
+
+| Blueprint | Here | Reason |
+| --- | --- | --- |
+| Prisma Neon adapter | `@prisma/adapter-pg` | One driver for local, CI and Neon (use Neon's pooled connection string) |
+| Load `categoryId` first to check ownership | Composite foreign keys as well | The database enforces it even if code forgets |
+| `schema.prisma`, `rls.sql` supplied | Written for this repo; RLS is a migration | The files were not attached |
+| pnpm | npm workspaces | The team uses npm |
+| TypeScript (no version) | 5.9 | TypeScript 7 is out but has not been tried with this stack |
+
+## Deployment (not done yet)
+
+Three Vercel projects from this repository, each with its app folder as root directory. Only the
+storefront holds shop domains. Neon project with `dev` and `production` branches. Wildcard
+subdomains need the brand domain on Vercel nameservers.
+
+## Known gaps before any real user
+
+- No email verification or password reset.
+- Admin app has no two-step login. **Do not deploy it until it does.**
+- Rate limiting is only Better Auth's in-memory default; Upstash is still to be added.
+- Only baseline security headers; no full Content-Security-Policy.
+- No caching yet: every storefront request reads the database.

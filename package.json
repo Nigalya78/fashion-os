@@ -1,0 +1,31 @@
+{
+  "name": "fashionos",
+  "private": true,
+  "packageManager": "npm@11.6.1",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run",
+    "db:start": "node scripts/dev-db.mjs",
+    "db:generate": "npm run generate -w @fashionos/db",
+    "db:setup": "npm run db:setup -w @fashionos/db",
+    "db:seed": "npm run seed -w @fashionos/db",
+    "admin:grant": "npm run admin:grant -w @fashionos/db --"
+  },
+  "devDependencies": {
+    "@fashionos/db": "*",
+    "@types/node": "^24.19.5",
+    "embedded-postgres": "17.12.0-beta.19",
+    "turbo": "2.11.18",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

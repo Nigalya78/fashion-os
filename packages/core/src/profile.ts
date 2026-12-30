@@ -1,7 +1,7 @@
 import { getDb } from "@fashionos/db";
 import { z } from "zod";
 import { deleteImage, ImageError, saveImage } from "./media";
-import { parseProfile, profileSchema } from "./profile-rules";
+import { parseProfile, profileSchema, type Profile } from "./profile-rules";
 import { findMembership } from "./stores";
 import { fieldErrors } from "./validation";
 
@@ -32,8 +32,17 @@ export async function updateProfile(userId: string, storeSlug: string, input: Re
     throw new ProfileError(message, field);
   }
   const store = await requireManager(userId, storeSlug);
-  const { logoKey, bannerKey } = parseProfile(store.profile);
-  await getDb().store.update({ where: { id: store.id }, data: { name: name.data, profile: { ...details.data, logoKey, bannerKey } } });
+  await changeProfile(store.id, ({ logoKey, bannerKey }) => ({ name: name.data, profile: { ...details.data, logoKey, bannerKey } }));
+}
+
+/** Changes the saved details with the row locked, so two saves cannot undo each other. */
+async function changeProfile(storeId: string, edit: (profile: Profile) => { name?: string; profile: Profile }) {
+  await getDb().$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+    const row = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { profile: true } });
+    const next = edit(parseProfile(row.profile));
+    await tx.store.update({ where: { id: storeId }, data: { ...next, profile: { ...next.profile } } });
+  });
 }
 
 /** Sets the logo or the home page banner, or removes it when `bytes` is null. */
@@ -49,7 +58,15 @@ export async function setProfileImage(userId: string, storeSlug: string, which: 
       throw error;
     }
   }
-  const profile = parseProfile(store.profile);
-  await getDb().store.update({ where: { id: store.id }, data: { profile: { ...profile, [field]: key } } });
-  if (profile[field]) await deleteImage(profile[field]);
+  let old = "";
+  try {
+    await changeProfile(store.id, (profile) => {
+      old = profile[field];
+      return { profile: { ...profile, [field]: key } };
+    });
+  } catch (error) {
+    if (key) await deleteImage(key);
+    throw error;
+  }
+  if (old) await deleteImage(old);
 }

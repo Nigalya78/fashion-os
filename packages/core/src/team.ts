@@ -7,6 +7,10 @@ import { findMembership } from "./stores";
 export class TeamError extends Error {}
 
 const INVITE_DAYS = 7;
+/** Held while staff places are counted or taken, so the plan limit holds. */
+const lockTeam = (tx: { $queryRaw: ReturnType<typeof getDb>["$queryRaw"] }, storeId: string) =>
+  tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"team:" + storeId}))::text`;
+
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Only the owner decides who works on the shop. */
@@ -33,7 +37,7 @@ export async function createInvite(userId: string, storeSlug: string, role: unkn
   const limit = getLimits(store).staffLogins;
   const token = randomBytes(24).toString("base64url");
   await getDb().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"team:" + store.id}))::text`;
+    await lockTeam(tx, store.id);
     await tx.invite.deleteMany({ where: { storeId: store.id, expiresAt: { lte: new Date() } } });
     const used = (await tx.membership.count({ where: { storeId: store.id, role: { not: "OWNER" } } }))
       + (await tx.invite.count({ where: { storeId: store.id } }));
@@ -71,6 +75,7 @@ export async function acceptInvite(userId: string, token: string) {
   const invite = await findInvite(token);
   if (!invite) throw new TeamError("This invite link has expired or was already used");
   await getDb().$transaction(async (tx) => {
+    await lockTeam(tx, invite.storeId);
     const { count } = await tx.invite.deleteMany({ where: { id: invite.id } });
     if (!count) throw new TeamError("This invite link has expired or was already used");
     await tx.membership.upsert({

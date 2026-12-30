@@ -48,7 +48,7 @@ export async function createStore(userId: string, input: z.input<typeof newStore
           name,
           slug,
           planId: plan.id,
-          planOverrides: {},
+          planOverrides: isFounding ? { lockedPricePaise: plan.pricePaise, lockedUntil: lockedUntil.toISOString() } : {},
           memberships: { create: { userId, role: "OWNER" } },
         },
       });
@@ -62,12 +62,6 @@ export async function createStore(userId: string, input: z.input<typeof newStore
             : { plan: plan.code },
         },
       });
-      if (isFounding) {
-        await tx.store.update({
-          where: { id: store.id },
-          data: { planOverrides: { lockedPricePaise: plan.pricePaise, lockedUntil: lockedUntil.toISOString() } },
-        });
-      }
       await setStoreContext(tx, store.id);
       await tx.page.create({ data: { storeId: store.id, slug: "home", title: "Home" } });
       return store;

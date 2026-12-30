@@ -43,6 +43,8 @@ export async function createCoupon(shop: Shop, input: unknown) {
     if (!discount) throw new CatalogueError("The discount must be more than zero", "value");
   }
   await withStore(shop.id, async (tx) => {
+    // One at a time per shop, so two saves cannot both take the last place.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"coupons:" + shop.id}))::text`;
     if ((await tx.coupon.count()) >= MAX_COUPONS) throw new CatalogueError(`A shop can have ${MAX_COUPONS} codes. Delete an old one.`);
     await tx.coupon.create({
       data: {

@@ -13,7 +13,8 @@ export function TwoStep({ verify }: { verify: (code: string, backup: boolean) =>
     event.preventDefault();
     setError("");
     setBusy(true);
-    const problem = await verify(String(new FormData(event.currentTarget).get("code")).trim(), backup);
+    const code = String(new FormData(event.currentTarget).get("code")).trim();
+    const problem = await verify(code, backup).catch(() => "Could not check the code. Try again.");
     if (problem) {
       setError(problem);
       setBusy(false);

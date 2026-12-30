@@ -15,6 +15,8 @@ export class OrderError extends Error {
 
 const ORDERS_PER_PHONE_PER_HOUR = 5;
 const MAX_ORDER_PAISE = 2_000_000_000; // stays inside a 32-bit column
+/** The largest amount a money column can hold. */
+const MAX_STORED_PAISE = 2_147_483_647;
 
 // ---------- cart ----------
 
@@ -143,7 +145,8 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
     if (offer && "error" in offer) throw new OrderError(offer.error!);
     const discountPaise = offer?.discountPaise ?? 0;
     const totalPaise = subtotalPaise - discountPaise + shippingPaise;
-    if (totalPaise > MAX_ORDER_PAISE) throw new OrderError("This order is too large. Please call the shop.");
+    // The subtotal is stored too, and a discount can leave it far above the total.
+    if (totalPaise > MAX_ORDER_PAISE || subtotalPaise > MAX_STORED_PAISE) throw new OrderError("This order is too large. Please call the shop.");
     if (totalPaise !== expectedTotalPaise) throw new OrderError("Prices have changed. Check the new total and order again.");
 
     const customer = await tx.customer.upsert({
@@ -243,7 +246,9 @@ export async function updateOrderStatus(userId: string, storeSlug: string, order
   if (!membership || membership.store.status === "PAUSED") throw new OrderError("You cannot change this order");
   const storeId = membership.storeId;
   await withStore(storeId, async (tx) => {
-    const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: true } });
+    // Waits for any checkout, which holds the same coupon and stock rows.
+    await lockOrders(tx, storeId);
+    const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
     if (!order || !NEXT_STATUSES[order.status].includes(status)) {
       throw new OrderError("That order has already changed. Reload the page.");
     }

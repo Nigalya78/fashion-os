@@ -413,6 +413,8 @@ export async function saveVariants(shop: Shop, productId: string, rows: unknown)
     assertId(id);
     return { id, ...toVariant(fields) };
   });
+  // Rows are locked in the same order as at checkout, so the two cannot block each other.
+  changes.sort((a, b) => (a.id < b.id ? -1 : 1));
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     for (const { id, data, previousStock } of changes) {
@@ -554,12 +556,19 @@ export async function setCategoryImage(shop: Shop, categoryId: string, bytes: Ui
   const find = (tx: Tx) => tx.category.findFirst({ where: { id: categoryId }, select: { imageKey: true } });
   if (!(await withStore(shop.id, find))) throw new CatalogueError("That category no longer exists");
   const imageKey = bytes ? await store(shop, bytes) : "";
-  const old = await withStore(shop.id, async (tx) => {
-    await lockCatalogue(tx, shop.id);
-    const current = await find(tx);
-    await tx.category.updateMany({ where: { id: categoryId }, data: { imageKey } });
-    return current?.imageKey;
-  });
+  let old: string | undefined;
+  try {
+    old = await withStore(shop.id, async (tx) => {
+      await lockCatalogue(tx, shop.id);
+      const current = await find(tx);
+      if (!current) throw new CatalogueError("That category no longer exists");
+      await tx.category.updateMany({ where: { id: categoryId }, data: { imageKey } });
+      return current.imageKey;
+    });
+  } catch (error) {
+    if (imageKey) await deleteImage(imageKey);
+    throw error;
+  }
   if (old) await deleteImage(old);
 }
 

@@ -1,0 +1,52 @@
+/* Back-office design tokens, shared by the dashboard and the platform admin. */
+@theme {
+  --color-brand-50: #fdf4f7;
+  --color-brand-100: #fbe8ef;
+  --color-brand-200: #f6cfdd;
+  --color-brand-500: #b03a6a;
+  --color-brand-600: #8f2a55;
+  --color-brand-700: #742044;
+  --color-brand-900: #3f0f26;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, "Noto Sans Tamil", sans-serif;
+  --font-display: var(--font-display-face), Georgia, "Noto Serif Tamil", serif;
+}
+
+@layer base {
+  body { -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+}
+
+/* On a phone each table row becomes a card, with the column name beside each value. */
+@media (max-width: 639px) {
+  .stack-table, .stack-table tbody, .stack-table tr { display: block; width: 100%; }
+  .stack-table thead { display: none; }
+  .stack-table tr { padding: 0.75rem 1rem; }
+  .stack-table td { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: 0.25rem 0 !important; text-align: right; white-space: normal; }
+  .stack-table td:first-child { justify-content: flex-start; text-align: left; }
+  .stack-table td:empty { display: none; }
+  .stack-table td::before { margin-right: auto; color: #78716c; font-size: 0.75rem; font-weight: 500; }
+  .stack-table td:nth-child(1)::before { content: var(--c1, none); }
+  .stack-table td:nth-child(2)::before { content: var(--c2, none); }
+  .stack-table td:nth-child(3)::before { content: var(--c3, none); }
+  .stack-table td:nth-child(4)::before { content: var(--c4, none); }
+  .stack-table td:nth-child(5)::before { content: var(--c5, none); }
+  .stack-table td:nth-child(6)::before { content: var(--c6, none); }
+  .stack-table td:nth-child(7)::before { content: var(--c7, none); }
+  .stack-table td:nth-child(8)::before { content: var(--c8, none); }
+  .stack-table td:nth-child(9)::before { content: var(--c9, none); }
+}
+
+/* Price and stock rows: names on one line, the boxes side by side under it. */
+@media (max-width: 639px) {
+  .stack-table.stack-compact tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+  .stack-table.stack-compact td { flex: none; justify-content: flex-start; padding: 0 !important; text-align: left; }
+  .stack-table.stack-compact td:not(:has(input))::before { content: none; }
+  .stack-table.stack-compact td:has(input:not([type="checkbox"])) { flex: 1 1 28%; min-width: 0; flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .stack-table.stack-compact td:has(input:not([type="checkbox"]))::before { margin: 0; }
+  /* max-width, because a fixed width set on the input itself would otherwise win. */
+  .stack-table.stack-compact input:not([type="checkbox"]) { width: 100%; min-width: 0; max-width: 100%; }
+  .stack-table.stack-compact td:has(button) { margin-left: auto; }
+  /* A full-width break, so the boxes always start on their own line. */
+  .stack-table.stack-compact tr::after { content: ""; order: 1; flex-basis: 100%; margin-top: -0.5rem; }
+  .stack-table.stack-compact td:has(input:not([type="checkbox"])), .stack-table.stack-compact td:has(button) { order: 2; }
+}

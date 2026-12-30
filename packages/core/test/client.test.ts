@@ -15,4 +15,15 @@ describe("database client", () => {
 
     expect(getDb()).not.toBe(first);
   });
+
+  it("replaces the bare client an already running server holds", async () => {
+    const global = globalThis as unknown as { fashionosDb: unknown };
+    const bare = getDb();
+    global.fashionosDb = bare;
+
+    const next = getDb();
+    expect(next).not.toBe(bare);
+    await expect(next.plan.count()).resolves.toBeGreaterThan(0);
+    await bare.$disconnect();
+  });
 });

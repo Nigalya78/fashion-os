@@ -22,12 +22,13 @@ export function getDb(): PrismaClient {
   if (kept?.models === models) return kept.client;
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  void kept?.client.$disconnect();
+  // A server started before this change holds the bare client here, with no `.client`.
+  void kept?.client?.$disconnect();
   globalForDb.fashionosDb = { client: createClient(url), models };
   return globalForDb.fashionosDb.client;
 }
 
 export async function disconnectDb(): Promise<void> {
-  await globalForDb.fashionosDb?.client.$disconnect();
+  await globalForDb.fashionosDb?.client?.$disconnect();
   globalForDb.fashionosDb = undefined;
 }

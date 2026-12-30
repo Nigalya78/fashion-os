@@ -44,17 +44,15 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
               </div>
               <details>
                 <summary className="cursor-pointer py-2 text-sm font-semibold text-brand-700">Edit this banner</summary>
-                <div className="pt-3"><BannerEditor key={b.imageKey} storeSlug={store.slug} banner={banner} links={links} /></div>
+                <div className="pt-3"><BannerEditor storeSlug={store.slug} banner={banner} links={links} /></div>
               </details>
             </div>
           </Card>
         );
       })}
-      {home.banners.length < MAX_BANNERS && (
-        <Card title={home.banners.length ? "Add another banner" : "Add your first banner"} description="Great for sales, festivals and new collections.">
-          <BannerEditor storeSlug={store.slug} links={links} />
-        </Card>
-      )}
+      <Card title={home.banners.length ? "Add another banner" : "Add your first banner"} description="Great for sales, festivals and new collections.">
+        <BannerEditor storeSlug={store.slug} links={links} full={home.banners.length >= MAX_BANNERS} />
+      </Card>
       <ActionForm action={saveHomeAction.bind(null, store.slug)} submit="Save home page">
         <Card title="Announcement and sections">
           <div className="space-y-4">

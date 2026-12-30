@@ -56,7 +56,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
           photos={product.images.map((i) => ({ id: i.id, url: mediaUrl(i.key, true), variants: i.variants }))} />
       </Card>
       <Card title="Price and stock" description="Change what you need, then save once. Untick Sell to hide a combination from shoppers." flush>
-        <VariantTable key={product.variants.map((v) => `${v.id}:${v.stock}`).join()} storeSlug={store.slug} productId={product.id}
+        <VariantTable storeSlug={store.slug} productId={product.id}
           optionName={product.optionName} variants={product.variants} />
       </Card>
       <details className="rounded-xl border border-stone-200 bg-white shadow-sm">

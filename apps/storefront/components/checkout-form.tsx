@@ -19,14 +19,16 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
-  checkoutKey: string; total: number; label: string; coupon: string; saved: Record<string, string>;
+export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved }: {
+  checkoutKey: string; items: string; total: number; label: string; coupon: string; saved: Record<string, string>;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  // Kept across refreshes: if the reply is lost, trying again must not order twice.
+  const [key] = useState(checkoutKey);
   useEffect(() => setReady(true), []);
 
   function showErrors(form: HTMLFormElement, found: Errors) {
@@ -54,8 +56,8 @@ export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
     setBusy(true);
     const response = await fetch("/checkout/place", { method: "POST", body: data }).catch(() => null);
     // A full page load, so the cart count and confirmation are fresh.
-    if (response?.ok) return window.location.assign("/order/placed");
     const body = await response?.json().catch(() => null);
+    if (response?.ok) return window.location.assign(body?.kept ? "/order/placed?kept=1" : "/order/placed");
     setBusy(false);
     if (body?.fields) return showErrors(form, body.fields);
     setError(body?.error ?? "Could not place the order. Check your connection and try again.");
@@ -65,7 +67,8 @@ export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
   return (
     // method="post" keeps the address out of the URL even before the script loads.
     <form method="post" action="/checkout/place" onSubmit={submit} onChange={change} noValidate className="grid gap-4 sm:grid-cols-2">
-      <input type="hidden" name="checkoutKey" value={checkoutKey} />
+      <input type="hidden" name="checkoutKey" value={key} />
+      <input type="hidden" name="items" value={items} />
       <input type="hidden" name="expectedTotal" value={total} />
       <input type="hidden" name="coupon" value={coupon} />
       <Input errors={errors} label="Full name" name="name" defaultValue={saved.name} autoComplete="name" maxLength={80} />

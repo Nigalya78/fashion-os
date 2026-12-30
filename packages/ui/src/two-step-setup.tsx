@@ -22,11 +22,11 @@ export function TwoStepSetUp({ enable, verify }: {
     setError("");
     setBusy(true);
     if (setup) {
-      const problem = await verify(value.trim());
+      const problem = await verify(value.trim()).catch(() => "Could not check the code. Try again.");
       if (problem) setError(problem);
       else return;
     } else {
-      const result = await enable(value);
+      const result = await enable(value).catch(() => ({ error: "Something went wrong. Try again." }));
       if ("error" in result) setError(result.error);
       else setSetup(result);
     }

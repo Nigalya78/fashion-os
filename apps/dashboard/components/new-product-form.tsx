@@ -32,7 +32,8 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
     const data = new FormData(event.currentTarget);
     setError("");
     start(async () => {
-      const result = await createProductAction(storeSlug, data);
+      // Caught, so a failure keeps everything typed on screen.
+      const result = await createProductAction(storeSlug, data).catch(() => ({ id: undefined, error: undefined }));
       if (!result.id) return setError(result.error ?? "Could not save. Try again.");
       const id = result.id;
       const problem = await send(files, (form) => uploadProductImageAction(storeSlug, id, form), tagged).catch(() => ({ error: "upload" }));
@@ -55,7 +56,7 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
               </div>
             )}
             {index === 0 && <figcaption className="absolute left-1 top-1 rounded-full bg-brand-600 px-2 text-[10px] font-semibold text-white">Main</figcaption>}
-            <button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setFiles(files.filter((_, i) => i !== index))}
+            <button type="button" disabled={busy} aria-label={`Remove photo ${index + 1}`} onClick={() => setFiles(files.filter((_, i) => i !== index))}
               className="absolute -right-2 -top-2 h-6 w-6 rounded-full border border-stone-300 bg-white text-stone-600 shadow hover:text-red-700">×</button>
           </figure>
         ))}

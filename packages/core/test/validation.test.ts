@@ -41,4 +41,11 @@ describe("rate limit", () => {
     expect([allow("a", 0), allow("a", 1), allow("a", 2), allow("b", 3)]).toEqual([true, true, false, true]);
     expect(allow("a", 1001)).toBe(true);
   });
+  it("keeps blocking a key when the table is full", () => {
+    const allow = rateLimiter(2, 1000, 2);
+    expect([allow("a", 0), allow("a", 1), allow("a", 2)]).toEqual([true, true, false]);
+    allow("b", 3);
+    allow("c", 4);
+    expect(allow("a", 5)).toBe(false);
+  });
 });

@@ -21,34 +21,42 @@ function freePort(): Promise<number> {
 
 /** A throwaway Postgres with migrations applied, or TEST_DATABASE_ADMIN_URL if given. */
 export async function startTestDatabase() {
-  let adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-  let stop = async () => {};
+  const external = process.env.TEST_DATABASE_ADMIN_URL;
+  // A role's password belongs to the whole server, so never invent one on a server we did not start.
+  const password = external ? process.env.TEST_DATABASE_APP_PASSWORD : randomBytes(16).toString("hex");
+  if (!password) throw new Error("Set TEST_DATABASE_APP_PASSWORD to the app_user password of the test server");
+  if (external) return { ...(await prepare(external, password)), stop: async () => {} };
 
-  if (!adminUrl) {
-    const dir = mkdtempSync(join(tmpdir(), "fashionos-pg-"));
-    const port = await freePort();
-    const server = new EmbeddedPostgres({
-      databaseDir: join(dir, "data"),
-      port,
-      user: "postgres",
-      password: "postgres",
-      persistent: false,
-      initdbFlags: ["--encoding=UTF8", "--locale=C"],
-      onLog: () => {},
-    });
+  const dir = mkdtempSync(join(tmpdir(), "fashionos-pg-"));
+  const port = await freePort();
+  const server = new EmbeddedPostgres({
+    databaseDir: join(dir, "data"),
+    port,
+    user: "postgres",
+    password: "postgres",
+    persistent: false,
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
+    onLog: () => {},
+  });
+  const stop = async () => {
+    await server.stop();
+    rmSync(dir, { recursive: true, force: true });
+  };
+  try {
     await server.initialise();
     await server.start();
     await server.createDatabase("fashionos_test");
-    adminUrl = `postgresql://postgres:postgres@127.0.0.1:${port}/fashionos_test`;
-    stop = async () => {
-      await server.stop();
-      rmSync(dir, { recursive: true, force: true });
-    };
+    return { ...(await prepare(`postgresql://postgres:postgres@127.0.0.1:${port}/fashionos_test`, password)), stop };
+  } catch (error) {
+    await stop().catch(() => {});
+    throw error;
   }
+}
 
+async function prepare(adminUrl: string, password: string) {
   const url = new URL(adminUrl);
   url.username = "app_user";
-  url.password = randomBytes(16).toString("hex");
+  url.password = encodeURIComponent(password);
   const appUrl = url.toString();
 
   const packageDir = resolve(import.meta.dirname, "..");
@@ -64,5 +72,5 @@ export async function startTestDatabase() {
   await seedPlans(admin);
   await admin.$disconnect();
 
-  return { adminUrl, appUrl, stop };
+  return { adminUrl, appUrl };
 }

@@ -31,7 +31,7 @@ export default async function Team({ params }: { params: Promise<{ storeSlug: st
             ))}
             {invites.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 px-5 py-4 text-sm text-stone-500">
-                <span>Invite link waiting, {i.role.toLowerCase()}. Ends {i.expiresAt.toLocaleDateString("en-IN", { dateStyle: "medium" })}.</span>
+                <span>Invite link waiting, {i.role.toLowerCase()}. Ends {i.expiresAt.toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })}.</span>
                 <ActionForm action={cancelInviteAction.bind(null, store.slug, i.id)} submit="Cancel" variant="ghost" quiet />
               </li>
             ))}

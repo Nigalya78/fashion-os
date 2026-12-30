@@ -26,8 +26,10 @@ const ideas = [
 ];
 
 /** One banner: add it, or change one that is already there. */
-export function BannerEditor({ storeSlug, banner, links }: {
+export function BannerEditor({ storeSlug, banner, links, full }: {
   storeSlug: string; banner?: EditorBanner; links: { value: string; label: string }[];
+  /** No room for another. Stays mounted so a message about the last one is not lost. */
+  full?: boolean;
 }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
@@ -47,7 +49,9 @@ export function BannerEditor({ storeSlug, banner, links }: {
     run(async () => {
       const result = await saveBannerAction(storeSlug, banner?.id ?? "", data);
       if (result.error) return result;
-      const sent = picture ? await send([picture], (photo) => uploadBannerImageAction(storeSlug, result.id, photo)) : undefined;
+      // Caught here, so trying again cannot add the same banner twice.
+      const sent = picture ? await send([picture], (photo) => uploadBannerImageAction(storeSlug, result.id, photo))
+        .catch(() => ({ error: "Add it again under Edit this banner." })) : undefined;
       setPicture(null);
       if (banner) setSaved(true);
       else form.current?.reset();
@@ -61,6 +65,15 @@ export function BannerEditor({ storeSlug, banner, links }: {
       if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = value;
     }
   };
+
+  if (full) {
+    return (
+      <div className="space-y-3 text-sm">
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">{error}</p>}
+        <p className="text-stone-600">You have all the banners a shop can have. Remove one to add another.</p>
+      </div>
+    );
+  }
 
   return (
     <form ref={form} className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
@@ -97,9 +110,12 @@ export function BannerEditor({ storeSlug, banner, links }: {
 
 export function BannerActions({ storeSlug, banner, first }: { storeSlug: string; banner: EditorBanner; first: boolean }) {
   const [busy, start] = useTransition();
-  const run = (work: () => Promise<unknown>) => start(async () => { await work(); });
+  const [error, setError] = useState("");
+  const run = (work: () => Promise<{ error?: string }>) =>
+    start(async () => setError((await work().catch(() => ({ error: "Something went wrong. Try again." }))).error ?? ""));
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
       <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => updateBannerAction(storeSlug, banner.id, banner.active ? "hide" : "show"))}>
         {banner.active ? "Hide" : "Show"}
       </Button>

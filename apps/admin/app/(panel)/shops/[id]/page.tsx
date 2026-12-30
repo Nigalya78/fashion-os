@@ -14,7 +14,8 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
     where: { id },
     include: {
       plan: true,
-      memberships: { include: { user: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" }, take: 50 },
+      memberships: { include: { user: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" }, take: 200 },
+      _count: { select: { memberships: true } },
     },
   });
   if (!shop) notFound();
@@ -29,7 +30,8 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
         <Stat label="Products" value={products} />
         <Stat label="Orders" value={orders} />
       </div>
-      <Card flush title="People">
+      <Card flush title="People" description={shop._count.memberships > shop.memberships.length
+        ? `Showing the first ${shop.memberships.length} of ${shop._count.memberships}.` : undefined}>
         <Table head={["Name", "Email", "Role"]}>
           {shop.memberships.map((member) => (
             <tr key={member.id}>

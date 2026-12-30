@@ -3,7 +3,7 @@ import { z } from "zod";
 const RESERVED = new Set([
   "www", "app", "admin", "api", "mail", "smtp", "ftp", "cdn", "static", "assets",
   "blog", "help", "support", "status", "dev", "staging", "test", "shop", "store",
-  "new", "sign-in", "sign-up",
+  "new", "sign-in", "sign-up", "account", "join", "media",
 ]);
 
 /** A shop slug is also its subdomain, so it must be a safe DNS label. */

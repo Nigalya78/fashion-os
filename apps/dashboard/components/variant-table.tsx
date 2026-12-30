@@ -16,12 +16,41 @@ const toRow = (v: Variant) => ({
   previousStock: String(v.stock),
 });
 
+type Row = ReturnType<typeof toRow>;
+
+/** "10.00" typed and "10" saved are the same amount. */
+const same = (a: string, b: string) => a === b || (a.trim() !== "" && b.trim() !== "" && Number(a) === Number(b));
+
+/** Fresh rows from the server, keeping what has been typed and not saved. */
+function merge(fresh: Row[], typed: Row[], before: Row[]): Row[] {
+  return fresh.map((row) => {
+    const mine = typed.find((r) => r.id === row.id);
+    const old = before.find((r) => r.id === row.id);
+    if (!mine || !old) return row;
+    return {
+      ...row,
+      price: same(mine.price, old.price) ? row.price : mine.price,
+      mrp: same(mine.mrp, old.mrp) ? row.mrp : mine.mrp,
+      // A blank code asks for a new one: keep it blank until the save has made one.
+      sku: mine.sku !== old.sku && (mine.sku || row.sku === old.sku) ? mine.sku : row.sku,
+      isActive: mine.isActive !== old.isActive ? mine.isActive : row.isActive,
+      // Stock that changed on the server (a sale) wins, so it is never overwritten unseen.
+      stock: !same(mine.stock, old.stock) && row.stock === old.stock ? mine.stock : row.stock,
+    };
+  });
+}
+
 /** Every size and colour in one table with one Save. */
 export function VariantTable({ storeSlug, productId, variants, optionName }: {
   storeSlug: string; productId: string; variants: Variant[]; optionName: string;
 }) {
   const [rows, setRows] = useState(() => variants.map(toRow));
   const [codes, setCodes] = useState(false);
+  const [seen, setSeen] = useState(variants);
+  if (seen !== variants) {
+    setSeen(variants);
+    setRows(merge(variants.map(toRow), rows, seen.map(toRow)));
+  }
   const [message, setMessage] = useState<{ error?: string; saved?: boolean }>({});
   const [busy, start] = useTransition();
   const set = (id: string, change: object) => {

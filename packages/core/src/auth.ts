@@ -1,6 +1,6 @@
 import { getDb } from "@fashionos/db";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { twoFactor } from "better-auth/plugins";
 import { PASSWORD_MAX, PASSWORD_MIN, personName } from "./validation";
@@ -40,6 +40,17 @@ export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOpti
           },
         },
       },
+    },
+    // A session signed in with only a password must not survive the account gaining a second step.
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const before = ctx.context.session;
+        const after = ctx.context.newSession;
+        // Only when a correct code has just turned the second step on.
+        if (ctx.path !== "/two-factor/verify-totp" || !after || !before) return;
+        if ((before.user as { twoFactorEnabled?: boolean }).twoFactorEnabled) return;
+        await getDb().session.deleteMany({ where: { userId: after.user.id, id: { not: after.session.id } } });
+      }),
     },
     advanced: { cookiePrefix: `fashionos-${app}` },
     // On in both apps: they share accounts, so neither may skip the second step.

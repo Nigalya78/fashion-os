@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   addVariants, createCategory, createProduct, deleteCategory, deleteVariant, getActiveProduct, getProduct,
   listCategories, listProducts, moveCategory, requireShop, rupeesToPaise, saveVariant, slugify, updateCategory,
@@ -174,10 +174,15 @@ describe("photos", () => {
   let folder: string;
   beforeAll(async () => {
     folder = await mkdtemp(join(tmpdir(), "photos-"));
-    process.env.MEDIA_DIR = folder;
+    vi.stubEnv("MEDIA_DIR", folder);
+    // Never upload test pictures, even if the shell has storage keys.
+    for (const name of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "VERCEL"]) vi.stubEnv(name, "");
     ({ shop: owner } = await makeShop("catd"));
   });
-  afterAll(() => rm(folder, { recursive: true, force: true }));
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await rm(folder, { recursive: true, force: true });
+  });
 
   const picture = () => sharp({ create: { width: 2400, height: 3000, channels: 3, background: "#900" } }).jpeg().toBuffer();
 

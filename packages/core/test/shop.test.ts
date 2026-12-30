@@ -52,6 +52,15 @@ describe("sizes saved together and copies", () => {
     expect((await getProduct(shop.id, item.id))!.variants.map((v) => v.stock).sort()).toEqual([3, 7]);
   });
 
+  it("moves an item code from one row to another in one save", async () => {
+    const item = await product();
+    // Listed with the higher id first, so writing in id order would collide.
+    const [low, high] = [...item.variants].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const freed = high!.sku;
+    await saveVariants(shop, item.id, [{ ...edit(high!, "5"), sku: `C-${randomUUID()}` }, { ...edit(low!, "5"), sku: freed }]);
+    expect((await getProduct(shop.id, item.id))!.variants.find((v) => v.id === low!.id)!.sku).toBe(freed);
+  });
+
   it("copies a product as a hidden draft with no stock", async () => {
     const item = await product();
     const copy = (await getProduct(shop.id, (await duplicateProduct(shop, item.id)).id))!;
@@ -193,5 +202,21 @@ describe("home page and offers", () => {
     const ids = (await listProducts(shop.id, { activeOnly: true, onOffer: true })).products.map((p) => p.id);
     expect(ids).toContain(cheap.id);
     expect(ids).not.toContain(full.id);
+  });
+});
+
+describe("new category from the product form", () => {
+  it("is saved with the product, or not at all", async () => {
+    const named = async (name: string) => admin.category.findMany({ where: { storeId: shop.id, name } });
+    const row = () => [{ sku: `C-${randomUUID()}`, price: "100", stock: "1" }];
+    const made = await createProduct(shop, { title: `Cat ${randomUUID()}`, categoryId: "new", newCategory: "Lehengas" }, row());
+    expect((await named("Lehengas")).map((c) => c.id)).toEqual([made.categoryId]);
+    // A taken product code refuses the product, so its new category must not stay.
+    await expect(createProduct(shop, { title: "Again", code: made.code, categoryId: "new", newCategory: "Gowns" }, row())).rejects.toThrow("code");
+    expect(await named("Gowns")).toEqual([]);
+  });
+
+  it("finds no orders for a search with no number in it", async () => {
+    expect((await listOrders(shop.id, undefined, undefined, { search: "abc" })).orders).toEqual([]);
   });
 });

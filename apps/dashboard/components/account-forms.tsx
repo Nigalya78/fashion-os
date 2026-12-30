@@ -20,7 +20,7 @@ export function PasswordForm() {
     setBusy(true);
     const { error } = await authClient.changePassword({
       currentPassword: String(data.get("current")), newPassword: String(data.get("next")), revokeOtherSessions: true,
-    });
+    }).catch(() => ({ error: { message: "Could not connect. Try again." } }));
     setBusy(false);
     setMessage(error ? { error: error.message ?? "Could not change it" } : { saved: true });
     if (!error) form.reset();
@@ -44,7 +44,8 @@ export function TwoStepSettings({ enabled }: { enabled: boolean }) {
     return (
       <form method="post" className="max-w-sm space-y-4" onSubmit={async (event) => {
         event.preventDefault();
-        const { error } = await authClient.twoFactor.disable({ password: String(new FormData(event.currentTarget).get("password")) });
+        const { error } = await authClient.twoFactor.disable({ password: String(new FormData(event.currentTarget).get("password")) })
+          .catch(() => ({ error: { message: "Could not connect. Try again." } }));
         if (error) return setError(error.message ?? "Could not turn it off");
         router.refresh();
       }}>

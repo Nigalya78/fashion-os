@@ -108,15 +108,22 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
   const addColour = (next: Colour = colour) => {
     const name = next.name.trim();
     if (name && !has(colours.map((c) => c.name), name)) setColours([...colours, { ...next, name }]);
+    // A product with only the other kind of choice has colours switched off until one is added.
+    if (name && !on("colour")) setTypes([...types, "colour"]);
     setColour({ ...next, name: "" });
   };
 
   const none = [""];
-  const rows = (on("colour") && colours.length ? colours : [{ name: "", hex: "" }]).flatMap((c) =>
-    (on("size") && sizes.length ? sizes : none).flatMap((s) =>
-      (on("extra") && extras.length ? extras : none).map((e) => {
+  const colourList = on("colour") && colours.length ? colours : [{ name: "", hex: "" }];
+  const sizeList = on("size") && sizes.length ? sizes : none;
+  const extraList = on("extra") && extras.length ? extras : none;
+  // With one combination there are no rows on screen, so only the boxes above count.
+  const single = colourList.length * sizeList.length * extraList.length === 1;
+  const rows = colourList.flatMap((c) =>
+    sizeList.flatMap((s) =>
+      extraList.map((e) => {
         const key = JSON.stringify([c.name, s, e]);
-        const own = edits[key] ?? {};
+        const own: Edits = single ? {} : edits[key] ?? {};
         return {
           key, on: !own.off, colour: c.name, colourHex: c.name ? c.hex : "", size: s, extra: e,
           price: own.price ?? all.price, mrp: own.mrp ?? all.mrp, stock: own.stock ?? all.stock, sku: own.sku ?? "",
@@ -124,7 +131,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
       })));
   const edit = (key: string, change: Edits) => setEdits({ ...edits, [key]: { ...edits[key], ...change } });
   const chosen = rows.filter((r) => r.on);
-  const several = rows.length > 1;
+  const several = !single;
   const values = [...(on("colour") ? colours.map((c) => c.name) : []), ...(on("extra") ? extras : [])];
   const list = values.join("\n");
   useEffect(() => onValues?.(list ? list.split("\n") : []), [list]); // eslint-disable-line react-hooks/exhaustive-deps

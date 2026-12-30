@@ -31,7 +31,7 @@ export default async function ShopHome({ params }: Props) {
   const [all, { products, nextCursor }, onOffer] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
-    show.offers ? getProductPage(store.id, undefined, readFilters({ offer: "1" })) : null,
+    show.offers ? getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })) : null,
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));

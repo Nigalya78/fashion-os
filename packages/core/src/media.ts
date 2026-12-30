@@ -66,7 +66,13 @@ export async function saveImage(storeId: string, input: Uint8Array): Promise<str
     throw new ImageError("That photo could not be read. Try another one.");
   }
   const key = `${storeId}/${randomBytes(16).toString("hex")}.webp`;
-  await Promise.all([put(key, large), put(key.replace(/\.webp$/, "-s.webp"), small)]);
+  // Both writes must have finished before cleaning up, or one could land afterwards.
+  const written = await Promise.allSettled([put(key, large), put(key.replace(/\.webp$/, "-s.webp"), small)]);
+  const failed = written.find((result) => result.status === "rejected");
+  if (failed) {
+    await deleteImage(key);
+    throw failed.reason;
+  }
   return key;
 }
 

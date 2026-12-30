@@ -1,0 +1,12 @@
+const IST_MS = 5.5 * 60 * 60_000;
+
+export const date = (value: Date) => value.toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+/** Midnight on the 1st of this month in India. */
+export function monthStart(now = new Date()): Date {
+  const india = new Date(now.getTime() + IST_MS);
+  return new Date(Date.UTC(india.getUTCFullYear(), india.getUTCMonth(), 1) - IST_MS);
+}
+
+/** A single search box value; repeated query parameters are ignored. */
+export const queryText = (value: string | string[] | undefined) => (typeof value === "string" ? value.trim().slice(0, 60) : "");

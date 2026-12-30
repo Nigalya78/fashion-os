@@ -1,0 +1,139 @@
+import { MAX_QUANTITY, mediaUrl, parseProfile, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { CashIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Gallery } from "@/components/gallery";
+import { Garment } from "@/components/garment";
+import { HeartButton } from "@/components/heart-button";
+import { ProductList } from "@/components/product-grid";
+import { ShareButtons } from "@/components/share-buttons";
+import { VariantPicker } from "@/components/variant-picker";
+import { getProductBySlug, getProductPage } from "@/lib/catalogue";
+import { deliveryLine } from "@/lib/delivery";
+import { readWishlist } from "@/lib/shopper";
+import { getStore } from "@/lib/store";
+
+const LABELS: Record<string, string> = { washCare: "Wash care" };
+const MEASURES = ["bust", "waist", "hip", "length"] as const;
+
+type Props = { params: Promise<{ host: string; product: string }> };
+
+async function load(params: Props["params"]) {
+  const { host, product } = await params;
+  const store = await getStore(host);
+  const found = await getProductBySlug(store.id, decodeURIComponent(product));
+  if (!found || !found.variants.length) notFound();
+  return { store, product: found };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { store, product } = await load(params);
+  return { title: `${product.title} | ${store.name}`, description: product.description.slice(0, 160) || undefined };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { store, product } = await load(params);
+  const profile = parseProfile(store.profile);
+  const [saved, similar] = await Promise.all([
+    readWishlist(),
+    getProductPage(store.id, product.category?.isVisible ? product.category.slug : undefined),
+  ]);
+  const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
+  const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
+  const chart = product.sizeChart as SizeRow[];
+  const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));
+  const section = "border-t border-current/10 py-4";
+  const summary = "cursor-pointer text-sm font-semibold";
+
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="mb-6 flex gap-2 text-sm opacity-70">
+        <Link href="/" className="hover:underline">Home</Link>
+        {product.category?.isVisible && <><span aria-hidden>/</span><Link href={`/c/${product.category.slug}`} className="hover:underline">{product.category.name}</Link></>}
+        <span aria-hidden>/</span>
+        <span className="truncate">{product.title}</span>
+      </nav>
+      <article className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">
+        <div className="mx-auto w-full max-w-md md:sticky md:top-28 md:max-w-none">
+          {product.images.length ? (
+            <Gallery title={product.title} initial={product.variants.find((v) => v.stock > 0) ?? product.variants[0]!}
+              shots={product.images.map((i) => ({ id: i.id, small: mediaUrl(i.key, true), large: mediaUrl(i.key), variants: i.variants }))} />
+          ) : (
+            <div className="shop-card overflow-hidden"><Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" /></div>
+          )}
+        </div>
+        <div>
+          {product.category?.isVisible && <p className="shop-eyebrow mb-2">{product.category.name}</p>}
+          <h1 className="shop-heading text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>
+          {product.code && <p className="mt-1 text-sm opacity-60">Product code: <span className="font-semibold">{product.code}</span></p>}
+          <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName}
+            options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <HeartButton productId={product.id} saved={saved.includes(product.id)} label />
+              {profile.whatsapp && (
+                <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}" (${product.code}).`)} target="_blank" rel="noreferrer"
+                  className="flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
+                  Ask on WhatsApp
+                </a>
+              )}
+            </div>
+          </VariantPicker>
+
+          <ul className="mt-6 space-y-2 rounded-xl bg-[var(--shop-primary)]/5 p-4 text-sm">
+            <li className="flex items-center gap-3"><DeliveryIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {deliveryLine(store.shipping)}</li>
+            <li className="flex items-center gap-3"><CashIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> Cash on delivery</li>
+            {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/about#returns" className="underline">Returns and exchange</Link></li>}
+          </ul>
+          <div className="mt-4"><ShareButtons title={product.title} /></div>
+
+          <div className="mt-6">
+            {product.description && (
+              <details open className={section}>
+                <summary className={summary}>Description</summary>
+                <p className="mt-2 whitespace-pre-line leading-relaxed opacity-80">{product.description}</p>
+              </details>
+            )}
+            {details.length > 0 && (
+              <details open className={section}>
+                <summary className={summary}>Details</summary>
+                <dl className="mt-2 divide-y divide-current/10 text-sm">
+                  {details.map(([name, value]) => (
+                    <div key={name} className="flex justify-between gap-4 py-2">
+                      <dt className="capitalize opacity-60">{LABELS[name] ?? name}</dt>
+                      <dd className="text-right font-medium">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
+            {chart.length > 0 && measures.length > 0 && (
+              <details className={section}>
+                <summary className={summary}>Size guide</summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-left text-sm [&_td]:py-2 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4">
+                    <thead className="border-b border-current/20">
+                      <tr><th>Size</th>{measures.map((m) => <th key={m} className="capitalize">{m} (in)</th>)}</tr>
+                    </thead>
+                    <tbody className="divide-y divide-current/10 tabular-nums">
+                      {chart.map((row) => (
+                        <tr key={row.size}><th scope="row">{row.size}</th>{measures.map((m) => <td key={m}>{row[m] ?? "-"}</td>)}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+          </div>
+        </div>
+      </article>
+      {related.length > 0 && (
+        <section className="mt-16">
+          <p className="shop-eyebrow">You may also like</p>
+          <h2 className="shop-heading shop-title mb-6">Similar pieces</h2>
+          <ProductList products={related} />
+        </section>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,46 @@
+"use server";
+
+import { createStore, newStoreSchema, NotAllowedError, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
+import { themeChoiceSchema } from "@fashionos/themes";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getAuth, requireUser } from "@/lib/auth";
+
+type StoreFormState = { error: string; field?: string; values?: { name: string; slug: string } };
+
+export async function createStoreAction(_previous: StoreFormState, form: FormData): Promise<StoreFormState> {
+  const user = await requireUser();
+  // Sent back so a rejected form keeps what was typed.
+  const values = { name: String(form.get("name") ?? ""), slug: String(form.get("slug") ?? "") };
+  const input = newStoreSchema.safeParse(values);
+  if (!input.success) {
+    const issue = input.error.issues[0];
+    return { error: issue?.message ?? "Check the form", field: String(issue?.path[0]), values };
+  }
+  try {
+    await createStore(user.id, input.data);
+  } catch (error) {
+    if (error instanceof SlugTakenError) return { error: error.message, field: "slug", values };
+    if (error instanceof ShopLimitError) return { error: error.message, values };
+    throw error;
+  }
+  redirect(`/${input.data.slug}`);
+}
+
+export async function signOutAction() {
+  await getAuth().api.signOut({ headers: await headers() });
+  redirect("/sign-in");
+}
+
+export async function setAppearanceAction(storeSlug: string, form: FormData) {
+  const user = await requireUser();
+  const choice = themeChoiceSchema.safeParse({ palette: form.get("palette"), style: form.get("style") });
+  if (!choice.success) redirect(`/${storeSlug}/appearance?error=choose`);
+  try {
+    await setAppearance(user.id, storeSlug, choice.data);
+  } catch (error) {
+    if (error instanceof NotAllowedError) redirect(`/${storeSlug}/appearance?error=denied`);
+    throw error;
+  }
+  redirect(`/${storeSlug}/appearance?saved=1`);
+}

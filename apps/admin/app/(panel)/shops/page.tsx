@@ -1,0 +1,48 @@
+import { isId } from "@fashionos/core";
+import { getDb } from "@fashionos/db";
+import { Card, controlClasses, EmptyState, PageHeader, StoreIcon } from "@fashionos/ui";
+import { Pager, SearchBar } from "@/components/list-controls";
+import { ShopTable, statusLabels } from "@/components/shop-table";
+import { requirePlatformAdmin } from "@/lib/auth";
+import { queryText } from "@/lib/format";
+
+const PAGE = 25;
+
+export default async function Shops({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requirePlatformAdmin();
+  const params = await searchParams;
+  const q = queryText(params.q);
+  const status = (Object.keys(statusLabels) as (keyof typeof statusLabels)[]).find((s) => s === params.status);
+  const cursor = isId(params.cursor) ? params.cursor : undefined;
+
+  const shops = await getDb().store.findMany({
+    where: {
+      status,
+      ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { slug: { contains: q, mode: "insensitive" } }] }),
+    },
+    include: { plan: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PAGE + 1,
+    ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+  });
+  const page = shops.slice(0, PAGE);
+
+  return (
+    <>
+      <PageHeader title="Shops" description="Every shop on the platform, newest first." />
+      <Card flush>
+        <SearchBar q={q} placeholder="Shop name or web address">
+          <label>
+            <span className="sr-only">Status</span>
+            <select name="status" defaultValue={status ?? ""} className={`${controlClasses} !mt-0 !w-auto`}>
+              <option value="">All statuses</option>
+              {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </SearchBar>
+        {page.length === 0 ? <EmptyState icon={<StoreIcon />} title="No shops found" /> : <ShopTable shops={page} />}
+        <Pager path="/shops" query={{ q, status: status ?? "" }} paged={!!cursor} next={shops.length > PAGE ? page.at(-1)?.id : undefined} />
+      </Card>
+    </>
+  );
+}

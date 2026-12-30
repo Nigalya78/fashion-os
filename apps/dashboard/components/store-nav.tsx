@@ -1,0 +1,105 @@
+"use client";
+
+import {
+  CashIcon, CategoryIcon, CloseIcon, DeliveryIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
+  ProductIcon, StoreIcon, UserCheckIcon,
+} from "@fashionos/ui";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+
+const items = [
+  { path: "", label: "Overview", Icon: HomeIcon },
+  { path: "/orders", label: "Orders", Icon: OrderIcon },
+  { path: "/products", label: "Products", Icon: ProductIcon },
+  { path: "/categories", label: "Categories", Icon: CategoryIcon },
+  { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage" },
+  { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage" },
+  { path: "/discounts", label: "Discounts", Icon: CashIcon, needs: "manage" },
+  { path: "/customers", label: "Customers", Icon: UserCheckIcon },
+  { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
+  { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage" },
+  { path: "/team", label: "Staff", Icon: UserCheckIcon, needs: "own" },
+];
+
+type Role = "OWNER" | "MANAGER" | "STAFF";
+
+const row = "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium";
+const tone = (active: boolean) => (active ? "bg-brand-50 text-brand-700" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900");
+
+function useShopLinks(slug: string, role: Role) {
+  const pathname = usePathname();
+  const allowed = (needs?: string) => !needs || (needs === "own" ? role === "OWNER" : role !== "STAFF");
+  const links = items.filter((i) => allowed(i.needs)).map((i) => {
+    const href = `/${slug}${i.path}`;
+    return { ...i, href, active: i.path ? pathname.startsWith(href) : pathname === href };
+  });
+  return { links, pathname };
+}
+
+export function StoreNav({ slug, role }: { slug: string; role: Role }) {
+  const { links } = useShopLinks(slug, role);
+  return (
+    <nav aria-label="Shop" className="flex flex-col gap-1">
+      {links.map(({ href, label, Icon, active }) => (
+        <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} ${tone(active)}`}>
+          <Icon /> {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** `children` are the extra menu rows: view shop, account and sign out. */
+export function MobileNav({ slug, role, shopName, children }: { slug: string; role: Role; shopName: string; children: ReactNode }) {
+  const { links, pathname } = useShopLinks(slug, role);
+  // Remembering where the menu was opened closes it as soon as the page changes.
+  const [openedAt, setOpenedAt] = useState("");
+  const open = openedAt === pathname;
+  const tabs = ["Overview", "Orders", "Add", "Products"];
+  const tab = "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium";
+
+  return (
+    <div className="lg:hidden print:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-2">
+        <Link href="/" className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{shopName}</span>
+          <span className="block text-xs text-stone-500">Switch shop</span>
+        </Link>
+        <button type="button" aria-expanded={open} onClick={() => setOpenedAt(open ? "" : pathname)}
+          className="flex h-11 items-center gap-2 rounded-lg border border-stone-200 px-3 text-sm font-semibold">
+          {open ? <CloseIcon /> : <MenuIcon />} Menu
+        </button>
+      </header>
+      {open && (
+        <nav aria-label="Menu" onClick={(e) => (e.target as HTMLElement).closest("a") && setOpenedAt("")}
+          className="fixed inset-x-0 bottom-14 top-[61px] z-30 overflow-y-auto bg-white p-4">
+          <div className="grid gap-1 sm:grid-cols-2">
+            {links.map(({ href, label, Icon, active }) => (
+              <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} min-h-12 ${tone(active)}`}><Icon /> {label}</Link>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-1 border-t border-stone-200 pt-3 sm:grid-cols-2">{children}</div>
+        </nav>
+      )}
+      <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-stone-200 bg-white">
+        {tabs.map((name) => {
+          if (name === "Add") {
+            return (
+              <Link key={name} href={`/${slug}/products/new`} className={`${tab} text-brand-700`}>
+                <span className="flex h-7 w-11 items-center justify-center rounded-full bg-brand-600 text-white"><PlusIcon /></span> Add
+              </Link>
+            );
+          }
+          const { href, label, Icon, active } = links.find((l) => l.label === name)!;
+          const current = active && !(name === "Products" && pathname.endsWith("/products/new"));
+          return (
+            <Link key={label} href={href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-brand-700" : "text-stone-500"}`}>
+              <Icon /> {label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

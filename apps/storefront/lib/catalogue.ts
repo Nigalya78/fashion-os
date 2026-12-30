@@ -15,13 +15,13 @@ export const getCategories = cache((storeId: string) => categories(storeId, () =
 export const getFacets = (storeId: string) => facets(storeId, () => listFacets(storeId));
 
 export function getProductPage(storeId: string, categorySlug?: string, filters?: Partial<Filters>) {
-  const { search = "", cursor = "", sort = "", size = "", colour = "", max = 0, inStock = false } = filters ?? {};
+  const { search = "", cursor = "", sort = "", size = "", colour = "", max = 0, inStock = false, onOffer = false } = filters ?? {};
   // Cursors come from the address bar, so only id-shaped ones reach the cache or database.
   const page = /^[a-z0-9]{1,40}$/i.test(cursor) ? cursor : undefined;
   const options = { categorySlug, cursor: page, sort, activeOnly: true };
   // Searches and filters are not cached: too many combinations would push browsing pages out.
-  if (search || size || colour || max || inStock) {
-    return listProducts(storeId, { ...options, search, size, colour, inStock, maxPricePaise: max * 100 });
+  if (search || size || colour || max || inStock || onOffer) {
+    return listProducts(storeId, { ...options, search, size, colour, inStock, onOffer, maxPricePaise: max * 100 });
   }
   return pages(JSON.stringify([storeId, categorySlug, page, sort]), () => listProducts(storeId, options));
 }

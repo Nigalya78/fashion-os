@@ -1,0 +1,68 @@
+import { z } from "zod";
+
+// Pure rules: no database, safe to import anywhere.
+// Sellers choose words, pictures and switches; they never supply HTML or CSS.
+
+export const MAX_BANNERS = 6;
+
+const line = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).default("");
+const date = z.union([z.literal(""), z.iso.date("Choose a date")]).default("");
+
+/** Only pages of the shop itself, so a banner can never send shoppers elsewhere. */
+const link = z.string().regex(/^\/(shop(\?offer=1)?|c\/[^/?#\s]{1,100})$/, "Choose where the banner goes").default("/shop");
+
+export const bannerSchema = z.object({
+  heading: line(60).refine((v) => v.length > 0, "Write a heading for the banner"),
+  text: line(140),
+  button: line(24),
+  link,
+  from: date,
+  to: date,
+}).refine((b) => !b.from || !b.to || b.from <= b.to, { message: "The last day is before the first day", path: ["to"] });
+
+export type BannerFields = z.infer<typeof bannerSchema>;
+export type Banner = BannerFields & { id: string; imageKey: string; active: boolean };
+
+export const homeSections = {
+  assurances: "Delivery and payment points",
+  categories: "Shop by category",
+  newArrivals: "New arrivals",
+  offers: "Products on offer",
+  about: "A few words about your shop",
+} as const;
+export type HomeSection = keyof typeof homeSections;
+
+export interface Home {
+  announcement: string;
+  sections: Record<HomeSection, boolean>;
+  banners: Banner[];
+}
+
+const storedKey = z.string().regex(/^[\w-]{1,64}\/[a-f0-9]{32}\.webp$/).catch("");
+
+/** The saved home page, with anything missing or odd left out. */
+export function parseHome(value: unknown): Home {
+  const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const off = (raw.sections && typeof raw.sections === "object" ? raw.sections : {}) as Record<string, unknown>;
+  const banners = (Array.isArray(raw.banners) ? raw.banners : []).flatMap((item): Banner[] => {
+    const fields = bannerSchema.safeParse(item);
+    const { id, imageKey, active } = (item ?? {}) as Record<string, unknown>;
+    if (!fields.success || typeof id !== "string" || !/^[a-z0-9]{8,40}$/.test(id)) return [];
+    return [{ ...fields.data, id, imageKey: storedKey.parse(imageKey ?? ""), active: active !== false }];
+  });
+  return {
+    announcement: line(100).catch("").parse(raw.announcement),
+    sections: Object.fromEntries(Object.keys(homeSections).map((name) => [name, off[name] !== false])) as Home["sections"],
+    banners: banners.slice(0, MAX_BANNERS),
+  };
+}
+
+/** Today in India, as YYYY-MM-DD. */
+export const todayInIndia = (now = new Date()) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+export function bannerState(banner: Banner, today = todayInIndia()): "live" | "hidden" | "upcoming" | "ended" {
+  if (!banner.active) return "hidden";
+  if (banner.from && today < banner.from) return "upcoming";
+  if (banner.to && today > banner.to) return "ended";
+  return "live";
+}

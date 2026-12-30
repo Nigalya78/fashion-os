@@ -51,7 +51,7 @@ export function ProductCard({ product: p, saved }: { product: Product; saved: bo
           {off > 0 && (
             <>
               <s className="ml-2 text-sm font-normal opacity-50">{formatPaise(p.variants[0]!.mrpPaise!)}</s>
-              <span className="ml-2 text-xs font-semibold text-emerald-700">{off}% off</span>
+              <span className="ml-2 whitespace-nowrap text-xs font-semibold text-emerald-700">{off}% off</span>
             </>
           )}
         </p>

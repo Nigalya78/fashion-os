@@ -81,7 +81,7 @@ export function PhotoVariants({ values, ticked, disabled, onChange }: {
           const on = ticked.includes(value);
           return (
             <button key={value} type="button" aria-pressed={on} onClick={() => onChange(on ? ticked.filter((v) => v !== value) : [...ticked, value])}
-              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-300 text-stone-600 hover:border-brand-600"}`}>
+              className={`rounded-full border px-2.5 py-1 text-[11px] max-sm:py-2 font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-300 text-stone-600 hover:border-brand-600"}`}>
               {value}
             </button>
           );
@@ -112,7 +112,7 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
                   <PhotoVariants values={values} ticked={photo.variants} disabled={busy}
                     onChange={(next) => run(() => productImageVariantsAction(storeSlug, productId, photo.id, next))} />
                 )}
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between whitespace-nowrap">
                   {index > 0 ? (
                     <Button type="button" variant="ghost" disabled={busy} className="!px-2 !py-1" onClick={() => run(() => mainProductImageAction(storeSlug, productId, photo.id))}>Make main</Button>
                   ) : <span />}

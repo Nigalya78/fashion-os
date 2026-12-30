@@ -1,6 +1,6 @@
 import { SORTS } from "@fashionos/core";
 
-export type Query = Partial<Record<"q" | "cursor" | "sort" | "size" | "colour" | "max" | "stock", string | string[]>>;
+export type Query = Partial<Record<"q" | "cursor" | "sort" | "size" | "colour" | "max" | "stock" | "offer", string | string[]>>;
 
 const one = (value: string | string[] | undefined, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -16,6 +16,7 @@ export function readFilters(query: Query) {
     colour: one(query.colour, 30),
     max: Number.isInteger(max) && max > 0 ? max : 0,
     inStock: query.stock === "1",
+    onOffer: query.offer === "1",
   };
 }
 
@@ -30,5 +31,6 @@ export function filterQuery(f: Filters) {
     ...(f.colour && { colour: f.colour }),
     ...(f.max && { max: String(f.max) }),
     ...(f.inStock && { stock: "1" }),
+    ...(f.onOffer && { offer: "1" }),
   });
 }

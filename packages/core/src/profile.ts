@@ -15,7 +15,7 @@ const shopName = z.string().trim().min(2, "Enter the shop name").max(80, "Use at
   .regex(/[\p{L}\p{N}]/u, "Enter the shop name");
 
 /** Owners and managers only. Store is a platform table, so the check is here. */
-async function requireManager(userId: string, storeSlug: string) {
+export async function requireManager(userId: string, storeSlug: string) {
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.role === "STAFF" || membership.store.status !== "ACTIVE") {
     throw new ProfileError("You cannot change this shop");

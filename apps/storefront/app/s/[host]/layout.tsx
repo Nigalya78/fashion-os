@@ -1,4 +1,4 @@
-import { mediaUrl, parseProfile, whatsappUrl } from "@fashionos/core";
+import { mediaUrl, parseHome, parseProfile, whatsappUrl } from "@fashionos/core";
 import { getStyle, parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -39,7 +39,7 @@ export default async function ShopLayout({ params, children }: Props) {
     <div style={style} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
         <p className="bg-[var(--shop-primary)] px-4 py-2.5 text-center text-xs font-medium tracking-wide text-white sm:text-sm">
-          {deliveryLine(store.shipping)} · Cash on delivery
+          {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}
         </p>
       )}
       <header className={`sticky top-0 z-30 ${headerClasses[header]}`}>

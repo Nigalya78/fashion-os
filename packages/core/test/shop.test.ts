@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createProduct, duplicateProduct, getActiveProduct, getProduct, listFacets, listProducts, requireShop, saveVariants, type Shop } from "../src/catalogue";
+import { createProduct, duplicateProduct, findProductByCode, getActiveProduct, getProduct, listFacets, listProducts, requireShop, saveVariants, type Shop } from "../src/catalogue";
+import { deleteBanner, saveBanner, saveHomeSettings, updateBanner } from "../src/home";
+import { bannerState, parseHome } from "../src/home-rules";
 import { createCoupon, listCoupons, setCouponActive } from "../src/coupons";
 import { couponDiscount } from "../src/coupon-rules";
 import { listCustomers } from "../src/customers";
@@ -143,5 +145,53 @@ describe("variant types", () => {
     expect(await found({ colour: "Plum" })).toBe(0);
     expect(await found({ maxPricePaise: 200000 })).toBe(0);
     expect((await listFacets(shop.id)).colours.map((c) => c.name)).toContain("Teal");
+  });
+});
+
+describe("product codes and search", () => {
+  it("numbers products, keeps codes unique and finds them by code, name, category or colour", async () => {
+    const item = { price: "500", stock: "1", colour: "Indigo" };
+    const own = await createProduct(shop, { title: "Block print kurta", status: "ACTIVE", code: "krt-77" }, item);
+    const numbered = await createProduct(shop, { title: "Plain stole", status: "ACTIVE" }, item);
+    expect(own.code).toBe("KRT-77");
+    expect(numbered.code).toMatch(/^P\d{4}$/);
+    await expect(createProduct(shop, { title: "Copy cat", code: "KRT-77" }, item)).rejects.toThrow("code");
+
+    const titles = async (search: string) => (await listProducts(shop.id, { activeOnly: true, search })).products.map((p) => p.title);
+    expect(await titles("krt-77")).toEqual(["Block print kurta"]);
+    expect(await titles("kurta block")).toEqual(["Block print kurta"]);
+    expect(await titles("indigo stole")).toEqual(["Plain stole"]);
+    expect(await titles("stole lehenga")).toEqual([]);
+    expect((await findProductByCode(shop.id, " krt-77 "))?.slug).toBe(own.slug);
+    expect(await findProductByCode(shop.id, "krt")).toBeNull();
+  });
+});
+
+describe("home page and offers", () => {
+  it("lets a manager run banners, and nobody else", async () => {
+    const banner = { heading: "Festive sale", link: "/shop?offer=1", from: "2020-01-01" };
+    await expect(saveBanner(helper, slug, "", banner)).rejects.toThrow("cannot change");
+    await expect(saveBanner(owner, slug, "", { ...banner, link: "https://elsewhere.example" })).rejects.toThrow("Choose where");
+    await expect(saveBanner(owner, slug, "", { ...banner, to: "2019-01-01" })).rejects.toThrow("before the first");
+    const id = await saveBanner(owner, slug, "", banner);
+    await saveHomeSettings(owner, slug, { announcement: "Free delivery", categories: "on" });
+    const saved = async () => parseHome((await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).home);
+    let home = await saved();
+    expect(home).toMatchObject({ announcement: "Free delivery", sections: { categories: true, offers: false } });
+    expect(bannerState(home.banners[0]!, "2026-06-01")).toBe("live");
+    expect(bannerState(home.banners[0]!, "2019-12-31")).toBe("upcoming");
+    await updateBanner(owner, slug, id, "hide");
+    home = await saved();
+    expect(bannerState(home.banners[0]!)).toBe("hidden");
+    await deleteBanner(owner, slug, id);
+    expect((await saved()).banners).toEqual([]);
+  });
+
+  it("lists only products priced below their MRP", async () => {
+    const full = await product();
+    const cheap = await createProduct(shop, { title: `Offer ${randomUUID()}`, status: "ACTIVE" }, [{ sku: `O-${randomUUID()}`, price: "500", mrp: "900", stock: "2" }]);
+    const ids = (await listProducts(shop.id, { activeOnly: true, onOffer: true })).products.map((p) => p.id);
+    expect(ids).toContain(cheap.id);
+    expect(ids).not.toContain(full.id);
   });
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
-import { StoreNav } from "@/components/store-nav";
+import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
 import { getMembership, shopUrl } from "@/lib/shop";
 
@@ -16,33 +16,38 @@ export default async function StoreLayout({ params, children }: Props) {
   if (!membership) notFound();
   const { store, role } = membership;
 
+  const extras = (
+    <>
+      <a href={shopUrl(store.slug)} target="_blank" rel="noreferrer"
+        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+        <ExternalIcon /> View shop
+      </a>
+      <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+        <UserCheckIcon /> Account
+      </Link>
+      <form action={signOutAction}>
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+          <SignOutIcon /> Sign out
+        </button>
+      </form>
+    </>
+  );
+
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[16rem_1fr]">
-      <aside className="border-b border-stone-200 bg-white lg:border-b-0 lg:border-r print:hidden">
-        <div className="flex flex-col gap-4 p-4 lg:sticky lg:top-0 lg:h-screen">
+      <MobileNav slug={store.slug} role={role} shopName={store.name}>{extras}</MobileNav>
+      <aside className="hidden border-r border-stone-200 bg-white lg:block print:hidden">
+        <div className="flex flex-col gap-4 p-4 sticky top-0 h-screen overflow-y-auto">
           <Link href="/" className="px-2 py-1"><Wordmark /></Link>
           <Link href="/" className="rounded-lg border border-stone-200 px-3 py-2.5 hover:bg-stone-50">
             <span className="block truncate text-sm font-semibold">{store.name}</span>
             <span className="block text-xs text-stone-500">Switch shop</span>
           </Link>
           <StoreNav slug={store.slug} role={role} />
-          <div className="flex gap-1 lg:mt-auto lg:flex-col">
-            <a href={shopUrl(store.slug)} target="_blank" rel="noreferrer"
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
-              <ExternalIcon /> View shop
-            </a>
-            <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
-              <UserCheckIcon /> Account
-            </Link>
-            <form action={signOutAction}>
-              <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
-                <SignOutIcon /> Sign out
-              </button>
-            </form>
-          </div>
+          <div className="mt-auto flex flex-col gap-1">{extras}</div>
         </div>
       </aside>
-      <main className="min-w-0 px-4 py-8 sm:px-8 lg:px-10">
+      <main className="min-w-0 px-4 pb-24 pt-6 sm:px-8 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-5xl space-y-6">
           {store.status !== "ACTIVE" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

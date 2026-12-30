@@ -24,13 +24,13 @@ const control = "rounded-full border border-current/20 bg-white px-4 py-2 text-s
 export async function ProductListing({ storeId, categorySlug, filters, path }: {
   storeId: string; categorySlug?: string; filters: Filters; path: string;
 }) {
-  const narrowed = !!(filters.search || filters.size || filters.colour || filters.max || filters.inStock);
+  const narrowed = !!(filters.search || filters.size || filters.colour || filters.max || filters.inStock || filters.onOffer);
   if (narrowed) {
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     if (!allow(`${storeId}:${ip}`)) return <p role="alert" className="py-20 text-center">Too many searches. Please wait a minute and try again.</p>;
   }
   const [{ products, nextCursor }, { sizes, colours }] = await Promise.all([getProductPage(storeId, categorySlug, filters), getFacets(storeId)]);
-  const chosen = [filters.size, filters.colour, filters.max, filters.inStock].filter(Boolean).length;
+  const chosen = [filters.size, filters.colour, filters.max, filters.inStock, filters.onOffer].filter(Boolean).length;
   const clear = filters.search ? `${path}?q=${encodeURIComponent(filters.search)}` : path;
   const next = filterQuery(filters);
   if (nextCursor) next.set("cursor", nextCursor);
@@ -59,6 +59,9 @@ export async function ProductListing({ storeId, categorySlug, filters, path }: {
           <input name="max" type="number" min={1} defaultValue={filters.max || ""} placeholder="Under ₹" aria-label="Highest price in rupees" className={`${control} w-32`} />
           <label className={`${control} flex items-center gap-2`}>
             <input type="checkbox" name="stock" value="1" defaultChecked={filters.inStock} className="accent-[var(--shop-primary)]" /> In stock
+          </label>
+          <label className={`${control} flex items-center gap-2`}>
+            <input type="checkbox" name="offer" value="1" defaultChecked={filters.onOffer} className="accent-[var(--shop-primary)]" /> On offer
           </label>
           <button className="shop-button !py-2 !text-sm">Apply</button>
           {(chosen > 0 || filters.sort) && <Link href={clear} className="text-sm underline">Clear</Link>}

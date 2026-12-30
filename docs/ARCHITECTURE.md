@@ -119,3 +119,15 @@ subdomains need the brand domain on Vercel nameservers.
 - Rate limits (login, cart, checkout) are counted per server instance; Upstash is still to be added.
 - The Content-Security-Policy still allows inline scripts, which Next.js needs without nonces.
 - Caching is a 30-second per-instance cache of listings and categories; product pages are not cached.
+
+## The home page
+
+`Store.home` holds what a seller puts on their home page: an announcement, up to six banners
+and which sections show. Sellers choose words, pictures and switches, never HTML or CSS, and a
+banner can only link to a page of their own shop. A banner with first and last days shows only
+between them (Indian time). Live banners replace the standard top picture.
+
+## Small screens
+
+Below 1024px the dashboard shows a top bar, a bottom tab bar and a menu. Below 640px a table with
+the `stack-table` class shows each row as a card; `stackLabels` gives the cards their column names.

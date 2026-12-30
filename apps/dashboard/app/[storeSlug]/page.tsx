@@ -1,4 +1,4 @@
-import { formatPaise, getLimits, listOrders, parseProfile, parseShipping } from "@fashionos/core";
+import { formatPaise, getLimits, listOrders, parseHome, parseProfile, parseShipping } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
 import { buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
@@ -37,7 +37,8 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     { done: products > 0, label: "Add your first product", path: "/products/new" },
     { done: !!(profile.whatsapp || profile.phone), label: "Add your WhatsApp or phone number", path: "/settings" },
     { done: shipping.flatPaise > 0 || shipping.freeAbovePaise !== null, label: "Set your delivery charge", path: "/delivery" },
-    { done: !!(profile.logoKey || profile.bannerKey), label: "Add a logo or home page banner", path: "/settings" },
+    { done: !!(profile.logoKey || profile.bannerKey), label: "Add a logo or home page picture", path: "/settings" },
+    { done: parseHome(store.home).banners.length > 0, label: "Put a sale banner on your home page", path: "/home-page" },
   ].filter((s) => membership.role !== "STAFF" || s.path === "/products/new");
   const left = steps.filter((s) => !s.done).length;
   const used = limits.products > 0 ? Math.min(100, (products / limits.products) * 100) : 0;

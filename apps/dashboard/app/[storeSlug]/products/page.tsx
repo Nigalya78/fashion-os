@@ -23,7 +23,7 @@ export default async function Products({ params, searchParams }: Props) {
     <>
       <PageHeader title="Products" description="Everything you sell, newest first." actions={add} />
       <form className="flex flex-wrap gap-2" role="search">
-        <input type="search" name="q" defaultValue={q} maxLength={60} aria-label="Search by name or SKU" placeholder="Search by name or SKU" className={`${control} min-w-56 flex-1`} />
+        <input type="search" name="q" defaultValue={q} maxLength={60} aria-label="Search by name or code" placeholder="Search by name or code" className={`${control} min-w-56 flex-1`} />
         <select name="category" defaultValue={category} aria-label="Category" className={control}>
           <option value="">All categories</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -40,7 +40,7 @@ export default async function Products({ params, searchParams }: Props) {
           filtered ? <EmptyState icon={<ProductIcon />} title="No products match">Try another name, category or status.</EmptyState>
             : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock.</EmptyState>
         ) : (
-          <Table className="max-sm:[&_td]:!px-3 max-sm:[&_th]:!px-3 max-sm:[&_th:nth-child(2)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(4)]:hidden" head={["Product", "Status", "Category", "Options", "Stock", <span key="p" className="block text-right">Price from</span>]}>
+          <Table head={["Product", "Status", "Category", "Options", "Stock", "Price from"]}>
             {products.map((p) => {
               const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
               const [label, tone] = statuses[p.status];
@@ -49,19 +49,19 @@ export default async function Products({ params, searchParams }: Props) {
                 <tr key={p.id} className="hover:bg-stone-50">
                   <td>
                     <Link href={`/${store.slug}/products/${p.id}`} className="flex items-center gap-3 font-semibold hover:text-brand-700">
-                      {p.images[0] ? <img src={mediaUrl(p.images[0].key, true)} alt="" className="h-12 w-10 flex-none rounded-md object-cover max-sm:hidden" /> : <span aria-hidden className="flex h-12 w-10 flex-none max-sm:hidden items-center justify-center rounded-md bg-brand-50 font-display text-lg text-brand-700"
+                      {p.images[0] ? <img src={mediaUrl(p.images[0].key, true)} alt="" className="h-12 w-10 flex-none rounded-md object-cover" /> : <span aria-hidden className="flex h-12 w-10 flex-none items-center justify-center rounded-md bg-brand-50 font-display text-lg text-brand-700"
                         style={swatch ? { boxShadow: `inset 0 -6px 0 ${swatch}` } : undefined}>
                         {Array.from(p.title)[0]}
                       </span>}
                       <span>
                         {p.title}
-                        <span className="block text-xs font-normal text-stone-500">{p.variants[0]?.sku}{p.status !== "ACTIVE" && <span className="sm:hidden"> · {label}</span>}</span>
+                        <span className="block text-xs font-normal text-stone-500">{p.code}</span>
                       </span>
                     </Link>
                   </td>
-                  <td className="whitespace-nowrap max-sm:hidden"><Badge tone={tone}>{label}</Badge></td>
-                  <td className="text-stone-500 max-sm:hidden">{p.category?.name ?? "None"}</td>
-                  <td className="whitespace-nowrap text-stone-500 max-sm:hidden">
+                  <td className="whitespace-nowrap"><Badge tone={tone}>{label}</Badge></td>
+                  <td className="text-stone-500">{p.category?.name ?? "None"}</td>
+                  <td className="whitespace-nowrap text-stone-500">
                     {[
                       variantCount(p.variants) > 1 && `${variantCount(p.variants)} variants`,
                       p.variants.some((v) => v.size) && `${new Set(p.variants.map((v) => v.size)).size} sizes`,

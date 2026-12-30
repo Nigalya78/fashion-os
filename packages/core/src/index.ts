@@ -17,3 +17,5 @@ export * from "./coupon-rules";
 export * from "./coupons";
 export * from "./customers";
 export * from "./team";
+export * from "./home-rules";
+export * from "./home";

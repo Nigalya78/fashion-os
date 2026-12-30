@@ -2,7 +2,7 @@
 
 import {
   acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, deleteCoupon, findMembership, ProfileError, rateLimiter,
-  removeMember, requireShop, setCouponActive, setProfileImage, TeamError, updateProfile,
+  deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, updateBanner, setProfileImage, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
@@ -41,6 +41,41 @@ export async function uploadShopImageAction(storeSlug: string, which: "logo" | "
 
 export async function removeShopImageAction(storeSlug: string, which: "logo" | "banner") {
   return run(`/${storeSlug}`, (userId) => setProfileImage(userId, storeSlug, which === "logo" ? "logo" : "banner", null));
+}
+
+export async function saveHomeAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(`/${storeSlug}`, (userId) => saveHomeSettings(userId, storeSlug, Object.fromEntries(form)));
+}
+
+/** Saves the words first; the id comes back so a picture can follow. */
+export async function saveBannerAction(storeSlug: string, bannerId: string, form: FormData) {
+  let id = "";
+  const result = await run(`/${storeSlug}`, async (userId) => {
+    id = await saveBanner(userId, storeSlug, bannerId, Object.fromEntries(form));
+  });
+  return { ...result, id };
+}
+
+export async function updateBannerAction(storeSlug: string, bannerId: string, what: "show" | "hide" | "first") {
+  return run(`/${storeSlug}`, (userId) => updateBanner(userId, storeSlug, bannerId, what === "show" || what === "hide" ? what : "first"));
+}
+
+export async function deleteBannerAction(storeSlug: string, bannerId: string) {
+  return run(`/${storeSlug}`, (userId) => deleteBanner(userId, storeSlug, bannerId));
+}
+
+export async function uploadBannerImageAction(storeSlug: string, bannerId: string, form: FormData) {
+  return run(`/${storeSlug}`, async (userId) => {
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size) throw new ProfileError("Choose a photo");
+    if (file.size > MAX_UPLOAD_BYTES) throw new ProfileError("Use a photo under 4 MB");
+    if (!uploads(userId)) throw new ProfileError("That is a lot of photos at once. Wait a few minutes.");
+    await setBannerImage(userId, storeSlug, bannerId, new Uint8Array(await file.arrayBuffer()));
+  });
+}
+
+export async function removeBannerImageAction(storeSlug: string, bannerId: string) {
+  return run(`/${storeSlug}`, (userId) => setBannerImage(userId, storeSlug, bannerId, null));
 }
 
 /** Discounts cost the shop money, so staff logins cannot change them. */

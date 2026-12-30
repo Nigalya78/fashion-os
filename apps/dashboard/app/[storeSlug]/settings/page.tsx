@@ -16,7 +16,7 @@ export default async function Settings({ params }: { params: Promise<{ storeSlug
   return (
     <>
       <PageHeader title="Shop details" description="What shoppers see about you. Only the shop name is required." />
-      <Card title="Logo and home page banner" description="Both optional. The banner is the large picture on your home page.">
+      <Card title="Logo and home page picture" description="Both optional. The picture shows on your home page when you have no sale banners.">
         <div className="grid gap-6 sm:grid-cols-[auto_1fr]">
           <ShopImage storeSlug={store.slug} which="logo" url={p.logoKey ? mediaUrl(p.logoKey, true) : ""} />
           <ShopImage storeSlug={store.slug} which="banner" url={p.bannerKey ? mediaUrl(p.bannerKey, true) : ""} />

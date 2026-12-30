@@ -42,6 +42,8 @@ const productSchema = z.object({
   title: z.string().trim().min(2, "Enter a product name").max(120, "Use at most 120 characters")
     .regex(/[\p{L}\p{N}]/u, "Enter a product name"),
   description: text(2000),
+  /** Left blank, one is numbered automatically. */
+  code: z.string().trim().toUpperCase().max(30, "Use at most 30 characters").regex(/^[\p{L}\p{N} ._\/-]*$/u, "Use letters, numbers, spaces and - . _ /").default(""),
   categoryId: text(40),
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]).default("DRAFT"),
   fabric: text(60),
@@ -262,17 +264,31 @@ async function assertRoomForProduct(tx: Tx, shop: Shop) {
 }
 
 async function productData(tx: Tx, input: unknown) {
-  const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, optionName, ...rest } = parse(productSchema, input);
+  const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, optionName, code, ...rest } = parse(productSchema, input);
   if (categoryId && !(await tx.category.findFirst({ where: { id: categoryId } }))) {
     throw new CatalogueError("That category no longer exists", "categoryId");
   }
   return {
     ...rest,
+    code,
     categoryId: categoryId || null,
     optionName,
     attributes: { fabric, occasion, neck, sleeve, fit, washCare },
     ...(sizeChart !== undefined && { sizeChart: parse(sizeChartSchema, parseJson(sizeChart)) }),
   };
+}
+
+/** The seller's code if it is free, otherwise the next number: P1001, P1002… Call under the lock. */
+async function productCode(tx: Tx, wanted: string, productId?: string) {
+  const taken = async (code: string) =>
+    !!(await tx.product.findFirst({ where: { code, ...(productId && { id: { not: productId } }) }, select: { id: true } }));
+  if (wanted) {
+    if (await taken(wanted)) throw new CatalogueError("Another product already has that code", "code");
+    return wanted;
+  }
+  let number = 1001 + (await tx.product.count());
+  while (await taken(`P${number}`)) number++;
+  return `P${number}`;
 }
 
 function parseJson(value: string): unknown {
@@ -305,7 +321,8 @@ export function createProduct(shop: Shop, product: unknown, variantInput: unknow
     if (data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
     assertVariantRoom(shop, 0, variants.length);
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(data.title));
-    const created = await tx.product.create({ data: { ...data, slug, storeId: shop.id } });
+    const code = await productCode(tx, data.code);
+    const created = await tx.product.create({ data: { ...data, code, slug, storeId: shop.id } });
     await tx.variant.createMany({ data: variants.map((v) => ({ ...v, productId: created.id, storeId: shop.id })) });
     return created;
   }).catch(friendly);
@@ -339,7 +356,9 @@ export async function updateProduct(shop: Shop, productId: string, product: unkn
     if (!current) throw new CatalogueError("Product not found");
     const data = await productData(tx, product);
     if (current.status === "ARCHIVED" && data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
-    return tx.product.update({ where: { id: productId }, data });
+    // Left blank on an edit, the code it has is kept.
+    const code = await productCode(tx, data.code || current.code, productId);
+    return tx.product.update({ where: { id: productId }, data: { ...data, code } });
   });
 }
 
@@ -420,7 +439,7 @@ export async function duplicateProduct(shop: Shop, productId: string) {
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(title));
     const copy = await tx.product.create({
       data: {
-        storeId: shop.id, title, slug, status: "DRAFT", categoryId: source.categoryId, description: source.description,
+        storeId: shop.id, title, slug, code: await productCode(tx, ""), status: "DRAFT", categoryId: source.categoryId, description: source.description,
         optionName: source.optionName, attributes: source.attributes as Prisma.InputJsonValue, sizeChart: source.sizeChart as Prisma.InputJsonValue,
       },
     });
@@ -552,7 +571,7 @@ interface ListOptions {
   cursor?: string;
   categorySlug?: string;
   activeOnly?: boolean;
-  /** Matches the product name or an SKU. */
+  /** Every word must be found in the name, code, category, colour or SKU. */
   search?: string;
   categoryId?: string;
   status?: string;
@@ -561,6 +580,8 @@ interface ListOptions {
   colour?: string;
   maxPricePaise?: number;
   inStock?: boolean;
+  /** Only products selling below their MRP. */
+  onOffer?: boolean;
 }
 
 export const SORTS = { new: "Newest first", "price-low": "Price: low to high", "price-high": "Price: high to low" } as const;
@@ -571,11 +592,29 @@ const orderings = {
   "price-high": [{ minPricePaise: "desc" }, { id: "desc" }],
 } satisfies Record<keyof typeof SORTS, Prisma.ProductOrderByWithRelationInput[]>;
 
+function matching(word: string, onSale: Prisma.VariantWhereInput): Prisma.ProductWhereInput {
+  const contains = { contains: word, mode: "insensitive" as const };
+  return {
+    OR: [
+      { title: contains },
+      { code: contains },
+      { category: { name: contains } },
+      { variants: { some: { ...onSale, OR: [{ sku: contains }, { colour: contains }, { extra: contains }] } } },
+    ],
+  };
+}
+
+/** The product a shopper means when they type its whole code. */
+export function findProductByCode(storeId: string, code: string) {
+  const wanted = code.trim().toUpperCase().slice(0, 30);
+  if (!wanted) return Promise.resolve(null);
+  return withStore(storeId, (tx) => tx.product.findFirst({ where: { code: wanted, status: "ACTIVE" }, select: { slug: true } }));
+}
+
 /** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
 export async function listProducts(storeId: string, options: ListOptions = {}) {
-  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock } = options;
+  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer } = options;
   const term = search?.trim().slice(0, 60);
-  const contains = { contains: term, mode: "insensitive" as const };
   const onSale = activeOnly ? { isActive: true } : {};
   // Size, colour and stock must be true of one and the same combination.
   const wanted: Prisma.VariantWhereInput = {
@@ -586,12 +625,13 @@ export async function listProducts(storeId: string, options: ListOptions = {}) {
   const rows = await withStore(storeId, (tx) =>
     tx.product.findMany({
       where: {
+        ...(onOffer && { variants: { some: { ...wanted, ...onSale, mrpPaise: { gt: tx.variant.fields.pricePaise } } } }),
         ...(activeOnly && { status: "ACTIVE" }),
         ...(categorySlug && { category: { slug: categorySlug } }),
         ...(isId(categoryId) && { categoryId }),
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),
-        ...(term && { OR: [{ title: contains }, { variants: { some: { sku: contains } } }] }),
-        ...(Object.keys(wanted).length > 0 && { variants: { some: { ...wanted, ...onSale } } }),
+        ...(term && { AND: term.split(/\s+/).slice(0, 6).map((word) => matching(word, onSale)) }),
+        ...(!onOffer && Object.keys(wanted).length > 0 && { variants: { some: { ...wanted, ...onSale } } }),
         ...(maxPricePaise && maxPricePaise > 0 && { minPricePaise: { lte: Math.min(maxPricePaise, 2_000_000_000) } }),
       },
       include: {

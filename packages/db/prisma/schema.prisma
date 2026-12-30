@@ -86,6 +86,8 @@ model Store {
   themeDraft    Json        @default("{}")
   shipping      Json        @default("{}")
   profile       Json        @default("{}")
+  /// Banners, announcement and sections of the shop's home page.
+  home          Json        @default("{}")
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
@@ -286,6 +288,8 @@ model Product {
   categoryId  String?
   title       String
   slug        String
+  /// Unique in a shop when set (a partial index in migration 0010).
+  code        String              @default("")
   description String              @default("")
   status      ProductStatus       @default(DRAFT)
   attributes  Json                @default("{}")

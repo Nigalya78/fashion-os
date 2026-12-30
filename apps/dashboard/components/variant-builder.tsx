@@ -1,7 +1,7 @@
 "use client";
 
 import { PRICE_PATTERN } from "@fashionos/core/validation";
-import { Button, controlClasses, Field } from "@fashionos/ui";
+import { Button, controlClasses, Field, stackLabels } from "@fashionos/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 const COMMON_SIZES = ["Free size", "XS", "S", "M", "L", "XL", "XXL", "3XL"];
@@ -187,6 +187,10 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
           {on("extra") ? (
             <fieldset>
               <legend className="text-sm font-medium text-stone-700">Another kind of choice</legend>
+              <button type="button" className="float-right text-sm text-red-700 hover:underline"
+                onClick={() => { setExtras([]); setExtra(""); setOptionName(savedName); setTypes([...new Set([...types.filter((t) => t !== "extra"), "colour"])]); }}>
+                Remove
+              </button>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input aria-label="Name of the choice" placeholder="Name it, e.g. Blouse" maxLength={20} value={optionName}
                   onChange={(e) => setOptionName(e.target.value)} onKeyDown={onEnter(() => {})} className={`${input} !w-48`} />
@@ -221,8 +225,8 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
             <p className="text-sm text-stone-600">
               {chosen.length} of {rows.length} will be sold. Change any price that differs, and untick what you do not have.
             </p>
-            <div className="overflow-x-auto rounded-lg border border-stone-200">
-              <table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+            <div className="relative overflow-x-auto rounded-lg border border-stone-200">
+              <table style={stackLabels(["Sell", "", "Price (₹)", "MRP (₹)", "Stock", ...(codes ? ["Item code"] : [])])} className="stack-table stack-compact w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
                 <thead className="bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
                   <tr><th>Sell</th><th>{hasVariants ? (hasSizes ? "Variant and size" : "Variant") : "Size"}</th><th>Price (₹)</th><th>MRP (₹)</th><th>Stock</th>{codes && <th>Item code</th>}</tr>
                 </thead>

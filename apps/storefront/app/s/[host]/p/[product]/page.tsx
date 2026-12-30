@@ -66,12 +66,13 @@ export default async function ProductPage({ params }: Props) {
         <div>
           {product.category?.isVisible && <p className="shop-eyebrow mb-2">{product.category.name}</p>}
           <h1 className="shop-heading text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>
+          {product.code && <p className="mt-1 text-sm opacity-60">Product code: <span className="font-semibold">{product.code}</span></p>}
           <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName}
             options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <HeartButton productId={product.id} saved={saved.includes(product.id)} label />
               {profile.whatsapp && (
-                <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}".`)} target="_blank" rel="noreferrer"
+                <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}" (${product.code}).`)} target="_blank" rel="noreferrer"
                   className="flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
                   Ask on WhatsApp
                 </a>

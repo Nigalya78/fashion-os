@@ -41,7 +41,9 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
   }
 
   const photos = (
-    <Card title="Photos" description={`Up to ${maxPhotos}. The first is shown in your shop's listings.`}>
+    <Card title="Photos" description={`Up to ${maxPhotos}. The first is shown in your shop's listings. ${values.length > 1
+      ? "Under each photo, tap the variants it shows."
+      : "If you add two or more colours below, you can then say which photo shows which."}`}>
       <div className="flex flex-wrap items-start gap-3">
         {previews.map((url, index) => (
           <figure key={url} className="relative w-32">

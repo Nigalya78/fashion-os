@@ -1,7 +1,7 @@
 "use client";
 
 import { PRICE_PATTERN } from "@fashionos/core/validation";
-import { Button, controlClasses } from "@fashionos/ui";
+import { Button, controlClasses, stackLabels } from "@fashionos/ui";
 import { useState, useTransition, type FormEvent } from "react";
 import { deleteVariantAction, saveVariantsAction } from "@/app/catalogue-actions";
 
@@ -48,8 +48,9 @@ export function VariantTable({ storeSlug, productId, variants, optionName }: {
   const cell = `${controlClasses} !mt-0 !py-1.5`;
   return (
     <form onSubmit={save}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+      <div className="relative overflow-x-auto">
+        <table style={stackLabels(["Sell", ...(used.colour ? ["Colour"] : []), ...(used.size ? ["Size"] : []), ...(used.extra ? [optionName || "Type"] : []), "Price (₹)", "MRP (₹)", "Stock", ...(codes ? ["Item code"] : []), ""])}
+          className="stack-table stack-compact w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
           <thead className="bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th>Sell</th>{used.colour && <th>Colour</th>}{used.size && <th>Size</th>}{used.extra && <th>{optionName || "Type"}</th>}

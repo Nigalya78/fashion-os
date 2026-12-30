@@ -6,6 +6,7 @@ import { SizeChartFields } from "./size-chart";
 
 interface Product {
   title: string;
+  code: string;
   description: string;
   categoryId: string | null;
   status: string;
@@ -42,6 +43,8 @@ export function ProductFields({ categories, product, photos, children }: {
         <Card title="Product">
           <div className="space-y-4">
             <Field label="Product name" name="title" required minLength={2} maxLength={120} placeholder="Floral print Anarkali kurti" defaultValue={product?.title} />
+            <Field label="Product code" name="code" maxLength={30} placeholder="Automatic, or your own such as KRT-001" autoCapitalize="characters"
+              hint="Shoppers can search for this. Leave it blank and one is made for you." defaultValue={product?.code} />
             <TextArea label="Description" name="description" rows={3} maxLength={2000} defaultValue={product?.description} />
           </div>
         </Card>

@@ -18,7 +18,7 @@ function SearchForm({ autoFocus = false }: { autoFocus?: boolean }) {
     // A plain form, so search works before the page's script has loaded.
     <form action="/shop" role="search" className="flex w-full items-center gap-2 rounded-full border border-[var(--shop-primary)]/25 bg-white px-4 py-2 text-stone-900 focus-within:border-[var(--shop-primary)]">
       <SearchIcon className="h-4 w-4 flex-none text-[var(--shop-primary)]" />
-      <input type="search" name="q" required maxLength={60} autoFocus={autoFocus} aria-label="Search products" placeholder="Search products"
+      <input type="search" name="q" required maxLength={60} autoFocus={autoFocus} aria-label="Search products" placeholder="Search name or code"
         className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
       <button className="sr-only">Search</button>
     </form>

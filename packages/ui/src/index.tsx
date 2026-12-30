@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { CSSProperties, ComponentProps, ReactNode } from "react";
 
 export * from "./icons";
 
@@ -123,11 +123,15 @@ export function Stat({ label, value, detail }: { label: string; value: ReactNode
   );
 }
 
-/** A table that scrolls sideways on a phone. Style cells with `th` and `td`. */
+/** Column names for a `stack-table`, which shows each row as a card on a phone. */
+export const stackLabels = (labels: unknown[]) =>
+  Object.fromEntries(labels.map((label, i) => [`--c${i + 1}`, typeof label === "string" && label ? JSON.stringify(label) : "none"])) as CSSProperties;
+
+/** A table that becomes a list of cards on a phone. Style cells with `th` and `td`. */
 export function Table({ head, children, className = "" }: { head: ReactNode[]; children: ReactNode; className?: string }) {
   return (
-    <div className="overflow-x-auto">
-      <table className={`w-full text-left text-sm [&_td]:px-5 [&_td]:py-3.5 [&_th]:px-5 [&_th]:py-3 ${className}`}>
+    <div className="relative overflow-x-auto">
+      <table style={stackLabels(["", ...head.slice(1)])} className={`stack-table w-full text-left text-sm [&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:py-3 xl:[&_td]:px-5 xl:[&_th]:px-5 ${className}`}>
         <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
           <tr>{head.map((h, i) => <th key={i} scope="col" className="font-semibold">{h}</th>)}</tr>
         </thead>

@@ -64,7 +64,7 @@ export async function ProductListing({ storeId, categorySlug, filters, path }: {
             <input type="checkbox" name="offer" value="1" defaultChecked={filters.onOffer} className="accent-[var(--shop-primary)]" /> On offer
           </label>
           <button className="shop-button !py-2 !text-sm">Apply</button>
-          {(chosen > 0 || filters.sort) && <Link href={clear} className="text-sm underline">Clear</Link>}
+          {(chosen > 0 || filters.sort) && <Link href={clear} className="py-2 text-sm underline">Clear</Link>}
         </form>
       </details>
 

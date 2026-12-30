@@ -1,4 +1,5 @@
 import { formatPaise, priceCart, serialiseCart } from "@fashionos/core";
+import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,6 +8,8 @@ import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
 import { readCoupon, readDetails } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
+
+export const metadata: Metadata = { title: "Checkout" };
 
 export default async function CheckoutPage({ params }: { params: Promise<{ host: string }> }) {
   const store = await getStore((await params).host);
@@ -38,6 +41,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ host:
             ))}
           </ul>
           <Totals {...cart} />
+          {cart.couponError && <p role="alert" className="mt-3 text-sm text-red-700">Discount not applied: {cart.couponError}</p>}
           <p className="mt-4 rounded-lg bg-[var(--shop-primary)]/10 px-3 py-2 text-sm font-medium">Payment: cash on delivery</p>
           <Link href="/cart" className="mt-3 block text-center text-sm hover:underline">Edit cart</Link>
         </aside>

@@ -15,7 +15,7 @@ type Props = { params: Promise<{ host: string }>; children: ReactNode };
 
 export async function generateMetadata({ params }: Omit<Props, "children">): Promise<Metadata> {
   const store = await getStore((await params).host);
-  return { title: store.name };
+  return { title: { default: store.name, template: `%s | ${store.name}` } };
 }
 
 // What surrounds every page, in each template's manner.
@@ -45,9 +45,11 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, categories, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
+  const [cart, all, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
   const profile = parseProfile(store.profile);
-  const hasCategoryTiles = parseHome(store.home).sections.categories && categories.some((c) => c._count.products > 0);
+  // Menus leave out categories with nothing to show yet.
+  const categories = all.filter((c) => c._count.products > 0);
+  const hasCategoryTiles = parseHome(store.home).sections.categories && categories.length > 0;
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
   const template = theme.style;
@@ -81,7 +83,7 @@ export default async function ShopLayout({ params, children }: Props) {
           <div>
             <p className="shop-heading text-2xl font-semibold">{store.name}</p>
             {!paused && <p className={`mt-3 max-w-sm text-sm leading-relaxed opacity-70 ${template === "classic" ? "mx-auto" : ""}`}>{profile.tagline || `${deliveryLine(store.shipping)}. Pay in cash when your order arrives.`}</p>}
-            {!paused && profile.instagram && <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold underline">Instagram @{profile.instagram}</a>}
+            {!paused && profile.instagram && <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noreferrer" className="mt-4 inline-block py-1 text-sm font-semibold underline">Instagram @{profile.instagram}</a>}
           </div>
           {!paused && (
             <>

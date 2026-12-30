@@ -30,8 +30,8 @@ export function Heading({ eyebrow, title, href, link = "View all" }: { eyebrow: 
 }
 
 /** The top of a shop with no banners yet, built from its name, line and a photo. */
-export function Hero({ template, words, name, tagline, categories, photoKey }: {
-  template: Template; words: HomeWords; name: string; tagline?: string; categories: Category[]; photoKey?: string;
+export function Hero({ template, words, name, tagline, categories, photoKey, hasOffers }: {
+  template: Template; words: HomeWords; name: string; tagline?: string; categories: Category[]; photoKey?: string; hasOffers: boolean;
 }) {
   const picture = (className: string) => photoKey
     ? <Photo photoKey={photoKey} alt="" eager sizes="(min-width: 1024px) 50vw, 100vw" className={`object-cover object-top ${className}`} />
@@ -43,7 +43,7 @@ export function Hero({ template, words, name, tagline, categories, photoKey }: {
   const heading = words.heroHeading || (template === "soft" ? line : name);
   const text = words.heroText || (template === "soft" ? `Fresh picks from ${name}. Choose your size and colour, and pay in cash at your door.` : line);
   const shop = <Link href="/shop" className="shop-button">{button} <ArrowIcon className="h-4 w-4" /></Link>;
-  const offers = (
+  const offers = hasOffers && (
     <Link href="/shop?offer=1" className="inline-flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current px-7 py-3 text-sm font-bold">
       See offers
     </Link>

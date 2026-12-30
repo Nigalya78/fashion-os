@@ -1,5 +1,6 @@
 import { formatPaise, getOrder, parseProfile, whatsappUrl } from "@fashionos/core";
 import { CheckIcon } from "@fashionos/ui";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,8 @@ import { Totals } from "@/components/totals";
 import { getStore } from "@/lib/store";
 
 const steps = [["CONFIRMED", "Ordered"], ["PACKED", "Packed"], ["SHIPPED", "On the way"], ["DELIVERED", "Delivered"]] as const;
+
+export const metadata: Metadata = { title: "Your order" };
 
 export default async function OrderPage({ params, searchParams }: {
   params: Promise<{ host: string }>; searchParams: Promise<{ kept?: string }>;

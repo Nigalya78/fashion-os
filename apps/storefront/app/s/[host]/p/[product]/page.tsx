@@ -28,8 +28,8 @@ async function load(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { store, product } = await load(params);
-  return { title: `${product.title} | ${store.name}`, description: product.description.slice(0, 160) || undefined };
+  const { product } = await load(params);
+  return { title: product.title, description: product.description.slice(0, 160) || undefined };
 }
 
 export default async function ProductPage({ params }: Props) {

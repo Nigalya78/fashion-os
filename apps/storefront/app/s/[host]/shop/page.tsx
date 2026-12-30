@@ -24,7 +24,7 @@ export default async function Shop({ params, searchParams }: Props) {
     const exact = await findProductByCode(store.id, filters.search);
     if (exact) redirect(`/p/${encodeURIComponent(exact.slug)}`);
   }
-  const categories = await getCategories(store.id);
+  const categories = (await getCategories(store.id)).filter((c) => c._count.products > 0);
   const chip = "flex-none rounded-full border px-4 py-1.5 text-sm font-medium";
 
   return (

@@ -1,8 +1,10 @@
 import { formatPaise, MAX_QUANTITY, parseShipping, priceCart, variantLabel } from "@fashionos/core";
 import { BagIcon } from "@fashionos/ui";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Garment } from "@/components/garment";
 import { Photo } from "@/components/photo";
+import { TidyCart } from "@/components/tidy-cart";
 import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
 import { readCoupon } from "@/lib/shopper";
@@ -14,14 +16,20 @@ const notices: Record<string, string> = {
   unavailable: "That item is no longer available.",
   stock: "We added as many as we can: that is all the stock, or the most per item.",
   full: "Your cart is full. Remove something to add more.",
+  gone: "Something in your cart is no longer sold, so we removed it.",
 };
 
 type Props = { params: Promise<{ host: string }>; searchParams: Promise<{ notice?: string }> };
 
+export const metadata: Metadata = { title: "Cart" };
+
 export default async function CartPage({ params, searchParams }: Props) {
   const store = await getStore((await params).host);
   const code = await readCoupon();
-  const cart = await priceCart(store.id, store.shipping, await readCart(), code);
+  const lines = await readCart();
+  const cart = await priceCart(store.id, store.shipping, lines, code);
+  const gone = lines.filter((l) => !cart.items.some((i) => i.variantId === l.variantId)).map((l) => l.variantId);
+  const tidy = gone.length > 0 && <TidyCart gone={gone} />;
   const key = (await searchParams).notice ?? "";
   const notice = Object.hasOwn(notices, key) && (
     <p role="alert" className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{notices[key]}</p>
@@ -33,6 +41,7 @@ export default async function CartPage({ params, searchParams }: Props) {
         <BagIcon className="h-12 w-12 text-[var(--shop-primary)]" />
         <h1 className="shop-heading mt-5 text-3xl font-semibold">Your cart is empty</h1>
         <p className="mt-2 opacity-70">Find something you love.</p>
+        {tidy}
         {notice && <div className="mt-6">{notice}</div>}
         <Link href="/shop" className="shop-button mt-8">See products</Link>
       </div>
@@ -45,6 +54,7 @@ export default async function CartPage({ params, searchParams }: Props) {
   return (
     <>
       <h1 className="shop-heading mb-8 text-3xl font-semibold">Your cart</h1>
+      {tidy}
       {notice}
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <ul className="shop-panel divide-y divide-stone-200 !py-0 text-stone-900">
@@ -84,7 +94,7 @@ export default async function CartPage({ params, searchParams }: Props) {
                     <form action="/cart/update" method="post">
                       <input type="hidden" name="variantId" value={item.variantId} />
                       <input type="hidden" name="quantity" value={0} />
-                      <button className="text-sm text-stone-500 hover:underline">Remove</button>
+                      <button className="py-2 text-sm text-stone-500 hover:underline">Remove</button>
                     </form>
                   </div>
                 </div>

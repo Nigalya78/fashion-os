@@ -18,13 +18,14 @@ export function Banners({ slides }: { slides: Slide[] }) {
   const track = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
   const [at, setAt] = useState(0);
+  const [stopped, setStopped] = useState(false);
   const go = (index: number) => {
     const el = track.current;
     el?.scrollTo({ left: ((index + slides.length) % slides.length) * el.clientWidth, behavior: "smooth" });
   };
 
   useEffect(() => {
-    if (slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (stopped || slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => {
       const el = track.current;
       if (!el || paused.current || document.hidden) return;
@@ -32,7 +33,7 @@ export function Banners({ slides }: { slides: Slide[] }) {
       el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
     }, 6000);
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, stopped]);
 
   const arrow = "absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-stone-800 shadow hover:bg-white sm:flex";
 
@@ -75,6 +76,11 @@ export function Banners({ slides }: { slides: Slide[] }) {
                 <span className={`block h-2 rounded-full bg-white shadow transition-all ${i === at ? "w-6" : "w-2 opacity-60"}`} />
               </button>
             ))}
+            <button type="button" onClick={() => setStopped(!stopped)} aria-label={stopped ? "Play banners" : "Pause banners"} className="p-2 text-white drop-shadow">
+              <svg viewBox="0 0 8 8" aria-hidden className="h-2.5 w-2.5 fill-current">
+                <path d={stopped ? "M1 0l7 4-7 4z" : "M1 0h2v8H1zM5 0h2v8H5z"} />
+              </svg>
+            </button>
           </div>
         </>
       )}

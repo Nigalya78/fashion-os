@@ -15,15 +15,16 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
   const status = (Object.keys(statusLabels) as (keyof typeof statusLabels)[]).find((s) => s === params.status);
   const cursor = isId(params.cursor) ? params.cursor : undefined;
 
+  const last = cursor ? await getDb().store.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } }) : null;
   const shops = await getDb().store.findMany({
     where: {
       status,
+      ...(last && { AND: { OR: [{ createdAt: { lt: last.createdAt } }, { createdAt: last.createdAt, id: { lt: last.id } }] } }),
       ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { slug: { contains: q, mode: "insensitive" } }] }),
     },
     include: { plan: true },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAGE + 1,
-    ...(cursor && { cursor: { id: cursor }, skip: 1 }),
   });
   const page = shops.slice(0, PAGE);
 

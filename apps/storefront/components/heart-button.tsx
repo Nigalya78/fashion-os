@@ -10,6 +10,12 @@ export function HeartButton({ productId, saved, label = false, className = "" }:
   const router = useRouter();
   const [on, setOn] = useState(saved);
   const [busy, start] = useTransition();
+  // The same product can be on the page twice; follow what the server says.
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    setOn(saved);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,4 +1,4 @@
-import { OrderError, placeCodOrder, rateLimiter } from "@fashionos/core";
+import { OrderError, placeCodOrder, priceCart, rateLimiter } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cookieOptions, readCart } from "@/lib/cart";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
@@ -18,9 +18,11 @@ export async function POST(request: Request) {
   const form = await readForm(request);
   if (!form) return fail("Bad request", 400);
   try {
+    // Items no longer on sale are not shown in the cart, so they are not ordered either.
+    const { items } = await priceCart(store.id, store.shipping, await readCart());
     const order = await placeCodOrder({
       storeId: store.id,
-      lines: await readCart(),
+      lines: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
       address: Object.fromEntries(form),
       checkoutKey: String(form.get("checkoutKey")),
       expectedTotalPaise: Number(form.get("expectedTotal")),

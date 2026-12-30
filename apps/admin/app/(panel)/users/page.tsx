@@ -19,6 +19,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
     select: {
       id: true, name: true, email: true, createdAt: true, isPlatformAdmin: true,
       memberships: { select: { store: { select: { id: true, name: true } } }, take: 10 },
+      _count: { select: { memberships: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAGE + 1,
@@ -47,6 +48,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
                       {user.memberships.map(({ store }) => (
                         <Link key={store.id} href={`/shops/${store.id}`} className="text-brand-700 hover:underline">{store.name}</Link>
                       ))}
+                      {user._count.memberships > user.memberships.length && <span className="text-stone-500">and {user._count.memberships - user.memberships.length} more</span>}
                     </span>
                   )}
                 </td>

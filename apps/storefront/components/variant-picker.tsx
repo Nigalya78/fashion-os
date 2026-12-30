@@ -25,7 +25,9 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
   useEffect(() => { window.dispatchEvent(new CustomEvent("variantchange", { detail: chosen })); }, [chosen]);
 
   const kinds = (["colour", "size", "extra"] as const).filter((k) => options.some((o) => o[k]));
-  const values = (kind: Kind) => [...new Set(options.map((o) => o[kind]).filter(Boolean))];
+  // A blank is a choice too when other items have a value, or it could never be picked.
+  const values = (kind: Kind) => [...new Set(options.map((o) => o[kind]))];
+  const named = (kind: Kind, value: string) => value || (kind === "size" ? "One size" : "Standard");
   /** Keep the earlier choices; follow the new one as closely as the stock allows. */
   const matching = (kind: Kind, value: string) => {
     const earlier = kinds.slice(0, kinds.indexOf(kind));
@@ -56,7 +58,7 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
           <fieldset key={kind}>
             <legend className="mb-2 text-sm font-semibold">
               {kind === "colour" ? "Colour" : kind === "size" ? "Size" : optionName || "Type"}
-              <span className="ml-2 font-normal opacity-60">{chosen[kind]}</span>
+              <span className="ml-2 font-normal opacity-60">{named(kind, chosen[kind])}</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {values(kind).map((value) => {
@@ -64,11 +66,11 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
                 const hex = kind === "colour" ? options.find((o) => o.colour === value)?.colourHex : "";
                 const active = chosen[kind] === value;
                 return (
-                  <label key={value} title={target.stock ? value : `${value}: sold out`}
+                  <label key={value} title={target.stock ? named(kind, value) : `${named(kind, value)}: sold out`}
                     className={`relative flex min-w-12 cursor-pointer items-center justify-center gap-2 rounded-[min(var(--shop-radius),0.75rem)] border bg-white px-4 py-2.5 text-sm font-medium text-stone-900 ${active ? "border-[var(--shop-primary)] ring-2 ring-[var(--shop-primary)]" : "border-stone-300"} ${target.stock ? "" : "text-stone-400 line-through"}`}>
                     <input type="radio" name={kind} value={value} checked={active} onChange={() => { setChosen(target); setQuantity(1); }} className="sr-only" />
                     {hex && <span aria-hidden className="h-4 w-4 flex-none rounded-full border border-black/10" style={{ background: hex }} />}
-                    {value}
+                    {named(kind, value)}
                   </label>
                 );
               })}

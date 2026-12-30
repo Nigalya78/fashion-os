@@ -27,6 +27,8 @@ export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  // Kept across refreshes: if the reply is lost, trying again must not order twice.
+  const [key] = useState(checkoutKey);
   useEffect(() => setReady(true), []);
 
   function showErrors(form: HTMLFormElement, found: Errors) {
@@ -65,7 +67,7 @@ export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
   return (
     // method="post" keeps the address out of the URL even before the script loads.
     <form method="post" action="/checkout/place" onSubmit={submit} onChange={change} noValidate className="grid gap-4 sm:grid-cols-2">
-      <input type="hidden" name="checkoutKey" value={checkoutKey} />
+      <input type="hidden" name="checkoutKey" value={key} />
       <input type="hidden" name="expectedTotal" value={total} />
       <input type="hidden" name="coupon" value={coupon} />
       <Input errors={errors} label="Full name" name="name" defaultValue={saved.name} autoComplete="name" maxLength={80} />

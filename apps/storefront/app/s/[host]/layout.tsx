@@ -31,6 +31,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const paused = store.status === "PAUSED";
   const [cart, categories, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
   const profile = parseProfile(store.profile);
+  const hasCategoryTiles = parseHome(store.home).sections.categories && categories.some((c) => c._count.products > 0);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
   const { header } = getStyle(theme);
@@ -102,10 +103,10 @@ export default async function ShopLayout({ params, children }: Props) {
         </a>
       )}
       {!paused && (
-        <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-stone-200 bg-white text-[11px] font-medium text-stone-600 md:hidden">
+        <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-stone-200 bg-white text-[11px] font-medium text-stone-600 md:hidden">
           <Link href="/" className="flex flex-col items-center gap-0.5 py-2"><HomeIcon /> Home</Link>
           <Link href="/shop" className="flex flex-col items-center gap-0.5 py-2"><ProductIcon /> Shop</Link>
-          <Link href="/#categories" className="flex flex-col items-center gap-0.5 py-2"><CategoryIcon /> Categories</Link>
+          {hasCategoryTiles && <Link href="/#categories" className="flex flex-col items-center gap-0.5 py-2"><CategoryIcon /> Categories</Link>}
           <Link href="/cart" className="flex flex-col items-center gap-0.5 py-2"><BagIcon /> Cart{items > 0 && ` (${items})`}</Link>
         </nav>
       )}

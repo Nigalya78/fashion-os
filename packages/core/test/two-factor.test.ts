@@ -20,6 +20,9 @@ describe("two-step login", () => {
   it("asks for a code after the password, and gives no session without it", async () => {
     const signUp = await auth.api.signUpEmail({ body: { email, password, name: "Admin Person" }, returnHeaders: true });
     const headers = cookies(signUp.headers);
+    // Signed in somewhere else with only the password, before the second step existed.
+    const older = cookies((await auth.api.signInEmail({ body: { email, password }, returnHeaders: true })).headers);
+    expect(await auth.api.getSession({ headers: older })).not.toBeNull();
     const enabled = (await auth.api.enableTwoFactor({ body: { password }, headers })) as { totpURI: string; backupCodes: string[] };
     const flag = async () => (await admin.user.findUniqueOrThrow({ where: { email } })).twoFactorEnabled;
     // Nothing changes until a code proves the app is set up.
@@ -33,6 +36,7 @@ describe("two-step login", () => {
     const code = await currentCode(stored);
     await auth.api.verifyTOTP({ body: { code }, headers });
     expect(await flag()).toBe(true);
+    expect(await auth.api.getSession({ headers: older })).toBeNull();
 
     const signIn = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
     expect(signIn.response).toMatchObject({ twoFactorRedirect: true });

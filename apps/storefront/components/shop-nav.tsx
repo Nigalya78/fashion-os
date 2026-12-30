@@ -174,6 +174,11 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
         </div>
       )}
 
+      {/* The search buttons need a script, so without one the box is simply shown. */}
+      <noscript>
+        <div className={`shop-container pb-2 ${template === "soft" ? "" : "lg:hidden"}`}><SearchForm template={template} /></div>
+      </noscript>
+
       {open === "search" && (
         <div className="absolute inset-x-0 top-full z-10">
           <div className="shop-container pt-2">

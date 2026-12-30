@@ -44,6 +44,8 @@ export function Banners({ slides, template }: { slides: Slide[]; template: "mode
     soft: { frame: "pt-4 sm:pt-6", slide: "min-h-[22rem] rounded-[2rem] sm:min-h-[28rem] sm:rounded-[2.5rem]" },
   }[template];
   const centred = template === "classic";
+  // Modern fills the window, so its arrows keep to the page width. The others are framed already.
+  const ends = template === "modern" ? ["left-[max(2rem,calc(50vw-42rem))]", "right-[max(2rem,calc(50vw-42rem))]"] : ["left-4", "right-4"];
   const arrow = "absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-stone-800 shadow hover:bg-white sm:flex";
 
   return (
@@ -78,8 +80,8 @@ export function Banners({ slides, template }: { slides: Slide[]; template: "mode
       </div>
       {slides.length > 1 && (
         <>
-          <button type="button" onClick={() => go(at - 1)} aria-label="Previous banner" className={`${arrow} left-[max(2rem,calc(50vw-42rem))]`}><BackIcon className="h-4 w-4" /></button>
-          <button type="button" onClick={() => go(at + 1)} aria-label="Next banner" className={`${arrow} right-[max(2rem,calc(50vw-42rem))]`}><ArrowIcon className="h-4 w-4" /></button>
+          <button type="button" onClick={() => go(at - 1)} aria-label="Previous banner" className={`${arrow} ${ends[0]}`}><BackIcon className="h-4 w-4" /></button>
+          <button type="button" onClick={() => go(at + 1)} aria-label="Next banner" className={`${arrow} ${ends[1]}`}><ArrowIcon className="h-4 w-4" /></button>
           <div className="absolute inset-x-0 bottom-1 flex justify-center">
             {slides.map((s, i) => (
               <button key={s.id} type="button" onClick={() => go(i)} aria-label={`Banner ${i + 1}`} aria-current={i === at} className="p-2">

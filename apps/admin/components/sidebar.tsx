@@ -33,8 +33,13 @@ export function Sidebar({ name, email }: { name: string; email: string }) {
     drawer.current?.querySelector("button")?.focus();
     const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", escape);
+    // Widening the window turns the drawer into the sidebar, so the page must be usable again.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const widened = () => desktop.matches && setOpen(false);
+    desktop.addEventListener("change", widened);
     return () => {
       window.removeEventListener("keydown", escape);
+      desktop.removeEventListener("change", widened);
       behind.forEach((e) => e.removeAttribute("inert"));
       opener.current?.focus();
     };

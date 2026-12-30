@@ -56,7 +56,7 @@ export async function startTestDatabase() {
 async function prepare(adminUrl: string, password: string) {
   const url = new URL(adminUrl);
   url.username = "app_user";
-  url.password = password;
+  url.password = encodeURIComponent(password);
   const appUrl = url.toString();
 
   const packageDir = resolve(import.meta.dirname, "..");

@@ -52,6 +52,15 @@ describe("sizes saved together and copies", () => {
     expect((await getProduct(shop.id, item.id))!.variants.map((v) => v.stock).sort()).toEqual([3, 7]);
   });
 
+  it("moves an item code from one row to another in one save", async () => {
+    const item = await product();
+    // Listed with the higher id first, so writing in id order would collide.
+    const [low, high] = [...item.variants].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const freed = high!.sku;
+    await saveVariants(shop, item.id, [{ ...edit(high!, "5"), sku: `C-${randomUUID()}` }, { ...edit(low!, "5"), sku: freed }]);
+    expect((await getProduct(shop.id, item.id))!.variants.find((v) => v.id === low!.id)!.sku).toBe(freed);
+  });
+
   it("copies a product as a hidden draft with no stock", async () => {
     const item = await product();
     const copy = (await getProduct(shop.id, (await duplicateProduct(shop, item.id)).id))!;

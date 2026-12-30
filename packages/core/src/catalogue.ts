@@ -260,7 +260,7 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
     tx.category.findMany({
       where: activeOnly ? { isVisible: true } : {},
       orderBy: [{ position: "asc" }, { name: "asc" }],
-      include: { _count: { select: { products: activeOnly ? { where: { status: "ACTIVE" } } : true } } },
+      include: { _count: { select: { products: activeOnly ? { where: { status: "ACTIVE", variants: { some: { isActive: true } } } } : true } } },
     }),
   );
 }
@@ -427,10 +427,11 @@ export async function saveVariants(shop: Shop, productId: string, rows: unknown)
     assertId(id);
     return { id, ...toVariant(fields) };
   });
-  // Rows are locked in the same order as at checkout, so the two cannot block each other.
-  changes.sort((a, b) => (a.id < b.id ? -1 : 1));
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
+    // Rows are locked in the same order as at checkout, so the two cannot block each other.
+    // They are then written as shown, so an item code can move from one row to another.
+    await tx.$queryRaw`SELECT "id" FROM "Variant" WHERE "productId" = ${productId} ORDER BY "id" FOR UPDATE`;
     for (const { id, data, previousStock } of changes) {
       const { count } = await tx.variant.updateMany({
         where: { id, productId, ...(previousStock !== undefined && { stock: Number(previousStock) }) },

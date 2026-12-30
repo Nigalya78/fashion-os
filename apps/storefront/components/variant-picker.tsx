@@ -27,7 +27,11 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
   const kinds = (["colour", "size", "extra"] as const).filter((k) => options.some((o) => o[k]));
   // A blank is a choice too when other items have a value, or it could never be picked.
   const values = (kind: Kind) => [...new Set(options.map((o) => o[kind]))];
-  const named = (kind: Kind, value: string) => value || (kind === "size" ? "One size" : "Standard");
+  const named = (kind: Kind, value: string) => {
+    if (value) return value;
+    const blank = kind === "size" ? "One size" : "Standard";
+    return options.some((o) => o[kind].toLowerCase() === blank.toLowerCase()) ? `${blank} (other)` : blank;
+  };
   /** Keep the earlier choices; follow the new one as closely as the stock allows. */
   const matching = (kind: Kind, value: string) => {
     const earlier = kinds.slice(0, kinds.indexOf(kind));

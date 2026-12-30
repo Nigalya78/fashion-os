@@ -18,6 +18,9 @@ const toRow = (v: Variant) => ({
 
 type Row = ReturnType<typeof toRow>;
 
+/** "10.00" typed and "10" saved are the same amount. */
+const same = (a: string, b: string) => a === b || (a.trim() !== "" && b.trim() !== "" && Number(a) === Number(b));
+
 /** Fresh rows from the server, keeping what has been typed and not saved. */
 function merge(fresh: Row[], typed: Row[], before: Row[]): Row[] {
   return fresh.map((row) => {
@@ -26,13 +29,13 @@ function merge(fresh: Row[], typed: Row[], before: Row[]): Row[] {
     if (!mine || !old) return row;
     return {
       ...row,
-      price: mine.price !== old.price ? mine.price : row.price,
-      mrp: mine.mrp !== old.mrp ? mine.mrp : row.mrp,
-      // A blank code asks for a new one, so show the one that was made.
-      sku: mine.sku && mine.sku !== old.sku ? mine.sku : row.sku,
+      price: same(mine.price, old.price) ? row.price : mine.price,
+      mrp: same(mine.mrp, old.mrp) ? row.mrp : mine.mrp,
+      // A blank code asks for a new one: keep it blank until the save has made one.
+      sku: mine.sku !== old.sku && (mine.sku || row.sku === old.sku) ? mine.sku : row.sku,
       isActive: mine.isActive !== old.isActive ? mine.isActive : row.isActive,
       // Stock that changed on the server (a sale) wins, so it is never overwritten unseen.
-      stock: mine.stock !== old.stock && row.stock === old.stock ? mine.stock : row.stock,
+      stock: !same(mine.stock, old.stock) && row.stock === old.stock ? mine.stock : row.stock,
     };
   });
 }

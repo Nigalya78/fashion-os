@@ -1,6 +1,6 @@
-import { OrderError, placeCodOrder, rateLimiter } from "@fashionos/core";
+import { addressSchema, OrderError, parseCart, placeCodOrder, rateLimiter } from "@fashionos/core";
 import { cookies } from "next/headers";
-import { cookieOptions, readCart } from "@/lib/cart";
+import { cookieOptions } from "@/lib/cart";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
 import { writeDetails } from "@/lib/shopper";
 
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   try {
     const order = await placeCodOrder({
       storeId: store.id,
-      lines: await readCart(),
+      // What the checkout page listed, so nothing is added or left out without the shopper seeing it.
+      lines: parseCart(String(form.get("items") ?? "")),
       address: Object.fromEntries(form),
       checkoutKey: String(form.get("checkoutKey")),
       expectedTotalPaise: Number(form.get("expectedTotal")),
@@ -32,7 +33,11 @@ export async function POST(request: Request) {
     await writeDetails(form);
     // Only the browser that placed the order can see its confirmation.
     jar.set("last_order", order.id, { ...cookieOptions, maxAge: 60 * 60 });
-    return Response.json({ ok: true });
+    // A retry finds the order already placed, which may hold what was typed the first time.
+    const typed = addressSchema.parse(Object.fromEntries(form));
+    const saved = order.shippingAddress as Record<string, unknown>;
+    const kept = Object.entries(typed).some(([field, value]) => saved[field] !== value);
+    return Response.json({ ok: true, kept });
   } catch (error) {
     if (error instanceof OrderError) return Response.json({ error: error.message, fields: error.fields }, { status: 422 });
     throw error;

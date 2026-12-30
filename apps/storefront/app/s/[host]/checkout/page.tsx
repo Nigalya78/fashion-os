@@ -1,4 +1,4 @@
-import { formatPaise, priceCart } from "@fashionos/core";
+import { formatPaise, priceCart, serialiseCart } from "@fashionos/core";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -25,7 +25,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ host:
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section className="shop-panel text-stone-900">
           <h2 className="mb-5 font-semibold">Delivery details</h2>
-          <CheckoutForm checkoutKey={randomUUID()} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} coupon={cart.coupon} saved={saved} />
+          <CheckoutForm checkoutKey={randomUUID()} items={serialiseCart(cart.items.map(({ variantId, quantity }) => ({ variantId, quantity })))} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} coupon={cart.coupon} saved={saved} />
         </section>
         <aside className="shop-panel order-first text-stone-900 lg:order-none lg:sticky lg:top-40">
           <h2 className="mb-4 font-semibold">Order summary</h2>

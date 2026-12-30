@@ -8,7 +8,9 @@ import { getStore } from "@/lib/store";
 
 const steps = [["CONFIRMED", "Ordered"], ["PACKED", "Packed"], ["SHIPPED", "On the way"], ["DELIVERED", "Delivered"]] as const;
 
-export default async function OrderPage({ params }: { params: Promise<{ host: string }> }) {
+export default async function OrderPage({ params, searchParams }: {
+  params: Promise<{ host: string }>; searchParams: Promise<{ kept?: string }>;
+}) {
   const store = await getStore((await params).host);
   const id = (await cookies()).get("last_order")?.value;
   const order = id ? await getOrder(store.id, id) : null;
@@ -16,6 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ host: st
   const reached = steps.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
   const { whatsapp } = parseProfile(store.profile);
+  const { kept } = await searchParams;
 
   return (
     <section className="mx-auto max-w-xl text-center">
@@ -26,6 +29,11 @@ export default async function OrderPage({ params }: { params: Promise<{ host: st
       )}
       <h1 className="shop-heading mt-6 text-3xl font-semibold">Order #{order.number} {cancelled ? "was cancelled" : order.status === "CONFIRMED" ? "placed" : steps[reached]?.[1].toLowerCase()}</h1>
       {!cancelled && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
+      {kept && (
+        <p role="status" className="mt-4 rounded-lg bg-amber-100 px-4 py-3 text-sm font-medium text-amber-900">
+          This order was already placed with the delivery details you sent first. To change them, contact the shop.
+        </p>
+      )}
       <p className="mt-1 text-sm opacity-60">Keep the order number. You can check on it under “Track order”.</p>
       {!cancelled && (
         <ol aria-label="Progress" className="mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">

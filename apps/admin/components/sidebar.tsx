@@ -3,7 +3,7 @@
 import { BackIcon, ArrowIcon, CashIcon, CloseIcon, HomeIcon, MenuIcon, OrderIcon, SignOutIcon, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions";
 
 const groups = [
@@ -23,18 +23,40 @@ export function Sidebar({ name, email }: { name: string; email: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const drawer = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+
+  // While the drawer covers the page, the page behind it cannot be tabbed to or clicked.
+  useEffect(() => {
+    if (!open) return;
+    const behind = [...(drawer.current?.parentElement?.children ?? [])].filter((e) => e !== drawer.current && !e.hasAttribute("data-backdrop"));
+    behind.forEach((e) => e.setAttribute("inert", ""));
+    drawer.current?.querySelector("button")?.focus();
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", escape);
+    // Widening the window turns the drawer into the sidebar, so the page must be usable again.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const widened = () => desktop.matches && setOpen(false);
+    desktop.addEventListener("change", widened);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      desktop.removeEventListener("change", widened);
+      behind.forEach((e) => e.removeAttribute("inert"));
+      opener.current?.focus();
+    };
+  }, [open]);
   // Labels are only ever hidden on wide screens; the phone drawer always shows them.
   const wide = collapsed ? "lg:hidden" : "";
   const centre = collapsed ? "lg:justify-center lg:px-0" : "";
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}
+      {open && <div data-backdrop className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
+      <button ref={opener} type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}
         className="fixed left-3 top-2.5 z-20 flex h-9 w-9 items-center justify-center rounded-lg bg-stone-950 text-white lg:hidden">
         <MenuIcon />
       </button>
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-stone-950 transition-all lg:visible lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${collapsed ? "lg:w-16" : ""} ${open ? "" : "invisible -translate-x-full"}`}>
+      <aside ref={drawer} className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-stone-950 lg:visible lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${collapsed ? "lg:w-16" : ""} ${open ? "transition-[translate,width]" : "invisible -translate-x-full transition-all"}`}>
         <div className={`flex items-center gap-3 border-b border-white/10 px-4 py-4 ${centre}`}>
           <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 font-display text-lg font-semibold text-white">F</span>
           <span className={`min-w-0 leading-tight ${wide}`}>

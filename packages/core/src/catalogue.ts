@@ -260,7 +260,7 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
     tx.category.findMany({
       where: activeOnly ? { isVisible: true } : {},
       orderBy: [{ position: "asc" }, { name: "asc" }],
-      include: { _count: { select: { products: activeOnly ? { where: { status: "ACTIVE" } } : true } } },
+      include: { _count: { select: { products: activeOnly ? { where: { status: "ACTIVE", variants: { some: { isActive: true } } } } : true } } },
     }),
   );
 }
@@ -427,10 +427,11 @@ export async function saveVariants(shop: Shop, productId: string, rows: unknown)
     assertId(id);
     return { id, ...toVariant(fields) };
   });
-  // Rows are locked in the same order as at checkout, so the two cannot block each other.
-  changes.sort((a, b) => (a.id < b.id ? -1 : 1));
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
+    // Rows are locked in the same order as at checkout, so the two cannot block each other.
+    // They are then written as shown, so an item code can move from one row to another.
+    await tx.$queryRaw`SELECT "id" FROM "Variant" WHERE "productId" = ${productId} ORDER BY "id" FOR UPDATE`;
     for (const { id, data, previousStock } of changes) {
       const { count } = await tx.variant.updateMany({
         where: { id, productId, ...(previousStock !== undefined && { stock: Number(previousStock) }) },
@@ -631,7 +632,7 @@ function matching(word: string, onSale: Prisma.VariantWhereInput): Prisma.Produc
 export function findProductByCode(storeId: string, code: string) {
   const wanted = code.trim().toUpperCase().slice(0, 30);
   if (!wanted) return Promise.resolve(null);
-  return withStore(storeId, (tx) => tx.product.findFirst({ where: { code: wanted, status: "ACTIVE" }, select: { slug: true } }));
+  return withStore(storeId, (tx) => tx.product.findFirst({ where: { code: wanted, status: "ACTIVE", variants: { some: { isActive: true } } }, select: { slug: true } }));
 }
 
 /** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
@@ -653,7 +654,11 @@ export async function listProducts(storeId: string, options: ListOptions = {}) {
         ...(categorySlug && { category: { slug: categorySlug } }),
         ...(isId(categoryId) && { categoryId }),
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),
-        ...(term && { AND: term.split(/\s+/).slice(0, 6).map((word) => matching(word, onSale)) }),
+        AND: [
+          ...(term ? term.split(/\s+/).slice(0, 6).map((word) => matching(word, onSale)) : []),
+          // With every combination unticked there is nothing to show or buy.
+          ...(activeOnly ? [{ variants: { some: { isActive: true } } }] : []),
+        ],
         ...(!onOffer && Object.keys(wanted).length > 0 && { variants: { some: { ...wanted, ...onSale } } }),
         ...(maxPricePaise && maxPricePaise > 0 && { minPricePaise: { lte: Math.min(maxPricePaise, 2_000_000_000) } }),
       },
@@ -677,7 +682,7 @@ export async function listProductsByIds(storeId: string, ids: string[]) {
   if (!wanted.length) return [];
   const rows = await withStore(storeId, (tx) =>
     tx.product.findMany({
-      where: { id: { in: wanted }, status: "ACTIVE" },
+      where: { id: { in: wanted }, status: "ACTIVE", variants: { some: { isActive: true } } },
       include: {
         variants: { where: { isActive: true }, orderBy: { pricePaise: "asc" } },
         category: true,

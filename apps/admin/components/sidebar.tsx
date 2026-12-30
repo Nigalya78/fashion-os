@@ -1,6 +1,6 @@
 "use client";
 
-import { BackIcon, ArrowIcon, CashIcon, CloseIcon, HomeIcon, MenuIcon, SignOutIcon, StoreIcon, UserCheckIcon } from "@fashionos/ui";
+import { BackIcon, ArrowIcon, CashIcon, CloseIcon, HomeIcon, MenuIcon, OrderIcon, SignOutIcon, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +14,7 @@ const groups = [
       { href: "/shops", label: "Shops", Icon: StoreIcon },
       { href: "/users", label: "Users", Icon: UserCheckIcon },
       { href: "/plans", label: "Plans", Icon: CashIcon },
+      { href: "/activity", label: "Activity", Icon: OrderIcon },
     ],
   },
 ];

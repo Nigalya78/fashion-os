@@ -1,4 +1,4 @@
-import { formatPaise, listCategories, listProducts, mediaUrl } from "@fashionos/core";
+import { formatPaise, listCategories, listProducts, mediaUrl, variantCount } from "@fashionos/core";
 import { Badge, Button, buttonClasses, Card, controlClasses, EmptyState, PageHeader, PlusIcon, ProductIcon, Table } from "@fashionos/ui";
 import Link from "next/link";
 import { requireShopPage } from "@/lib/shop";
@@ -40,7 +40,7 @@ export default async function Products({ params, searchParams }: Props) {
           filtered ? <EmptyState icon={<ProductIcon />} title="No products match">Try another name, category or status.</EmptyState>
             : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock.</EmptyState>
         ) : (
-          <Table className="max-sm:[&_td]:!px-3 max-sm:[&_th]:!px-3 max-sm:[&_th:nth-child(2)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(4)]:hidden" head={["Product", "Status", "Category", "Variants", "Stock", <span key="p" className="block text-right">Price from</span>]}>
+          <Table className="max-sm:[&_td]:!px-3 max-sm:[&_th]:!px-3 max-sm:[&_th:nth-child(2)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(4)]:hidden" head={["Product", "Status", "Category", "Options", "Stock", <span key="p" className="block text-right">Price from</span>]}>
             {products.map((p) => {
               const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
               const [label, tone] = statuses[p.status];
@@ -61,7 +61,12 @@ export default async function Products({ params, searchParams }: Props) {
                   </td>
                   <td className="whitespace-nowrap max-sm:hidden"><Badge tone={tone}>{label}</Badge></td>
                   <td className="text-stone-500 max-sm:hidden">{p.category?.name ?? "None"}</td>
-                  <td className="tabular-nums text-stone-500 max-sm:hidden">{p.variants.length}</td>
+                  <td className="whitespace-nowrap text-stone-500 max-sm:hidden">
+                    {[
+                      variantCount(p.variants) > 1 && `${variantCount(p.variants)} variants`,
+                      p.variants.some((v) => v.size) && `${new Set(p.variants.map((v) => v.size)).size} sizes`,
+                    ].filter(Boolean).join(", ") || "One"}
+                  </td>
                   <td>{stock === 0 ? <Badge tone="red">Sold out</Badge> : <span className="tabular-nums">{stock}</span>}</td>
                   <td className="text-right font-medium tabular-nums">{p.variants[0] && formatPaise(p.variants[0].pricePaise)}</td>
                 </tr>

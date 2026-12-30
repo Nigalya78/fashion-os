@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, controlClasses } from "@fashionos/ui";
+import { Button } from "@fashionos/ui";
 import { useState, useTransition } from "react";
 import {
-  colourProductImageAction, mainProductImageAction, removeCategoryImageAction, removeProductImageAction,
+  mainProductImageAction, productImageVariantsAction, removeCategoryImageAction, removeProductImageAction,
   uploadCategoryImageAction, uploadProductImageAction, type FormState,
 } from "@/app/catalogue-actions";
 
@@ -39,7 +39,7 @@ function useWork() {
 }
 
 /** Sends the chosen files one at a time, stopping at the first that is refused. */
-async function send(files: File[], upload: (form: FormData) => Promise<FormState>): Promise<FormState | void> {
+export async function send(files: File[], upload: (form: FormData) => Promise<FormState>, variants: (file: File) => string[] = () => []): Promise<FormState | void> {
   for (const file of files) {
     let photo: Blob;
     try {
@@ -49,12 +49,13 @@ async function send(files: File[], upload: (form: FormData) => Promise<FormState
     }
     const form = new FormData();
     form.set("file", photo, "photo.jpg");
+    for (const value of variants(file)) form.append("variants", value);
     const result = await upload(form);
     if (result.error) return result;
   }
 }
 
-function Picker({ label, multiple, busy, onPick }: { label: string; multiple?: boolean; busy: boolean; onPick: (files: File[]) => void }) {
+export function Picker({ label, multiple, busy, onPick }: { label: string; multiple?: boolean; busy: boolean; onPick: (files: File[]) => void }) {
   return (
     <label className={`inline-flex cursor-pointer items-center rounded-lg border border-dashed border-stone-400 px-4 py-2 text-sm font-semibold text-stone-700 hover:border-brand-600 hover:text-brand-700 focus-within:ring-4 focus-within:ring-brand-100 ${busy ? "pointer-events-none opacity-60" : ""}`}>
       {busy ? "Working…" : label}
@@ -68,10 +69,32 @@ function Picker({ label, multiple, busy, onPick }: { label: string; multiple?: b
   );
 }
 
+/** "Which variants is this photo of?" Nothing ticked means all of them. */
+export function PhotoVariants({ values, ticked, disabled, onChange }: {
+  values: string[]; ticked: string[]; disabled?: boolean; onChange: (next: string[]) => void;
+}) {
+  return (
+    <fieldset disabled={disabled} className="space-y-1">
+      <legend className="text-[11px] font-medium text-stone-500">{ticked.length ? "Shows only:" : "Shows for all. Tap to limit:"}</legend>
+      <div className="flex flex-wrap gap-1">
+        {values.map((value) => {
+          const on = ticked.includes(value);
+          return (
+            <button key={value} type="button" aria-pressed={on} onClick={() => onChange(on ? ticked.filter((v) => v !== value) : [...ticked, value])}
+              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-300 text-stone-600 hover:border-brand-600"}`}>
+              {value}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 const Problem = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{text}</p> : null);
 
-export function PhotoManager({ storeSlug, productId, photos, colours, max }: {
-  storeSlug: string; productId: string; photos: { id: string; url: string; colour: string }[]; colours: string[]; max: number;
+export function PhotoManager({ storeSlug, productId, photos, values, max }: {
+  storeSlug: string; productId: string; photos: { id: string; url: string; variants: string[] }[]; values: string[]; max: number;
 }) {
   const { busy, error, run } = useWork();
   return (
@@ -85,13 +108,9 @@ export function PhotoManager({ storeSlug, productId, photos, colours, max }: {
                 {index === 0 && <span className="absolute left-2 top-2 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">Main</span>}
               </div>
               <div className="space-y-1 p-2">
-                {colours.length > 0 && (
-                  <select aria-label={`Colour shown in photo ${index + 1}`} defaultValue={photo.colour} disabled={busy}
-                    onChange={(e) => run(() => colourProductImageAction(storeSlug, productId, photo.id, e.target.value))}
-                    className={`${controlClasses} !mt-0 !py-1.5`}>
-                    <option value="">Any colour</option>
-                    {colours.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                {values.length > 1 && (
+                  <PhotoVariants values={values} ticked={photo.variants} disabled={busy}
+                    onChange={(next) => run(() => productImageVariantsAction(storeSlug, productId, photo.id, next))} />
                 )}
                 <div className="flex justify-between">
                   {index > 0 ? (

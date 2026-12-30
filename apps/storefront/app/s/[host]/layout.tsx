@@ -1,4 +1,4 @@
-import { mediaUrl } from "@fashionos/core";
+import { mediaUrl, parseProfile, whatsappUrl } from "@fashionos/core";
 import { getStyle, parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -8,6 +8,7 @@ import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
 import { getCategories } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
+import { readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 type Props = { params: Promise<{ host: string }>; children: ReactNode };
@@ -28,7 +29,8 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, categories] = await Promise.all([readCart(), paused ? [] : getCategories(store.id)]);
+  const [cart, categories, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
+  const profile = parseProfile(store.profile);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
   const { header } = getStyle(theme);
@@ -44,7 +46,7 @@ export default async function ShopLayout({ params, children }: Props) {
         {paused ? (
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
-          <ShopNav storeName={store.name} items={items} centred={header === "centred"}
+          <ShopNav storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length} centred={header === "centred"}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>
@@ -57,34 +59,48 @@ export default async function ShopLayout({ params, children }: Props) {
         ) : children}
       </main>
       <footer className="mt-16 border-t-4 border-[var(--shop-primary)] bg-[#111111] pb-16 text-white md:pb-0">
-        <div className="shop-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="shop-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
           <div>
             <p className="shop-heading text-2xl font-semibold">{store.name}</p>
-            {!paused && <p className="mt-3 max-w-sm text-sm leading-relaxed opacity-70">{deliveryLine(store.shipping)}. Pay in cash when your order arrives.</p>}
+            {!paused && <p className="mt-3 max-w-sm text-sm leading-relaxed opacity-70">{profile.tagline || `${deliveryLine(store.shipping)}. Pay in cash when your order arrives.`}</p>}
+            {!paused && profile.instagram && <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold underline">Instagram @{profile.instagram}</a>}
           </div>
           {!paused && (
             <>
-              <nav aria-label="Shop links">
-                <h2 className="text-xs font-bold uppercase tracking-[0.18em]">Shop</h2>
-                <ul className="mt-4 space-y-2 text-sm">
-                  <li><Link href="/shop" className="opacity-70 hover:opacity-100">All products</Link></li>
-                  {categories.slice(0, 6).map((c) => (
-                    <li key={c.id}><Link href={`/c/${c.slug}`} className="opacity-70 hover:opacity-100">{c.name}</Link></li>
-                  ))}
+              {[
+                ["Shop", [["/shop", "All products"], ...categories.slice(0, 5).map((c) => [`/c/${c.slug}`, c.name])]],
+                ["Help", [["/track", "Track order"], ["/cart", "Cart"], ["/wishlist", "Wishlist"], ["/about", "About us"], ["/about#delivery", "Delivery"], ...(profile.returns ? [["/about#returns", "Returns"]] : [])]],
+              ].map(([title, links]) => (
+                <nav key={title as string} aria-label={title as string}>
+                  <h2 className="text-xs font-bold uppercase tracking-[0.18em]">{title as string}</h2>
+                  <ul className="mt-4 space-y-2 text-sm">
+                    {(links as string[][]).map(([href, label]) => <li key={href}><Link href={href!} className="opacity-70 hover:opacity-100">{label}</Link></li>)}
+                  </ul>
+                </nav>
+              ))}
+              <address className="text-sm not-italic">
+                <h2 className="text-xs font-bold uppercase tracking-[0.18em]">Contact</h2>
+                <ul className="mt-4 space-y-2 opacity-80">
+                  {profile.whatsapp && <li><a href={whatsappUrl(profile.whatsapp)} target="_blank" rel="noreferrer" className="hover:underline">WhatsApp {profile.whatsapp}</a></li>}
+                  {profile.phone && <li><a href={`tel:${profile.phone}`} className="hover:underline">Call {profile.phone}</a></li>}
+                  {profile.email && <li><a href={`mailto:${profile.email}`} className="break-all hover:underline">{profile.email}</a></li>}
+                  {profile.address && <li>{profile.address}</li>}
+                  <li>Cash on delivery</li>
                 </ul>
-              </nav>
-              <nav aria-label="Order links">
-                <h2 className="text-xs font-bold uppercase tracking-[0.18em]">Your order</h2>
-                <ul className="mt-4 space-y-2 text-sm">
-                  <li><Link href="/cart" className="opacity-70 hover:opacity-100">Cart</Link></li>
-                  <li className="opacity-70">Cash on delivery</li>
-                </ul>
-              </nav>
+              </address>
             </>
           )}
         </div>
         <p className="shop-container border-t border-current/15 py-5 text-xs opacity-60">© {new Date().getFullYear()} {store.name}</p>
       </footer>
+      {!paused && profile.whatsapp && (
+        <a href={whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
+          className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg hover:scale-105 md:bottom-6 md:right-6">
+          <svg viewBox="0 0 24 24" aria-hidden className="h-7 w-7 fill-none stroke-current" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.6z" /><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1.2-.4-2.1-1.3-2.5-2.5l1-1-1-2z" />
+          </svg>
+        </a>
+      )}
       {!paused && (
         <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-stone-200 bg-white text-[11px] font-medium text-stone-600 md:hidden">
           <Link href="/" className="flex flex-col items-center gap-0.5 py-2"><HomeIcon /> Home</Link>

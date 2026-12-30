@@ -11,7 +11,10 @@ import { useState, type FormEvent } from "react";
 
 const authClient = createAuthClient({ plugins: [twoFactorClient()] });
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; next?: string }) {
+  // Only an invite link may be returned to, so this cannot send anyone to another site.
+  const then = /^\/join\/[\w-]{10,64}$/.test(next) ? next : "";
+  const carry = then ? `?next=${encodeURIComponent(then)}` : "";
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,7 +22,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const isSignUp = mode === "sign-up";
 
   const enter = () => {
-    router.push("/");
+    router.push(then || "/");
     router.refresh();
   };
 
@@ -67,7 +70,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       </form>}
       <p className="mt-6 text-center text-sm text-stone-500">
         {isSignUp ? "Already have an account? " : "New here? "}
-        <Link href={isSignUp ? "/sign-in" : "/sign-up"} className="font-semibold text-brand-700 hover:underline">
+        <Link href={`${isSignUp ? "/sign-in" : "/sign-up"}${carry}`} className="font-semibold text-brand-700 hover:underline">
           {isSignUp ? "Sign in" : "Create an account"}
         </Link>
       </p>

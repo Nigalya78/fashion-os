@@ -85,12 +85,14 @@ model Store {
   theme         Json        @default("{}")
   themeDraft    Json        @default("{}")
   shipping      Json        @default("{}")
+  profile       Json        @default("{}")
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
   plan           Plan                @relation(fields: [planId], references: [id])
   domains        Domain[]
   memberships    Membership[]
+  invites        Invite[]
   auditLogs      AuditLog[]
   categories     Category[]
   collections    Collection[]
@@ -163,6 +165,18 @@ model Membership {
   store     Store    @relation(fields: [storeId], references: [id])
 
   @@unique([userId, storeId])
+  @@index([storeId])
+}
+
+model Invite {
+  id        String   @id @default(cuid())
+  storeId   String
+  tokenHash String   @unique
+  role      Role
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
   @@index([storeId])
 }
 
@@ -275,6 +289,9 @@ model Product {
   description String              @default("")
   status      ProductStatus       @default(DRAFT)
   attributes  Json                @default("{}")
+  optionName  String              @default("")
+  /// Kept by a database trigger.
+  minPricePaise Int               @default(0)
   sizeChart   Json                @default("[]")
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
@@ -288,6 +305,7 @@ model Product {
   @@unique([storeId, slug])
   @@index([storeId, status, createdAt, id])
   @@index([storeId, createdAt, id])
+  @@index([storeId, status, minPricePaise, id])
   @@index([storeId, categoryId, status, createdAt])
 }
 
@@ -314,6 +332,8 @@ model Variant {
   pricePaise Int
   mrpPaise   Int?
   colourHex  String      @default("")
+  extra      String      @default("")
+  isActive   Boolean     @default(true)
   stock      Int         @default(0)
   store      Store       @relation(fields: [storeId], references: [id])
   product    Product     @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
@@ -330,7 +350,8 @@ model ProductImage {
   productId String
   key       String
   alt       String  @default("")
-  colour    String  @default("")
+  /// Colours or other variant choices this photo shows. Empty means all.
+  variants  String[] @default([])
   position  Int     @default(0)
   store     Store   @relation(fields: [storeId], references: [id])
   product   Product @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)

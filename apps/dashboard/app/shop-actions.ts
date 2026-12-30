@@ -1,0 +1,91 @@
+"use server";
+
+import {
+  acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, deleteCoupon, findMembership, ProfileError, rateLimiter,
+  removeMember, requireShop, setCouponActive, setProfileImage, TeamError, updateProfile,
+} from "@fashionos/core";
+import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import type { FormState } from "./catalogue-actions";
+
+async function run(path: string, work: (userId: string) => Promise<unknown>): Promise<FormState> {
+  const user = await requireUser();
+  try {
+    await work(user.id);
+  } catch (error) {
+    if (error instanceof ProfileError || error instanceof CatalogueError) return { error: error.message, field: error.field };
+    if (error instanceof TeamError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath(path, "layout");
+  return { saved: true };
+}
+
+export async function updateProfileAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(`/${storeSlug}`, (userId) => updateProfile(userId, storeSlug, Object.fromEntries(form)));
+}
+
+const uploads = rateLimiter(30, 10 * 60_000);
+
+export async function uploadShopImageAction(storeSlug: string, which: "logo" | "banner", form: FormData) {
+  return run(`/${storeSlug}`, async (userId) => {
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size) throw new ProfileError("Choose a photo");
+    if (file.size > MAX_UPLOAD_BYTES) throw new ProfileError("Use a photo under 4 MB");
+    if (!uploads(userId)) throw new ProfileError("That is a lot of photos at once. Wait a few minutes.");
+    await setProfileImage(userId, storeSlug, which === "logo" ? "logo" : "banner", new Uint8Array(await file.arrayBuffer()));
+  });
+}
+
+export async function removeShopImageAction(storeSlug: string, which: "logo" | "banner") {
+  return run(`/${storeSlug}`, (userId) => setProfileImage(userId, storeSlug, which === "logo" ? "logo" : "banner", null));
+}
+
+/** Discounts cost the shop money, so staff logins cannot change them. */
+async function couponShop(userId: string, storeSlug: string) {
+  if ((await findMembership(userId, storeSlug))?.role === "STAFF") throw new CatalogueError("Only the owner or a manager can change discounts");
+  return requireShop(userId, storeSlug);
+}
+
+export async function createCouponAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(`/${storeSlug}`, async (userId) => createCoupon(await couponShop(userId, storeSlug), Object.fromEntries(form)));
+}
+
+export async function toggleCouponAction(storeSlug: string, couponId: string, isActive: boolean) {
+  return run(`/${storeSlug}`, async (userId) => setCouponActive(await couponShop(userId, storeSlug), couponId, isActive));
+}
+
+export async function deleteCouponAction(storeSlug: string, couponId: string) {
+  return run(`/${storeSlug}`, async (userId) => deleteCoupon(await couponShop(userId, storeSlug), couponId));
+}
+
+/** The link is returned once; only its hash is kept. */
+export async function createInviteAction(storeSlug: string, role: string): Promise<{ error?: string; path?: string }> {
+  let token = "";
+  const result = await run(`/${storeSlug}/team`, async (userId) => {
+    token = await createInvite(userId, storeSlug, role);
+  });
+  return result.error ? { error: result.error } : { path: `/join/${token}` };
+}
+
+export async function cancelInviteAction(storeSlug: string, inviteId: string) {
+  return run(`/${storeSlug}/team`, (userId) => cancelInvite(userId, storeSlug, inviteId));
+}
+
+export async function removeMemberAction(storeSlug: string, membershipId: string) {
+  return run(`/${storeSlug}/team`, (userId) => removeMember(userId, storeSlug, membershipId));
+}
+
+export async function acceptInviteAction(token: string) {
+  const user = await requireUser();
+  let slug = "";
+  try {
+    slug = await acceptInvite(user.id, token);
+  } catch (error) {
+    if (error instanceof TeamError) return { error: error.message };
+    throw error;
+  }
+  redirect(`/${slug}`);
+}

@@ -15,7 +15,7 @@ interface Category {
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
 /** Text on the left, a large picture in the middle and two category cards on the right. */
-export function Hero({ name, categories, photoKey }: { name: string; categories: Category[]; photoKey?: string }) {
+export function Hero({ name, tagline, categories, photoKey }: { name: string; tagline?: string; categories: Category[]; photoKey?: string }) {
   const [first, second] = [...categories].sort((a, b) => b._count.products - a._count.products);
   const cards = [first, second].filter((c): c is Category => !!c);
   return (
@@ -24,7 +24,7 @@ export function Hero({ name, categories, photoKey }: { name: string; categories:
         <div className="order-2 flex flex-col items-center justify-center py-6 text-center lg:order-1 lg:items-start lg:text-left">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--shop-primary)]">New arrivals</p>
           <h1 className="shop-heading mt-4 text-4xl font-bold leading-[1.1] text-stone-900 xl:text-5xl">{name}</h1>
-          <p className="shop-heading mt-2 text-2xl font-semibold italic text-[var(--shop-primary)] lg:text-3xl">Style for you</p>
+          <p className="shop-heading mt-2 text-2xl font-semibold italic text-[var(--shop-primary)] lg:text-3xl">{tagline || "Style for you"}</p>
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-stone-600">
             Choose your size and colour, and pay in cash when your order reaches you.
           </p>

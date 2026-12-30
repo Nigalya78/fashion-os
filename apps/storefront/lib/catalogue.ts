@@ -1,5 +1,6 @@
-import { getActiveProduct, listCategories, listProducts } from "@fashionos/core";
+import { getActiveProduct, listCategories, listFacets, listProducts } from "@fashionos/core";
 import { cache } from "react";
+import type { Filters } from "./filters";
 import { ttlCache } from "./ttl-cache";
 
 // Browsing reads are shared between shoppers for a short time. Keys start with the storeId.
@@ -7,16 +8,22 @@ import { ttlCache } from "./ttl-cache";
 const TTL_MS = 30_000;
 const categories = ttlCache<Awaited<ReturnType<typeof listCategories>>>(TTL_MS);
 const pages = ttlCache<Awaited<ReturnType<typeof listProducts>>>(TTL_MS);
+const facets = ttlCache<Awaited<ReturnType<typeof listFacets>>>(TTL_MS);
 
 export const getCategories = cache((storeId: string) => categories(storeId, () => listCategories(storeId, { activeOnly: true })));
 
-export function getProductPage(storeId: string, categorySlug?: string, cursor?: string, search?: string) {
+export const getFacets = (storeId: string) => facets(storeId, () => listFacets(storeId));
+
+export function getProductPage(storeId: string, categorySlug?: string, filters?: Partial<Filters>) {
+  const { search = "", cursor = "", sort = "", size = "", colour = "", max = 0, inStock = false } = filters ?? {};
   // Cursors come from the address bar, so only id-shaped ones reach the cache or database.
-  const page = cursor && /^[a-z0-9]{1,40}$/i.test(cursor) ? cursor : undefined;
-  // Searches are not cached: any text could be typed, which would push browsing pages out.
-  if (search) return listProducts(storeId, { search, cursor: page, activeOnly: true });
-  return pages(JSON.stringify([storeId, categorySlug, page]), () =>
-    listProducts(storeId, { categorySlug, cursor: page, activeOnly: true }));
+  const page = /^[a-z0-9]{1,40}$/i.test(cursor) ? cursor : undefined;
+  const options = { categorySlug, cursor: page, sort, activeOnly: true };
+  // Searches and filters are not cached: too many combinations would push browsing pages out.
+  if (search || size || colour || max || inStock) {
+    return listProducts(storeId, { ...options, search, size, colour, inStock, maxPricePaise: max * 100 });
+  }
+  return pages(JSON.stringify([storeId, categorySlug, page, sort]), () => listProducts(storeId, options));
 }
 
 /** Once per request, however many parts of the page ask. */

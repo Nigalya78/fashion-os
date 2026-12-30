@@ -20,3 +20,5 @@ export const statusTones: Record<keyof typeof statusLabels, Tone> = {
 
 export const formatDate = (date: Date) =>
   date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+
+export const actionLabels = { PACKED: "Mark packed", SHIPPED: "Mark shipped", DELIVERED: "Mark delivered", CANCELLED: "Cancel order" } as const;

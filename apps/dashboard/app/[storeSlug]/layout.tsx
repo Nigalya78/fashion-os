@@ -1,4 +1,4 @@
-import { ExternalIcon, SignOutIcon, Wordmark } from "@fashionos/ui";
+import { ExternalIcon, SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -18,19 +18,22 @@ export default async function StoreLayout({ params, children }: Props) {
 
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[16rem_1fr]">
-      <aside className="border-b border-stone-200 bg-white lg:border-b-0 lg:border-r">
+      <aside className="border-b border-stone-200 bg-white lg:border-b-0 lg:border-r print:hidden">
         <div className="flex flex-col gap-4 p-4 lg:sticky lg:top-0 lg:h-screen">
           <Link href="/" className="px-2 py-1"><Wordmark /></Link>
           <Link href="/" className="rounded-lg border border-stone-200 px-3 py-2.5 hover:bg-stone-50">
             <span className="block truncate text-sm font-semibold">{store.name}</span>
             <span className="block text-xs text-stone-500">Switch shop</span>
           </Link>
-          <StoreNav slug={store.slug} canCustomise={role !== "STAFF"} />
+          <StoreNav slug={store.slug} role={role} />
           <div className="flex gap-1 lg:mt-auto lg:flex-col">
             <a href={shopUrl(store.slug)} target="_blank" rel="noreferrer"
               className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
               <ExternalIcon /> View shop
             </a>
+            <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+              <UserCheckIcon /> Account
+            </Link>
             <form action={signOutAction}>
               <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
                 <SignOutIcon /> Sign out

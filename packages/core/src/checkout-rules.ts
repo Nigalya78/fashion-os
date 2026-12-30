@@ -50,3 +50,14 @@ export function parseShipping(value: unknown): Shipping {
 export function shippingFor(shipping: Shipping, subtotalPaise: number): number {
   return shipping.freeAbovePaise !== null && subtotalPaise >= shipping.freeAbovePaise ? 0 : shipping.flatPaise;
 }
+
+/** "Red, M, With blouse": how a combination is named everywhere. */
+export const variantLabel = (v: { colour: string; size: string; extra: string }) => [v.colour, v.size, v.extra].filter(Boolean).join(", ");
+
+/** A photo with nothing ticked shows every variant. */
+export const photoShows = (ticked: string[], v: { colour: string; extra: string }) =>
+  !ticked.length || ticked.includes(v.colour) || ticked.includes(v.extra);
+
+/** How many different looks a product has. Sizes of the same thing do not count. */
+export const variantCount = (variants: { colour: string; extra: string }[]) =>
+  new Set(variants.map((v) => JSON.stringify([v.colour.toLowerCase(), v.extra.toLowerCase()]))).size;

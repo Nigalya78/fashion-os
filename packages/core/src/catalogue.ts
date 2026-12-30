@@ -1,4 +1,5 @@
 import { Prisma, withStore, type Tx } from "@fashionos/db";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { isId } from "./ids";
 import { deleteImage, ImageError, saveImage } from "./media";
@@ -49,6 +50,8 @@ const productSchema = z.object({
   sleeve: text(60),
   fit: text(60),
   washCare: text(200),
+  /** The name of the seller's own variant type, if the product uses one. */
+  optionName: text(20),
   /** Left out, the saved chart is kept. */
   sizeChart: z.string().max(4000, "The size chart is too large").optional(),
 });
@@ -65,9 +68,12 @@ const sizeChartSchema = z.array(z.object({
 export type SizeRow = z.infer<typeof sizeChartSchema>[number];
 
 const variantSchema = z.object({
-  sku: z.string().trim().min(1, "Enter an SKU (your item code)").max(60),
+  /** Left blank, one is made up. */
+  sku: text(60),
   size: text(30),
   colour: text(30),
+  extra: z.string().trim().max(30).optional(),
+  isActive: z.preprocess((v) => (v === undefined ? undefined : v === true || v === "true" || v === "on"), z.boolean().optional()),
   colourHex: z.string().regex(/^(#[0-9a-fA-F]{6})?$/, "Pick a colour").optional(),
   price: z.string({ message: "Enter a price" }),
   /** The crossed-out price. Blank clears it. */
@@ -91,6 +97,12 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   return result.data;
 }
 
+/** A variant's identity: no product may list the same one twice. */
+const variantKey = (v: { size: string; colour: string; extra?: string }) =>
+  JSON.stringify([v.size.toLowerCase(), v.colour.toLowerCase(), (v.extra ?? "").toLowerCase()]);
+
+const newSku = () => `SKU-${randomBytes(4).toString("hex").toUpperCase()}`;
+
 const toVariant = (input: unknown) => {
   const { price, mrp, previousStock, ...rest } = parse(variantSchema, input);
   const pricePaise = rupeesToPaise(price);
@@ -100,6 +112,7 @@ const toVariant = (input: unknown) => {
   if (mrpPaise != null && mrpPaise < pricePaise) throw new CatalogueError("MRP cannot be less than the selling price", "mrp");
   // No colour, or the picker left on its grey placeholder, means no swatch.
   if (rest.colourHex !== undefined && (!rest.colour || rest.colourHex === "#d6d3d1")) rest.colourHex = "";
+  rest.sku ||= newSku();
   return { data: { ...rest, pricePaise, mrpPaise }, previousStock };
 };
 
@@ -108,11 +121,13 @@ function toVariants(input: unknown) {
   const list = Array.isArray(input) ? input : [input];
   if (!list.length) throw new CatalogueError("Add at least one size or colour");
   if (list.length > 300) throw new CatalogueError("Add at most 300 sizes and colours at a time");
-  const variants = list.map((item) => toVariant(item).data);
+  // Combinations the seller unticked are simply not created.
+  const variants = list.map((item) => toVariant(item).data).filter((v) => v.isActive !== false);
+  if (!variants.length) throw new CatalogueError("Tick at least one combination to sell");
   const seen = new Set<string>();
   const skus = new Set<string>();
   for (const v of variants) {
-    const key = JSON.stringify([v.size.toLowerCase(), v.colour.toLowerCase()]);
+    const key = variantKey(v);
     if (seen.has(key)) throw new CatalogueError("The same size and colour is listed twice", "size");
     if (skus.has(v.sku)) throw new CatalogueError("Each size and colour needs its own SKU", "sku");
     seen.add(key);
@@ -247,13 +262,14 @@ async function assertRoomForProduct(tx: Tx, shop: Shop) {
 }
 
 async function productData(tx: Tx, input: unknown) {
-  const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, ...rest } = parse(productSchema, input);
+  const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, optionName, ...rest } = parse(productSchema, input);
   if (categoryId && !(await tx.category.findFirst({ where: { id: categoryId } }))) {
     throw new CatalogueError("That category no longer exists", "categoryId");
   }
   return {
     ...rest,
     categoryId: categoryId || null,
+    optionName,
     attributes: { fabric, occasion, neck, sleeve, fit, washCare },
     ...(sizeChart !== undefined && { sizeChart: parse(sizeChartSchema, parseJson(sizeChart)) }),
   };
@@ -296,20 +312,21 @@ export function createProduct(shop: Shop, product: unknown, variantInput: unknow
 }
 
 /** Adds several sizes and colours at once. All are saved, or none. */
-export async function addVariants(shop: Shop, productId: string, input: unknown) {
+export async function addVariants(shop: Shop, productId: string, input: unknown, optionName?: unknown) {
   assertId(productId);
+  const name = parse(text(20), optionName);
   const variants = toVariants(input);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
     if (!(await tx.product.findFirst({ where: { id: productId }, select: { id: true } }))) {
       throw new CatalogueError("Product not found");
     }
-    const current = await tx.variant.findMany({ where: { productId }, select: { size: true, colour: true } });
+    const current = await tx.variant.findMany({ where: { productId }, select: { size: true, colour: true, extra: true } });
     assertVariantRoom(shop, current.length, variants.length);
-    const key = (v: { size: string; colour: string }) => JSON.stringify([v.size.toLowerCase(), v.colour.toLowerCase()]);
-    const taken = new Set(current.map(key));
-    if (variants.some((v) => taken.has(key(v)))) throw new CatalogueError("This product already has that size and colour", "size");
+    const taken = new Set(current.map(variantKey));
+    if (variants.some((v) => taken.has(variantKey(v)))) throw new CatalogueError("This product already has that size and colour", "size");
     await tx.variant.createMany({ data: variants.map((v) => ({ ...v, productId, storeId: shop.id })) });
+    if (name) await tx.product.update({ where: { id: productId }, data: { optionName: name } });
   }).catch(friendly);
 }
 
@@ -353,17 +370,73 @@ export function saveVariant(shop: Shop, productId: string, input: unknown, varia
       if (!count) throw new CatalogueError("Stock has changed since you opened this page. Reload and try again.");
     }
     // Only a new or changed size and colour can collide.
-    if (current && current.size === data.size && current.colour === data.colour) return;
+    if (current && current.size === data.size && current.colour === data.colour && current.extra === (data.extra ?? current.extra)) return;
     const twin = await tx.variant.findFirst({
       where: {
         productId,
         id: { not: savedId },
         size: { equals: data.size, mode: "insensitive" },
         colour: { equals: data.colour, mode: "insensitive" },
+        extra: { equals: data.extra ?? current?.extra ?? "", mode: "insensitive" },
       },
       select: { id: true },
     });
     if (twin) throw new CatalogueError("This product already has that size and colour", "size");
+  }).catch(friendly);
+}
+
+/** The whole size and colour table saved at once: all of it, or none. */
+export async function saveVariants(shop: Shop, productId: string, rows: unknown) {
+  assertId(productId);
+  if (!Array.isArray(rows) || !rows.length || rows.length > 300) throw new CatalogueError("Reload the page and try again");
+  const changes = rows.map((row) => {
+    const { id, ...fields } = (row ?? {}) as Record<string, unknown>;
+    assertId(id);
+    return { id, ...toVariant(fields) };
+  });
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    for (const { id, data, previousStock } of changes) {
+      const { count } = await tx.variant.updateMany({
+        where: { id, productId, ...(previousStock !== undefined && { stock: Number(previousStock) }) },
+        data,
+      });
+      if (!count) throw new CatalogueError("Stock has changed since you opened this page. Reload and try again.");
+    }
+    const all = await tx.variant.findMany({ where: { productId }, select: { size: true, colour: true, extra: true } });
+    if (new Set(all.map(variantKey)).size !== all.length) throw new CatalogueError("The same size and colour is listed twice", "size");
+  }).catch(friendly);
+}
+
+/** A hidden copy with the same details, sizes and prices, and no stock or photos. */
+export async function duplicateProduct(shop: Shop, productId: string) {
+  assertId(productId);
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    const source = await tx.product.findFirst({ where: { id: productId }, include: { variants: true } });
+    if (!source) throw new CatalogueError("Product not found");
+    await assertRoomForProduct(tx, shop);
+    const title = `${source.title} (copy)`.slice(0, 120);
+    const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(title));
+    const copy = await tx.product.create({
+      data: {
+        storeId: shop.id, title, slug, status: "DRAFT", categoryId: source.categoryId, description: source.description,
+        optionName: source.optionName, attributes: source.attributes as Prisma.InputJsonValue, sizeChart: source.sizeChart as Prisma.InputJsonValue,
+      },
+    });
+    // SKUs are unique in a shop, so each gets the next free "-2", "-3" and so on.
+    const skus = new Set((await tx.variant.findMany({ select: { sku: true } })).map((v) => v.sku));
+    const free = (sku: string) => {
+      let n = 2;
+      let next = `${sku.slice(0, 54)}-${n}`;
+      while (skus.has(next)) next = `${sku.slice(0, 54)}-${++n}`;
+      skus.add(next);
+      return next;
+    };
+    await tx.variant.createMany({
+      data: source.variants.map(({ id: _, sku, stock: __, productId: ___, ...v }) => ({ ...v, sku: free(sku), stock: 0, productId: copy.id })),
+    });
+    return copy;
   }).catch(friendly);
 }
 
@@ -403,8 +476,9 @@ async function assertRoomForPhoto(tx: Tx, productId: string) {
   }
 }
 
-export async function addProductImage(shop: Shop, productId: string, bytes: Uint8Array) {
+export async function addProductImage(shop: Shop, productId: string, bytes: Uint8Array, variants: unknown = []) {
   assertId(productId);
+  const ticked = parse(photoVariants, variants);
   // Checked before the slow work, and again under the lock.
   await withStore(shop.id, (tx) => assertRoomForPhoto(tx, productId));
   const key = await store(shop, bytes);
@@ -413,7 +487,7 @@ export async function addProductImage(shop: Shop, productId: string, bytes: Uint
       await lockCatalogue(tx, shop.id);
       await assertRoomForPhoto(tx, productId);
       const last = await tx.productImage.aggregate({ where: { productId }, _max: { position: true } });
-      await tx.productImage.create({ data: { storeId: shop.id, productId, key, position: (last._max.position ?? -1) + 1 } });
+      await tx.productImage.create({ data: { storeId: shop.id, productId, key, variants: ticked, position: (last._max.position ?? -1) + 1 } });
     });
   } catch (error) {
     await deleteImage(key);
@@ -443,13 +517,15 @@ export async function makeMainImage(shop: Shop, productId: string, imageId: stri
   });
 }
 
-/** Ties a photo to a colour, so choosing that colour shows it. */
-export async function setImageColour(shop: Shop, productId: string, imageId: string, colour: unknown) {
+const photoVariants = z.array(z.string().trim().min(1).max(30)).max(40);
+
+/** Ticks which colours or other choices a photo shows. None ticked means all. */
+export async function setImageVariants(shop: Shop, productId: string, imageId: string, variants: unknown) {
   assertId(productId);
   assertId(imageId);
-  const value = parse(z.string().trim().max(30), colour);
+  const value = parse(photoVariants, variants);
   return withStore(shop.id, async (tx) => {
-    await tx.productImage.updateMany({ where: { id: imageId, productId }, data: { colour: value } });
+    await tx.productImage.updateMany({ where: { id: imageId, productId }, data: { variants: value } });
   });
 }
 
@@ -480,12 +556,33 @@ interface ListOptions {
   search?: string;
   categoryId?: string;
   status?: string;
+  sort?: string;
+  size?: string;
+  colour?: string;
+  maxPricePaise?: number;
+  inStock?: boolean;
 }
 
-/** Newest first, a page at a time, by cursor. */
-export async function listProducts(storeId: string, { cursor, categorySlug, activeOnly, search, categoryId, status }: ListOptions = {}) {
+export const SORTS = { new: "Newest first", "price-low": "Price: low to high", "price-high": "Price: high to low" } as const;
+
+const orderings = {
+  new: [{ createdAt: "desc" }, { id: "desc" }],
+  "price-low": [{ minPricePaise: "asc" }, { id: "asc" }],
+  "price-high": [{ minPricePaise: "desc" }, { id: "desc" }],
+} satisfies Record<keyof typeof SORTS, Prisma.ProductOrderByWithRelationInput[]>;
+
+/** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
+export async function listProducts(storeId: string, options: ListOptions = {}) {
+  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock } = options;
   const term = search?.trim().slice(0, 60);
   const contains = { contains: term, mode: "insensitive" as const };
+  const onSale = activeOnly ? { isActive: true } : {};
+  // Size, colour and stock must be true of one and the same combination.
+  const wanted: Prisma.VariantWhereInput = {
+    ...(size && { size: { equals: size, mode: "insensitive" } }),
+    ...(colour && { colour: { equals: colour, mode: "insensitive" } }),
+    ...(inStock && { stock: { gt: 0 } }),
+  };
   const rows = await withStore(storeId, (tx) =>
     tx.product.findMany({
       where: {
@@ -494,9 +591,15 @@ export async function listProducts(storeId: string, { cursor, categorySlug, acti
         ...(isId(categoryId) && { categoryId }),
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),
         ...(term && { OR: [{ title: contains }, { variants: { some: { sku: contains } } }] }),
+        ...(Object.keys(wanted).length > 0 && { variants: { some: { ...wanted, ...onSale } } }),
+        ...(maxPricePaise && maxPricePaise > 0 && { minPricePaise: { lte: Math.min(maxPricePaise, 2_000_000_000) } }),
       },
-      include: { variants: { orderBy: { pricePaise: "asc" } }, category: true, images: { orderBy: byPosition, take: 1 } },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: {
+        variants: { where: onSale, orderBy: { pricePaise: "asc" } },
+        category: true,
+        images: { orderBy: byPosition, take: 1 },
+      },
+      orderBy: orderings[sort && Object.hasOwn(orderings, sort) ? (sort as keyof typeof orderings) : "new"],
       take: PAGE_SIZE + 1,
       ...(isId(cursor) && { cursor: { id: cursor }, skip: 1 }),
     }),
@@ -505,8 +608,40 @@ export async function listProducts(storeId: string, { cursor, categorySlug, acti
   return { products, nextCursor: rows.length > PAGE_SIZE ? products.at(-1)!.id : null };
 }
 
+/** Particular products, on sale only, in the order asked for. Used for the wishlist. */
+export async function listProductsByIds(storeId: string, ids: string[]) {
+  const wanted = ids.filter(isId).slice(0, 60);
+  if (!wanted.length) return [];
+  const rows = await withStore(storeId, (tx) =>
+    tx.product.findMany({
+      where: { id: { in: wanted }, status: "ACTIVE" },
+      include: {
+        variants: { where: { isActive: true }, orderBy: { pricePaise: "asc" } },
+        category: true,
+        images: { orderBy: byPosition, take: 1 },
+      },
+    }),
+  );
+  return rows.sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id));
+}
+
+/** The sizes and colours on sale, for the shop's filters. */
+export async function listFacets(storeId: string) {
+  const rows = await withStore(storeId, (tx) =>
+    tx.variant.findMany({
+      where: { isActive: true, product: { status: "ACTIVE" } },
+      distinct: ["size", "colour"],
+      select: { size: true, colour: true, colourHex: true },
+      take: 500,
+    }),
+  );
+  const sizes = [...new Set(rows.map((r) => r.size).filter(Boolean))];
+  const colours = [...new Map(rows.filter((r) => r.colour).map((r) => [r.colour.toLowerCase(), { name: r.colour, hex: r.colourHex }])).values()];
+  return { sizes, colours: colours.sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
 const detail = {
-  variants: { orderBy: [{ colour: "asc" }, { pricePaise: "asc" }] },
+  variants: { orderBy: [{ colour: "asc" }, { pricePaise: "asc" }, { id: "asc" }] },
   category: true,
   images: { orderBy: byPosition },
 } satisfies Prisma.ProductInclude;
@@ -516,5 +651,10 @@ export function getProduct(storeId: string, id: string) {
 }
 
 export function getActiveProduct(storeId: string, slug: string) {
-  return withStore(storeId, (tx) => tx.product.findFirst({ where: { slug, status: "ACTIVE" }, include: detail }));
+  return withStore(storeId, (tx) =>
+    tx.product.findFirst({
+      where: { slug, status: "ACTIVE" },
+      include: { ...detail, variants: { ...detail.variants, where: { isActive: true } } },
+    }),
+  );
 }

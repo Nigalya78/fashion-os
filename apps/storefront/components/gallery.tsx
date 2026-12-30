@@ -1,36 +1,41 @@
 "use client";
 
+import { photoShows } from "@fashionos/core/checkout-rules";
 import { useEffect, useRef, useState } from "react";
 
-interface Shot { id: string; small: string; large: string; colour: string }
+interface Shot { id: string; small: string; large: string; variants: string[] }
+type Choice = { colour: string; extra: string };
 
-/** The product's photos. Choosing a colour in the form jumps to that colour's photo. */
-export function Gallery({ shots, title, colourOf }: { shots: Shot[]; title: string; colourOf: Record<string, string> }) {
-  const [index, setIndex] = useState(0);
+/** The photos of whichever variant is chosen, plus those that show every variant. */
+export function Gallery({ shots, title, initial }: { shots: Shot[]; title: string; initial: Choice }) {
+  const [choice, setChoice] = useState(initial);
+  const [picked, setPicked] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const shot = shots[index] ?? shots[0]!;
 
   useEffect(() => {
-    const pick = (event: Event) => {
-      const input = event.target as HTMLInputElement;
-      if (input.name !== "variantId") return;
-      const found = shots.findIndex((s) => s.colour && s.colour === colourOf[input.value]);
-      if (found >= 0) setIndex(found);
+    const change = (event: Event) => {
+      const { colour, extra } = (event as CustomEvent<Choice>).detail;
+      setChoice({ colour, extra });
+      setPicked("");
     };
-    const page = root.current?.closest("article");
-    page?.addEventListener("change", pick);
-    return () => page?.removeEventListener("change", pick);
-  }, [shots, colourOf]);
+    window.addEventListener("variantchange", change);
+    return () => window.removeEventListener("variantchange", change);
+  }, []);
+
+  // Photos ticked for this variant come first.
+  const matching = shots.filter((s) => photoShows(s.variants, choice)).sort((a, b) => b.variants.length - a.variants.length);
+  const list = matching.length ? matching : shots;
+  const shot = list.find((s) => s.id === picked) ?? list[0]!;
 
   return (
     <div ref={root}>
       <img src={shot.large} alt={title} className="shop-card aspect-[4/5] w-full bg-white object-cover" />
-      {shots.length > 1 && (
+      {list.length > 1 && (
         <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          {shots.map((s, i) => (
+          {list.map((s, i) => (
             <li key={s.id} className="flex-none">
-              <button type="button" onClick={() => setIndex(i)} aria-label={`Show photo ${i + 1}`} aria-current={i === index}
-                className={`block overflow-hidden rounded-lg border-2 ${i === index ? "border-[var(--shop-primary)]" : "border-transparent"}`}>
+              <button type="button" onClick={() => setPicked(s.id)} aria-label={`Show photo ${i + 1}`} aria-current={s.id === shot.id}
+                className={`block overflow-hidden rounded-lg border-2 ${s.id === shot.id ? "border-[var(--shop-primary)]" : "border-transparent"}`}>
                 <img src={s.small} alt="" className="h-20 w-16 object-cover" />
               </button>
             </li>

@@ -1,10 +1,8 @@
-import { PRICE_PATTERN } from "@fashionos/core/validation";
-import { Card, Field, Select, TextArea } from "@fashionos/ui";
-import type { ReactNode } from "react";
-import { SizeChartFields } from "./size-chart";
+"use client";
 
-/** A colour input cannot be empty, so this grey stands for "not picked". Core drops it. */
-const NO_SWATCH = "#d6d3d1";
+import { Card, Field, Select, TextArea } from "@fashionos/ui";
+import { useState, type ReactNode } from "react";
+import { SizeChartFields } from "./size-chart";
 
 interface Product {
   title: string;
@@ -13,26 +11,45 @@ interface Product {
   status: string;
   attributes: unknown;
   sizeChart: unknown;
+  optionName: string;
+}
+
+/** A card that stays closed until wanted, so the form looks as short as it is. */
+function Optional({ title, hint, open, children }: { title: string; hint: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="rounded-xl border border-stone-200 bg-white shadow-sm">
+      <summary className="cursor-pointer px-5 py-4 font-semibold text-stone-900">
+        {title} <span className="ml-1 text-sm font-normal text-stone-500">{hint}</span>
+      </summary>
+      <div className="border-t border-stone-100 p-5">{children}</div>
+    </details>
+  );
 }
 
 /** Main column: what the item is. Side column: where it shows. */
-export function ProductFields({ categories, product, children }: {
-  categories: { id: string; name: string }[]; product?: Product; children?: ReactNode;
+export function ProductFields({ categories, product, photos, children }: {
+  categories: { id: string; name: string }[]; product?: Product; photos?: ReactNode; children?: ReactNode;
 }) {
   const extra = (product?.attributes ?? {}) as Record<string, string>;
+  const [category, setCategory] = useState(product?.categoryId ?? "");
   const attribute = (label: string, name: string, placeholder: string, maxLength = 60) => (
     <Field label={label} name={name} maxLength={maxLength} placeholder={placeholder} defaultValue={extra[name]} />
   );
+  const chart = (product?.sizeChart ?? []) as never[];
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[1fr_19rem]">
       <div className="min-w-0 space-y-6">
-        <Card title="Product information">
+        <Card title="Product">
           <div className="space-y-4">
             <Field label="Product name" name="title" required minLength={2} maxLength={120} placeholder="Floral print Anarkali kurti" defaultValue={product?.title} />
-            <TextArea label="Description" name="description" rows={4} maxLength={2000} defaultValue={product?.description} />
+            <TextArea label="Description" name="description" rows={3} maxLength={2000} defaultValue={product?.description} />
           </div>
         </Card>
-        <Card title="Fabric and fit" description="Shown on the product page. Leave blank what does not apply.">
+        {photos}
+        {children}
+        {/* The add form's builder sends this; the edit form keeps what is saved. */}
+        {product && <input type="hidden" name="optionName" value={product.optionName} />}
+        <Optional title="Fabric and fit" hint="Optional" open={Object.values(extra).some(Boolean)}>
           <div className="grid gap-4 sm:grid-cols-2">
             {attribute("Fabric", "fabric", "Cotton, silk, georgette")}
             {attribute("Occasion", "occasion", "Casual, festive, wedding")}
@@ -41,11 +58,10 @@ export function ProductFields({ categories, product, children }: {
             {attribute("Sleeve", "sleeve", "Sleeveless, three-quarter")}
             {attribute("Wash care", "washCare", "Hand wash cold", 200)}
           </div>
-        </Card>
-        {children}
-        <Card title="Size chart" description="Optional. Measurements in inches.">
-          <SizeChartFields initial={product?.sizeChart as never} />
-        </Card>
+        </Optional>
+        <Optional title="Size chart" hint="Optional, in inches" open={chart.length > 0}>
+          <SizeChartFields initial={chart} />
+        </Optional>
       </div>
       <div className="space-y-6 xl:sticky xl:top-6">
         <Card title="Organise">
@@ -55,32 +71,15 @@ export function ProductFields({ categories, product, children }: {
               <option value="DRAFT">Draft: hidden</option>
               <option value="ARCHIVED">Archived: hidden, not counted in your plan</option>
             </Select>
-            <Select label="Category" name="categoryId" defaultValue={product?.categoryId ?? ""}>
+            <Select label="Category" name="categoryId" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">No category</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="new">+ New category…</option>
             </Select>
+            {category === "new" && <Field label="New category name" name="newCategory" required minLength={2} maxLength={60} placeholder="Sarees" autoFocus />}
           </div>
         </Card>
       </div>
-    </div>
-  );
-}
-
-export function VariantFields({ variant }: {
-  variant: { sku: string; size: string; colour: string; colourHex: string; pricePaise: number; mrpPaise: number | null; stock: number };
-}) {
-  const price = { inputMode: "decimal" as const, pattern: PRICE_PATTERN, title: "A price such as 1299 or 1299.50" };
-  return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <input type="hidden" name="previousStock" value={variant.stock} />
-      <Field label="Size" name="size" maxLength={30} defaultValue={variant.size} />
-      <Field label="Colour" name="colour" maxLength={30} defaultValue={variant.colour} />
-      <Field label="Swatch" name="colourHex" type="color" defaultValue={variant.colourHex || NO_SWATCH}
-        className="mt-1.5 block h-[42px] w-full cursor-pointer rounded-lg border border-stone-300 bg-white p-1.5 shadow-sm" />
-      <Field label="SKU" name="sku" required maxLength={60} defaultValue={variant.sku} />
-      <Field label="Selling price (₹)" name="price" required {...price} defaultValue={variant.pricePaise / 100} />
-      <Field label="MRP (₹)" name="mrp" {...price} defaultValue={variant.mrpPaise ? variant.mrpPaise / 100 : ""} />
-      <Field label="Stock" name="stock" type="number" min={0} max={1_000_000} step={1} required defaultValue={variant.stock} />
     </div>
   );
 }

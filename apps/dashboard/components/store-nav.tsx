@@ -1,6 +1,6 @@
 "use client";
 
-import { CategoryIcon, DeliveryIcon, HomeIcon, OrderIcon, PaletteIcon, ProductIcon } from "@fashionos/ui";
+import { CashIcon, CategoryIcon, DeliveryIcon, HomeIcon, OrderIcon, PaletteIcon, ProductIcon, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,15 +9,20 @@ const items = [
   { path: "/orders", label: "Orders", Icon: OrderIcon },
   { path: "/products", label: "Products", Icon: ProductIcon },
   { path: "/categories", label: "Categories", Icon: CategoryIcon },
+  { path: "/discounts", label: "Discounts", Icon: CashIcon, needs: "manage" },
+  { path: "/customers", label: "Customers", Icon: UserCheckIcon },
   { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
-  { path: "/appearance", label: "Appearance", Icon: PaletteIcon },
+  { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage" },
+  { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage" },
+  { path: "/team", label: "Staff", Icon: UserCheckIcon, needs: "own" },
 ];
 
-export function StoreNav({ slug, canCustomise }: { slug: string; canCustomise: boolean }) {
+export function StoreNav({ slug, role }: { slug: string; role: "OWNER" | "MANAGER" | "STAFF" }) {
+  const allowed = (needs?: string) => !needs || (needs === "own" ? role === "OWNER" : role !== "STAFF");
   const pathname = usePathname();
   return (
-    <nav aria-label="Shop" className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
-      {items.filter((i) => canCustomise || i.path !== "/appearance").map(({ path, label, Icon }) => {
+    <nav aria-label="Shop" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      {items.filter((i) => allowed(i.needs)).map(({ path, label, Icon }) => {
         const href = `/${slug}${path}`;
         const active = path ? pathname.startsWith(href) : pathname === href;
         return (

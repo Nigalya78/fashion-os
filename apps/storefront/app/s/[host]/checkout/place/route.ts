@@ -2,6 +2,7 @@ import { OrderError, placeCodOrder, rateLimiter } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cookieOptions, readCart } from "@/lib/cart";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
+import { writeDetails } from "@/lib/shopper";
 
 // Stops bulk fake orders. Not lower, because many phones share one mobile network address.
 const allow = rateLimiter(8, 10 * 60_000);
@@ -23,9 +24,12 @@ export async function POST(request: Request) {
       address: Object.fromEntries(form),
       checkoutKey: String(form.get("checkoutKey")),
       expectedTotalPaise: Number(form.get("expectedTotal")),
+      couponCode: String(form.get("coupon") ?? ""),
     });
     const jar = await cookies();
     jar.delete("cart");
+    jar.delete("coupon");
+    await writeDetails(form);
     // Only the browser that placed the order can see its confirmation.
     jar.set("last_order", order.id, { ...cookieOptions, maxAge: 60 * 60 });
     return Response.json({ ok: true });

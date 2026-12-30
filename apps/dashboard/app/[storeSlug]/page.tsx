@@ -1,6 +1,6 @@
-import { formatPaise, getLimits, listOrders } from "@fashionos/core";
+import { formatPaise, getLimits, listOrders, parseProfile, parseShipping } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
-import { buttonClasses, Card, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
+import { buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrdersTable } from "@/components/orders-table";
@@ -31,6 +31,15 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
   ]);
   const limits = getLimits(store);
   const url = shopUrl(store.slug);
+  const profile = parseProfile(store.profile);
+  const shipping = parseShipping(store.shipping);
+  const steps = [
+    { done: products > 0, label: "Add your first product", path: "/products/new" },
+    { done: !!(profile.whatsapp || profile.phone), label: "Add your WhatsApp or phone number", path: "/settings" },
+    { done: shipping.flatPaise > 0 || shipping.freeAbovePaise !== null, label: "Set your delivery charge", path: "/delivery" },
+    { done: !!(profile.logoKey || profile.bannerKey), label: "Add a logo or home page banner", path: "/settings" },
+  ].filter((s) => membership.role !== "STAFF" || s.path === "/products/new");
+  const left = steps.filter((s) => !s.done).length;
   const used = limits.products > 0 ? Math.min(100, (products / limits.products) * 100) : 0;
 
   return (
@@ -38,6 +47,23 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
       <PageHeader title={store.name}
         description={<a href={url} className="hover:text-brand-700 hover:underline">{url.replace(/^https?:\/\//, "")}</a>}
         actions={<Link href={`/${store.slug}/products/new`} className={buttonClasses()}><PlusIcon className="h-4 w-4" /> Add product</Link>} />
+
+      {left > 0 && (
+        <Card title="Finish setting up" description={`${left} ${left === 1 ? "step" : "steps"} left before you share your shop.`} flush>
+          <ul className="divide-y divide-stone-100">
+            {steps.map((step) => (
+              <li key={step.label}>
+                <Link href={`/${store.slug}${step.path}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-stone-50">
+                  <span aria-hidden className={`flex h-5 w-5 flex-none items-center justify-center rounded-full ${step.done ? "bg-emerald-600 text-white" : "border-2 border-stone-300"}`}>
+                    {step.done && <CheckIcon className="h-3 w-3" />}
+                  </span>
+                  <span className={step.done ? "text-stone-400 line-through" : "font-medium"}>{step.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Orders to pack" value={newOrders} detail="New cash on delivery orders" />

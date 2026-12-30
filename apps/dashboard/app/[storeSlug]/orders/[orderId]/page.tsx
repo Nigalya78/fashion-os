@@ -1,13 +1,13 @@
-import { formatPaise, getOrder, NEXT_STATUSES } from "@fashionos/core";
-import { BackIcon, Badge, Card, CheckIcon, PageHeader } from "@fashionos/ui";
+import { formatPaise, getOrder, NEXT_STATUSES, whatsappUrl } from "@fashionos/core";
+import { BackIcon, Badge, buttonClasses, Card, CheckIcon, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updateStatusAction } from "@/app/order-actions";
 import { ActionForm } from "@/components/action-form";
-import { formatDate, statusLabels, statusTones } from "@/lib/order-labels";
+import { PrintButton } from "@/components/print-button";
+import { actionLabels, formatDate, statusLabels, statusTones } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
-const actionLabels = { PACKED: "Mark packed", SHIPPED: "Mark shipped", DELIVERED: "Mark delivered", CANCELLED: "Cancel order" } as const;
 const steps = ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const;
 
 export default async function OrderDetail({ params }: { params: Promise<{ storeSlug: string; orderId: string }> }) {
@@ -24,8 +24,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
       </Link>
       <PageHeader title={`Order #${order.number}`} description={formatDate(order.createdAt)}
         actions={<>
+          <a href={whatsappUrl(to.phone!, `Hello ${to.name}, your order #${order.number} from ${store.name} (${formatPaise(order.totalPaise)}) is ${statusLabels[order.status].toLowerCase()}.`)}
+            target="_blank" rel="noreferrer" className={buttonClasses("secondary", "print:hidden")}>Message on WhatsApp</a>
+          <span className="print:hidden"><PrintButton /></span>
           {NEXT_STATUSES[order.status].map((next) => (
-            <ActionForm key={next} action={updateStatusAction.bind(null, store.slug, order.id, next)}
+            <ActionForm className="print:hidden" key={next} action={updateStatusAction.bind(null, store.slug, order.id, next)}
               submit={actionLabels[next as keyof typeof actionLabels]} variant={next === "CANCELLED" ? "danger" : "primary"}
               confirm={next === "CANCELLED" ? "Cancel this order? The items go back into stock." : undefined} />
           ))}
@@ -57,6 +60,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
           </ul>
           <dl className="space-y-1.5 border-t border-stone-200 bg-stone-50 px-5 py-4 text-sm">
             <div className="flex justify-between"><dt className="text-stone-500">Items</dt><dd className="tabular-nums">{formatPaise(order.subtotalPaise)}</dd></div>
+            {order.discountPaise > 0 && <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd className="tabular-nums">-{formatPaise(order.discountPaise)}</dd></div>}
             <div className="flex justify-between"><dt className="text-stone-500">Delivery</dt><dd className="tabular-nums">{formatPaise(order.shippingPaise)}</dd></div>
             <div className="flex justify-between text-base font-semibold"><dt>Collect in cash</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
           </dl>

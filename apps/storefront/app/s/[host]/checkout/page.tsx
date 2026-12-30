@@ -5,20 +5,27 @@ import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
+import { readCoupon, readDetails } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 export default async function CheckoutPage({ params }: { params: Promise<{ host: string }> }) {
   const store = await getStore((await params).host);
-  const cart = await priceCart(store.id, store.shipping, await readCart());
+  const cart = await priceCart(store.id, store.shipping, await readCart(), await readCoupon());
+  const saved = await readDetails();
   if (!cart.canCheckout) redirect("/cart");
 
   return (
     <>
-      <h1 className="shop-heading mb-8 text-3xl font-semibold">Checkout</h1>
+      <h1 className="shop-heading text-3xl font-semibold">Checkout</h1>
+      <ol aria-label="Steps" className="mb-8 mt-3 flex gap-3 text-sm">
+        <li><Link href="/cart" className="opacity-60 hover:underline">1. Cart</Link></li>
+        <li aria-current="step" className="font-semibold text-[var(--shop-primary)]">2. Delivery details</li>
+        <li className="opacity-60">3. Done</li>
+      </ol>
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section className="shop-panel text-stone-900">
           <h2 className="mb-5 font-semibold">Delivery details</h2>
-          <CheckoutForm checkoutKey={randomUUID()} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} />
+          <CheckoutForm checkoutKey={randomUUID()} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} coupon={cart.coupon} saved={saved} />
         </section>
         <aside className="shop-panel order-first text-stone-900 lg:order-none lg:sticky lg:top-40">
           <h2 className="mb-4 font-semibold">Order summary</h2>

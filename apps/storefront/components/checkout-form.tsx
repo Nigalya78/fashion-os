@@ -19,7 +19,9 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, total, label }: { checkoutKey: string; total: number; label: string }) {
+export function CheckoutForm({ checkoutKey, total, label, coupon, saved }: {
+  checkoutKey: string; total: number; label: string; coupon: string; saved: Record<string, string>;
+}) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -65,12 +67,17 @@ export function CheckoutForm({ checkoutKey, total, label }: { checkoutKey: strin
     <form method="post" action="/checkout/place" onSubmit={submit} onChange={change} noValidate className="grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="checkoutKey" value={checkoutKey} />
       <input type="hidden" name="expectedTotal" value={total} />
-      <Input errors={errors} label="Full name" name="name" autoComplete="name" maxLength={80} />
-      <Input errors={errors} label="Mobile number" name="phone" type="tel" inputMode="numeric" autoComplete="tel" maxLength={16} />
-      <Input errors={errors} wide label="House, street and area" name="address" autoComplete="street-address" maxLength={300} />
-      <Input errors={errors} label="City or town" name="city" autoComplete="address-level2" maxLength={80} />
-      <Input errors={errors} label="State" name="state" autoComplete="address-level1" defaultValue="Tamil Nadu" maxLength={60} />
-      <Input errors={errors} label="Pincode" name="pincode" inputMode="numeric" autoComplete="postal-code" maxLength={6} />
+      <input type="hidden" name="coupon" value={coupon} />
+      <Input errors={errors} label="Full name" name="name" defaultValue={saved.name} autoComplete="name" maxLength={80} />
+      <Input errors={errors} label="Mobile number" name="phone" defaultValue={saved.phone} type="tel" inputMode="numeric" autoComplete="tel" maxLength={16} />
+      <Input errors={errors} wide label="House, street and area" name="address" defaultValue={saved.address} autoComplete="street-address" maxLength={300} />
+      <Input errors={errors} label="City or town" name="city" defaultValue={saved.city} autoComplete="address-level2" maxLength={80} />
+      <Input errors={errors} label="State" name="state" autoComplete="address-level1" defaultValue={saved.state ?? "Tamil Nadu"} maxLength={60} />
+      <Input errors={errors} label="Pincode" name="pincode" defaultValue={saved.pincode} inputMode="numeric" autoComplete="postal-code" maxLength={6} />
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-[var(--shop-primary)]" />
+        Remember my details on this phone for next time
+      </label>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="shop-button w-full sm:col-span-2">
         {busy ? "Placing order…" : `Place order, pay ${label} on delivery`}

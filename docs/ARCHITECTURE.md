@@ -43,6 +43,23 @@ flowchart TD
   order and items. A checkout key makes a repeated submit return the same order.
 - A phone number can place 5 orders an hour. This is a brake, not real rate limiting.
 
+## Products, sizes and variants
+
+A **variant** is a different look: a colour, or the seller's own kind of choice (`Variant.extra`,
+named by `Product.optionName`). A **size** is the same item, so it does not count as a variant; the
+shop shows the stack icon only for two or more looks (`variantCount`). Each row of the `Variant`
+table is one thing that can be in stock: one look in one size. Plan limits count these rows.
+
+`Variant.isActive` hides a combination from shoppers. `Product.minPricePaise` is kept by a
+database trigger so listings can sort and filter by price. A photo lists the looks it shows
+(`ProductImage.variants`); an empty list means all of them.
+
+## What a shopper's browser remembers
+
+No shopper accounts: cart, wishlist, discount code and (if ticked) delivery details are
+`httpOnly` cookies, one set per shop domain. An order is found again with its number and the
+phone number it was placed with, limited to 10 tries in 10 minutes.
+
 ## Tenant isolation
 
 Layers, each of which holds if the one above has a bug:
@@ -56,8 +73,8 @@ Layers, each of which holds if the one above has a bug:
    Foreign-key checks ignore RLS, so this closes that gap in the database itself.
 5. **A test** that fails if a new table with `storeId` is added without RLS.
 
-Platform tables (Plan, Store, Domain, User, Membership, WebhookEvent, AuditLog and the login
-tables) have no RLS. They are guarded in code. **Any new query on them needs an explicit
+Platform tables (Plan, Store, Domain, User, Membership, Invite, WebhookEvent, AuditLog and the
+login tables) have no RLS. They are guarded in code. **Any new query on them needs an explicit
 membership or admin check.** In the database, `app_user` also cannot edit plans, change or delete
 audit entries, or make anyone a platform admin.
 

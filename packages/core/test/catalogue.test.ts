@@ -9,7 +9,7 @@ import {
   listCategories, listProducts, moveCategory, requireShop, rupeesToPaise, saveVariant, slugify, updateCategory,
   updateProduct, type Shop,
 } from "../src/catalogue";
-import { addProductImage, makeMainImage, removeProductImage, setCategoryImage, setImageColour } from "../src/catalogue";
+import { addProductImage, makeMainImage, removeProductImage, setCategoryImage, setImageVariants } from "../src/catalogue";
 import { localImageResponse } from "../src/media";
 import { percentOff } from "../src/money";
 import { createStore } from "../src/stores";
@@ -193,8 +193,8 @@ describe("photos", () => {
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1600, 2000]);
 
     await makeMainImage(owner, product.id, second!.id);
-    await setImageColour(owner, product.id, second!.id, "Red");
-    expect((await images())[0]).toMatchObject({ id: second!.id, colour: "Red" });
+    await setImageVariants(owner, product.id, second!.id, ["Red", "Blue"]);
+    expect((await images())[0]).toMatchObject({ id: second!.id, variants: ["Red", "Blue"] });
 
     await removeProductImage(shop, product.id, first!.id);
     expect(await images()).toHaveLength(2);

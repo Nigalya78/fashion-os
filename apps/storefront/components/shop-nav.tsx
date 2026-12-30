@@ -8,7 +8,7 @@ import { Garment } from "./garment";
 
 interface Category { id: string; slug: string; name: string; count: number; image: string }
 
-interface Props { storeName: string; categories: Category[]; items: number; centred: boolean }
+interface Props { storeName: string; logo: string; categories: Category[]; items: number; saved: number; centred: boolean }
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const iconButton = "flex h-10 w-10 flex-none items-center justify-center rounded-full hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
@@ -25,7 +25,13 @@ function SearchForm({ autoFocus = false }: { autoFocus?: boolean }) {
   );
 }
 
-export function ShopNav({ storeName, categories, items, centred }: Props) {
+const Count = ({ value }: { value: number }) => value > 0 && (
+  <span aria-hidden className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--shop-primary)] px-1 text-[10px] font-bold text-white">
+    {value > 99 ? "99+" : value}
+  </span>
+);
+
+export function ShopNav({ storeName, logo, categories, items, saved, centred }: Props) {
   // Route segments, not the pathname: the proxy rewrite makes the server's path differ from the browser's.
   const [section, slug] = useSelectedLayoutSegments();
   const [open, setOpen] = useState<"menu" | "categories" | "search" | null>(null);
@@ -76,7 +82,7 @@ export function ShopNav({ storeName, categories, items, centred }: Props) {
           {open === "menu" ? <CloseIcon /> : <MenuIcon />}
         </button>
         <Link href="/" className={`shop-heading min-w-0 truncate text-xl font-bold text-[var(--shop-primary)] sm:text-2xl ${centred ? "flex-1 text-center lg:pl-64" : ""}`}>
-          {storeName}
+          {logo ? <><img src={logo} alt="" className="mr-2 inline-block h-10 w-10 rounded-full object-cover align-middle" /><span className="align-middle">{storeName}</span></> : storeName}
         </Link>
         {!centred && <div className="hidden lg:block">{links}</div>}
         <div className="ml-auto flex items-center gap-1">
@@ -84,13 +90,13 @@ export function ShopNav({ storeName, categories, items, centred }: Props) {
           <button type="button" onClick={() => toggle("search")} aria-label="Search" aria-expanded={open === "search"} className={`${iconButton} lg:hidden`}>
             <SearchIcon />
           </button>
+          <Link href="/wishlist" aria-label={`Wishlist, ${saved} items`} className={`${iconButton} relative max-sm:hidden`}>
+            <svg viewBox="0 0 24 24" aria-hidden className="h-6 w-6 fill-none stroke-current" strokeWidth={1.7}><path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z" /></svg>
+            <Count value={saved} />
+          </Link>
           <Link href="/cart" aria-label={`Cart, ${items} items`} className={`${iconButton} relative -mr-2`}>
             <BagIcon className="h-6 w-6" />
-            {items > 0 && (
-              <span aria-hidden className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--shop-primary)] px-1 text-[10px] font-bold text-white">
-                {items > 99 ? "99+" : items}
-              </span>
-            )}
+            <Count value={items} />
           </Link>
         </div>
       </div>
@@ -134,6 +140,9 @@ export function ShopNav({ storeName, categories, items, centred }: Props) {
                   {c.name} <span className="font-normal text-stone-400">{c.count}</span>
                 </Link>
               </li>
+            ))}
+            {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/track", "Track order"], ["/about", "About and contact"]].map(([href, label]) => (
+              <li key={href}><Link href={href!} onClick={() => setOpen(null)} className="block py-3.5">{label}</Link></li>
             ))}
           </ul>
         </nav>

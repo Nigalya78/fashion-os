@@ -1,4 +1,4 @@
-import { percentOff } from "@fashionos/core";
+import { parseProfile, percentOff } from "@fashionos/core";
 import { ArrowIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Assurances, CategoryTiles, Hero } from "@/components/home-sections";
@@ -26,6 +26,7 @@ export default async function ShopHome({ params }: Props) {
   if (store.status === "PAUSED") return null;
   const [all, { products, nextCursor }] = await Promise.all([getCategories(store.id), getProductPage(store.id)]);
   const categories = all.filter((c) => c._count.products > 0);
+  const profile = parseProfile(store.profile);
   // Full rows of four once there are enough to choose from.
   const latest = products.slice(0, products.length > 4 ? Math.min(8, products.length - (products.length % 4)) : 4);
   // The best savings among the newest products.
@@ -33,7 +34,7 @@ export default async function ShopHome({ params }: Props) {
 
   return (
     <div className="-mt-8 sm:-mt-12">
-      <Hero name={store.name} categories={categories} photoKey={products.find((p) => p.images[0])?.images[0]?.key} />
+      <Hero name={store.name} tagline={profile.tagline} categories={categories} photoKey={profile.bannerKey || products.find((p) => p.images[0])?.images[0]?.key} />
       <Assurances delivery={deliveryLine(store.shipping)} />
       {categories.length > 0 && <CategoryTiles categories={categories} />}
       <section id="new" className="scroll-mt-32 pt-14">

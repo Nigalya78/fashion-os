@@ -1,8 +1,9 @@
-import { bannerState, mediaUrl, parseHome, parseProfile, percentOff } from "@fashionos/core";
+import { bannerState, homePoints, mediaUrl, parseHome, parseProfile, percentOff } from "@fashionos/core";
+import { parseTheme } from "@fashionos/themes";
 import { ArrowIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Banners } from "@/components/banners";
-import { Assurances, CategoryTiles, Hero } from "@/components/home-sections";
+import { Assurances, CategoryTiles, Heading, Hero } from "@/components/home-sections";
 import { ProductList } from "@/components/product-grid";
 import { getCategories, getProductPage } from "@/lib/catalogue";
 import { readFilters } from "@/lib/filters";
@@ -14,20 +15,13 @@ type Props = { params: Promise<{ host: string }> };
 const off = (p: { variants: { pricePaise: number; mrpPaise: number | null }[] }) =>
   percentOff(p.variants[0]?.pricePaise ?? 0, p.variants[0]?.mrpPaise);
 
-function Heading({ eyebrow, title }: { eyebrow: string; title: string }) {
-  return (
-    <header className="mb-6">
-      <p className="shop-eyebrow">{eyebrow}</p>
-      <h2 className="shop-heading shop-title">{title}</h2>
-    </header>
-  );
-}
-
 export default async function ShopHome({ params }: Props) {
   const store = await getStore((await params).host);
   if (store.status === "PAUSED") return null;
   const home = parseHome(store.home);
+  const template = parseTheme(store.theme).style;
   const show = home.sections;
+  const { words } = home;
   const [all, { products, nextCursor }, onOffer] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
@@ -42,46 +36,56 @@ export default async function ShopHome({ params }: Props) {
   // The best savings first.
   const offers = (onOffer?.products ?? []).filter((p) => p.variants.some((v) => v.stock > 0)).sort((a, b) => off(b) - off(a)).slice(0, 4);
 
+  const assurances = <Assurances template={template} points={homePoints(words, deliveryLine(store.shipping))} />;
+
   return (
     <div className="-mt-8 sm:-mt-12">
       {slides.length > 0 ? (
-        <div className="pt-4 sm:pt-6">
+        <>
           <h1 className="sr-only">{store.name}</h1>
-          <Banners slides={slides} />
-        </div>
+          <Banners slides={slides} template={template} />
+        </>
       ) : (
-        <Hero name={store.name} tagline={profile.tagline} categories={categories} photoKey={profile.bannerKey || products.find((p) => p.images[0])?.images[0]?.key} />
+        <Hero template={template} words={words} name={store.name} tagline={profile.tagline} categories={categories}
+          photoKey={profile.bannerKey || products.find((p) => p.images[0])?.images[0]?.key} />
       )}
-      {show.assurances && <Assurances delivery={deliveryLine(store.shipping)} />}
-      {show.categories && categories.length > 0 && <CategoryTiles categories={categories} />}
+      {/* Soft shops lead with their round categories; the others with the delivery points. */}
+      {show.assurances && template !== "soft" && assurances}
+      {show.categories && categories.length > 0 && <CategoryTiles template={template} categories={categories} label={words.categoriesLabel} title={words.categoriesTitle} />}
       {offers.length > 0 && (
-        <section className="shop-band mt-14 bg-[var(--shop-primary)]/5 py-12">
-          <Heading eyebrow="Save more" title="On offer" />
+        <section className={{
+          modern: "pt-16",
+          classic: "shop-band mt-14 border-y border-[var(--shop-primary)]/20 bg-[var(--shop-primary)]/5 py-12",
+          soft: "mt-14 rounded-[2rem] bg-[var(--shop-primary)]/10 px-3 py-10 sm:rounded-[2.5rem] sm:px-8",
+        }[template]}>
+          <Heading eyebrow={words.offersLabel || "Save more"} title={words.offersTitle || "On offer"} href="/shop?offer=1" link="See all offers" />
           <ProductList products={offers} />
-          <p className="mt-8 text-center"><Link href="/shop?offer=1" className="shop-button">See all offers <ArrowIcon className="h-4 w-4" /></Link></p>
         </section>
       )}
       {show.newArrivals && (
         <section id="new" className="scroll-mt-32 pt-14">
-          <Heading eyebrow="Just in" title="New arrivals" />
+          <Heading eyebrow={words.newLabel || "Just in"} title={words.newTitle || "New arrivals"} href={latest.length ? "/shop" : undefined} />
           {latest.length === 0 ? (
             <p className="py-12 text-center opacity-70">New arrivals are coming soon. Please visit again.</p>
           ) : <ProductList products={latest} />}
           {(nextCursor || products.length > latest.length) && (
             <p className="mt-10 text-center">
-              <Link href="/shop" className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--shop-primary)] px-8 py-3 text-sm font-semibold text-[var(--shop-primary)] hover:bg-[var(--shop-primary)] hover:text-white">
-                View all products <ArrowIcon className="h-4 w-4" />
-              </Link>
+              <Link href="/shop" className="shop-button">View all products <ArrowIcon className="h-4 w-4" /></Link>
             </p>
           )}
         </section>
       )}
+      {show.assurances && template === "soft" && assurances}
       {show.about && profile.about && (
-        <section className="shop-card mt-14 border border-stone-100 bg-white px-6 py-10 text-center text-stone-900 shadow-sm sm:px-12">
-          <p className="shop-eyebrow justify-center">Our story</p>
-          <h2 className="shop-heading shop-title">About {store.name}</h2>
-          <p className="mx-auto mt-4 line-clamp-4 max-w-2xl text-sm leading-relaxed text-stone-600 sm:text-base">{profile.about}</p>
-          <Link href="/about" className="mt-5 inline-block text-sm font-semibold text-[var(--shop-primary)] underline">Read more</Link>
+        <section className={`mt-14 px-6 py-10 text-center sm:px-12 sm:py-14 ${{
+          modern: "shop-band bg-[var(--shop-primary)]/8 sm:!py-20",
+          classic: "border-4 border-double border-[var(--shop-primary)]/40",
+          soft: "rounded-[2rem] bg-white text-stone-900 shadow-sm sm:rounded-[2.5rem]",
+        }[template]}`}>
+          <p className="shop-eyebrow justify-center">{words.aboutLabel || "Our story"}</p>
+          <h2 className="shop-heading shop-title">{words.aboutTitle || `About ${store.name}`}</h2>
+          <p className="mx-auto mt-4 line-clamp-4 max-w-2xl text-sm leading-relaxed opacity-75 sm:text-base">{profile.about}</p>
+          <Link href="/about" className="mt-5 inline-block text-sm font-semibold underline underline-offset-4">Read more</Link>
         </section>
       )}
     </div>

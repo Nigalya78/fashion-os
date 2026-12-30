@@ -1,5 +1,5 @@
 import { mediaUrl, parseHome, parseProfile, whatsappUrl } from "@fashionos/core";
-import { getStyle, parseTheme, themeCssVariables } from "@fashionos/themes";
+import { parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,13 +18,29 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   return { title: store.name };
 }
 
-const headerClasses = {
-  plain: "border-b border-stone-200 bg-white text-stone-900 shadow-sm",
-  centred: "border-b-4 border-double border-[var(--shop-primary)] bg-[var(--shop-background)] text-[var(--shop-primary)]",
-  tinted: "border-b border-[var(--shop-primary)]/20 bg-[color-mix(in_srgb,var(--shop-primary)_10%,white)] text-[var(--shop-primary)]",
+// What surrounds every page, in each template's manner.
+const looks = {
+  modern: {
+    announcement: "bg-[var(--shop-primary)] text-white tracking-wide",
+    header: "border-b border-stone-200 bg-white text-stone-900",
+    footer: "border-t border-stone-200 bg-white text-stone-900",
+    heading: "font-semibold uppercase tracking-[0.18em]",
+  },
+  classic: {
+    announcement: "bg-[var(--shop-primary)] text-white uppercase tracking-[0.18em]",
+    header: "border-b border-[var(--shop-primary)]/25 bg-[var(--shop-background)]",
+    footer: "border-t-4 border-double border-[var(--shop-primary)] bg-[color-mix(in_srgb,var(--shop-primary)_7%,var(--shop-background))] text-center",
+    heading: "font-semibold uppercase tracking-[0.28em] text-[var(--shop-primary)]",
+  },
+  soft: {
+    announcement: "bg-[color-mix(in_srgb,var(--shop-primary)_14%,white)] font-bold text-[var(--shop-primary)]",
+    header: "",
+    footer: "rounded-t-[2.5rem] bg-[color-mix(in_srgb,var(--shop-primary)_88%,black)] text-white",
+    heading: "font-extrabold",
+  },
 };
 
-// The one layout every shop shares. Palette and style only change how it looks.
+// The one layout every shop shares. The template decides how it looks, the palette its colours.
 export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
@@ -34,20 +50,21 @@ export default async function ShopLayout({ params, children }: Props) {
   const hasCategoryTiles = parseHome(store.home).sections.categories && categories.some((c) => c._count.products > 0);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
-  const { header } = getStyle(theme);
+  const template = theme.style;
+  const look = looks[template];
 
   return (
-    <div style={style} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
+    <div style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
-        <p className="bg-[var(--shop-primary)] px-4 py-2.5 text-center text-xs font-medium tracking-wide text-white sm:text-sm">
+        <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
           {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}
         </p>
       )}
-      <header className={`sticky top-0 z-30 ${headerClasses[header]}`}>
+      <header className={`sticky top-0 z-30 ${look.header}`}>
         {paused ? (
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
-          <ShopNav storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length} centred={header === "centred"}
+          <ShopNav template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>
@@ -59,11 +76,11 @@ export default async function ShopLayout({ params, children }: Props) {
           </div>
         ) : children}
       </main>
-      <footer className="mt-16 border-t-4 border-[var(--shop-primary)] bg-[#111111] pb-16 text-white md:pb-0">
+      <footer className={`mt-16 pb-16 md:pb-0 ${look.footer}`}>
         <div className="shop-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
           <div>
             <p className="shop-heading text-2xl font-semibold">{store.name}</p>
-            {!paused && <p className="mt-3 max-w-sm text-sm leading-relaxed opacity-70">{profile.tagline || `${deliveryLine(store.shipping)}. Pay in cash when your order arrives.`}</p>}
+            {!paused && <p className={`mt-3 max-w-sm text-sm leading-relaxed opacity-70 ${template === "classic" ? "mx-auto" : ""}`}>{profile.tagline || `${deliveryLine(store.shipping)}. Pay in cash when your order arrives.`}</p>}
             {!paused && profile.instagram && <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold underline">Instagram @{profile.instagram}</a>}
           </div>
           {!paused && (
@@ -73,14 +90,14 @@ export default async function ShopLayout({ params, children }: Props) {
                 ["Help", [["/track", "Track order"], ["/cart", "Cart"], ["/wishlist", "Wishlist"], ["/about", "About us"], ["/about#delivery", "Delivery"], ...(profile.returns ? [["/about#returns", "Returns"]] : [])]],
               ].map(([title, links]) => (
                 <nav key={title as string} aria-label={title as string}>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.18em]">{title as string}</h2>
+                  <h2 className={`text-xs ${look.heading}`}>{title as string}</h2>
                   <ul className="mt-4 space-y-2 text-sm">
                     {(links as string[][]).map(([href, label]) => <li key={href}><Link href={href!} className="opacity-70 hover:opacity-100">{label}</Link></li>)}
                   </ul>
                 </nav>
               ))}
               <address className="text-sm not-italic">
-                <h2 className="text-xs font-bold uppercase tracking-[0.18em]">Contact</h2>
+                <h2 className={`text-xs ${look.heading}`}>Contact</h2>
                 <ul className="mt-4 space-y-2 opacity-80">
                   {profile.whatsapp && <li><a href={whatsappUrl(profile.whatsapp)} target="_blank" rel="noreferrer" className="hover:underline">WhatsApp {profile.whatsapp}</a></li>}
                   {profile.phone && <li><a href={`tel:${profile.phone}`} className="hover:underline">Call {profile.phone}</a></li>}

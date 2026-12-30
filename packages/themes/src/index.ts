@@ -12,13 +12,17 @@ export const palettes = [
   { id: "charcoal", name: "Charcoal", primaryColor: "#27272a", backgroundColor: "#ffffff", textColor: "#18181b" },
 ] as const;
 
+// Each style is a whole template: its own header, home page layout, letters and corners.
 export const styles = [
-  { id: "modern", name: "Modern", description: "Clean letters, rounded corners, white header",
-    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 12, header: "plain" },
-  { id: "classic", name: "Classic", description: "Serif letters, square buttons, centred header",
-    font: "var(--font-display-face), Georgia, 'Noto Serif Tamil', serif", radius: 0, header: "centred" },
-  { id: "soft", name: "Soft", description: "Clean letters, pill buttons, tinted header",
-    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif", radius: 999, header: "tinted" },
+  { id: "modern", name: "Modern", description: "Like a fashion magazine: full-width photo, a mosaic of categories",
+    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif",
+    headingFont: "var(--font-editorial), var(--font-ui), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 2, header: "plain" },
+  { id: "classic", name: "Classic", description: "Elegant boutique: centred name, serif letters, arched categories",
+    font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif",
+    headingFont: "var(--font-boutique), var(--font-display-face), Georgia, 'Noto Serif Tamil', serif", radius: 0, header: "centred" },
+  { id: "soft", name: "Soft", description: "Friendly and rounded: floating menu, round categories, soft cards",
+    font: "var(--font-round), ui-sans-serif, system-ui, sans-serif",
+    headingFont: "var(--font-round), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 999, header: "tinted" },
 ] as const;
 
 export type PaletteId = (typeof palettes)[number]["id"];
@@ -63,5 +67,6 @@ export function themeCssVariables(theme: Theme): Record<string, string> {
     "--shop-radius": `${style.radius}px`,
     "--shop-button-radius": `${style.radius}px`,
     "--shop-font": style.font,
+    "--shop-heading-font": style.headingFont,
   };
 }

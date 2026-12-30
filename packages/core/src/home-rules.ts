@@ -32,13 +32,43 @@ export const homeSections = {
 } as const;
 export type HomeSection = keyof typeof homeSections;
 
+/** Words a seller may replace, with the longest each can be. Blank means the standard wording. */
+export const homeWords = {
+  heroLabel: 40, heroHeading: 60, heroText: 160, heroButton: 24,
+  point1Title: 30, point1Text: 70, point2Title: 30, point2Text: 70, point3Title: 30, point3Text: 70, point4Title: 30, point4Text: 70,
+  categoriesLabel: 30, categoriesTitle: 50, offersLabel: 30, offersTitle: 50, newLabel: 30, newTitle: 50, aboutLabel: 30, aboutTitle: 50,
+} as const;
+export type HomeWord = keyof typeof homeWords;
+export type HomeWords = Record<HomeWord, string>;
+
+/** The four points under the top of the page, as they read until a seller changes them. */
+export const standardPoints = (delivery: string) => [
+  { title: "Delivery", text: delivery },
+  { title: "Cash on delivery", text: "Pay when it arrives" },
+  { title: "Sizes and colours", text: "Sold-out options are marked" },
+  { title: "Quick checkout", text: "No account needed" },
+];
+
+/** A point the seller has not touched is the standard one; otherwise it is what they typed. */
+export const homePoints = (words: HomeWords, delivery: string) => standardPoints(delivery).map((standard, i) => {
+  const title = words[`point${i + 1}Title` as HomeWord];
+  const text = words[`point${i + 1}Text` as HomeWord];
+  return title || text ? { title: title || standard.title, text } : standard;
+});
+
 export interface Home {
   announcement: string;
   sections: Record<HomeSection, boolean>;
   banners: Banner[];
+  words: HomeWords;
 }
 
 const storedKey = z.string().regex(/^[\w-]{1,64}\/[a-f0-9]{32}\.webp$/).catch("");
+
+function readWords(value: unknown): HomeWords {
+  const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(homeWords).map(([name, max]) => [name, line(max).catch("").parse(raw[name])])) as HomeWords;
+}
 
 /** The saved home page, with anything missing or odd left out. */
 export function parseHome(value: unknown): Home {
@@ -54,6 +84,7 @@ export function parseHome(value: unknown): Home {
     announcement: line(100).catch("").parse(raw.announcement),
     sections: Object.fromEntries(Object.keys(homeSections).map((name) => [name, off[name] !== false])) as Home["sections"],
     banners: banners.slice(0, MAX_BANNERS),
+    words: readWords(raw.words),
   };
 }
 

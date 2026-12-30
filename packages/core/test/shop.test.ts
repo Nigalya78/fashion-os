@@ -8,6 +8,8 @@ import { createCoupon, listCoupons, setCouponActive } from "../src/coupons";
 import { couponDiscount } from "../src/coupon-rules";
 import { listCustomers } from "../src/customers";
 import { countOrders, findOrderForShopper, listOrders, placeCodOrder, priceCart, updateOrderStatus } from "../src/orders";
+import { setShopLimits, setShopPlan, setShopStatus } from "../src/platform";
+import { getLimits, monthlyPrice } from "../src/plans";
 import { updateProfile } from "../src/profile";
 import { parseProfile } from "../src/profile-rules";
 import { createStore, findMembership } from "../src/stores";
@@ -218,5 +220,27 @@ describe("new category from the product form", () => {
 
   it("finds no orders for a search with no number in it", async () => {
     expect((await listOrders(shop.id, undefined, undefined, { search: "abc" })).orders).toEqual([]);
+  });
+});
+
+describe("platform staff", () => {
+  it("can change a shop, and nobody else can; every change is recorded", async () => {
+    await expect(setShopStatus(owner, shop.id, "PAUSED", "test")).rejects.toThrow("Only FashionOS staff");
+    const staff = `${slug}-staff`;
+    await admin.user.create({ data: { id: staff, name: "s", email: `${staff}@example.test`, isPlatformAdmin: true } });
+    await expect(setShopStatus(staff, shop.id, "PAUSED", "")).rejects.toThrow("why");
+    await setShopStatus(staff, shop.id, "PAUSED", "Checking a complaint");
+    await setShopStatus(staff, shop.id, "ACTIVE", "");
+    await setShopLimits(staff, shop.id, { products: "900", categories: "" });
+    const saved = await admin.store.findUniqueOrThrow({ where: { id: shop.id }, include: { plan: true } });
+    expect(saved.planOverrides).toMatchObject({ products: 900, lockedPricePaise: expect.any(Number) });
+    expect(getLimits(saved).products).toBe(900);
+    expect(monthlyPrice(saved)).toBe((saved.planOverrides as { lockedPricePaise: number }).lockedPricePaise);
+    const starter = await admin.plan.findUniqueOrThrow({ where: { code: "starter" } });
+    await setShopPlan(staff, shop.id, starter.id);
+    const moved = await admin.store.findUniqueOrThrow({ where: { id: shop.id }, include: { plan: true } });
+    expect(monthlyPrice(moved)).toBe(starter.pricePaise);
+    expect(moved.planOverrides).toEqual({ products: 900 });
+    expect(await admin.auditLog.count({ where: { storeId: shop.id, actorId: staff } })).toBe(4);
   });
 });

@@ -33,6 +33,12 @@ export function can(store: PlanSource, feature: Feature): boolean {
   return getLimits(store)[feature];
 }
 
+/** What this shop pays a month: a locked founding price until it runs out, else the plan's price. */
+export function monthlyPrice(store: { plan: { pricePaise: number }; planOverrides: unknown }, now = new Date()): number {
+  const { lockedPricePaise, lockedUntil } = (store.planOverrides ?? {}) as { lockedPricePaise?: number; lockedUntil?: string };
+  return typeof lockedPricePaise === "number" && lockedUntil && new Date(lockedUntil) > now ? lockedPricePaise : store.plan.pricePaise;
+}
+
 export function hasRoom(store: PlanSource, limit: CountLimit, currentCount: number): boolean {
   const max = getLimits(store)[limit];
   return max === -1 || currentCount < max;

@@ -1,4 +1,4 @@
-import { formatPaise } from "@fashionos/core";
+import { formatPaise, monthlyPrice } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { ArrowIcon, CashIcon, Card, EmptyState, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
@@ -28,22 +28,22 @@ export default async function Dashboard() {
   await requirePlatformAdmin();
   const db = getDb();
   const since = monthStart();
-  // Counts and groups run in the database, so this stays the same size however many shops there are.
-  const [groups, plans, newShops, users, newUsers, recent] = await Promise.all([
+  // Counts and groups run in the database. Prices are summed here because a shop can have a locked one.
+  const [groups, plans, newShops, users, newUsers, recent, paying] = await Promise.all([
     db.store.groupBy({ by: ["planId", "status"], _count: { _all: true } }),
     db.plan.findMany(),
     db.store.count({ where: { createdAt: { gte: since } } }),
     db.user.count(),
     db.user.count({ where: { createdAt: { gte: since } } }),
     db.store.findMany({ include: { plan: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 6 }),
+    db.store.findMany({ where: { status: "ACTIVE" }, select: { planOverrides: true, plan: { select: { pricePaise: true } } } }),
   ]);
 
-  const price = new Map(plans.map((plan) => [plan.id, plan.pricePaise]));
   const sum = (match: (g: (typeof groups)[number]) => boolean) =>
     groups.filter(match).reduce((total, g) => total + g._count._all, 0);
   const shops = sum(() => true);
   const active = sum((g) => g.status === "ACTIVE");
-  const monthly = groups.reduce((total, g) => total + (g.status === "ACTIVE" ? (price.get(g.planId) ?? 0) * g._count._all : 0), 0);
+  const monthly = paying.reduce((total, shop) => total + monthlyPrice(shop), 0);
 
   return (
     <>

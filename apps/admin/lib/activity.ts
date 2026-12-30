@@ -13,6 +13,7 @@ export function describe(action: string, data: unknown): string {
     const set = Object.entries(d).filter(([, value]) => value !== "plan").map(([name, value]) => `${RAISABLE[name as Raisable] ?? name} ${value}`);
     return set.length ? `Extra room: ${set.join(", ")}` : "Limits back to what the plan allows";
   }
+  if (action === "store.appearance_changed") return "Shop appearance changed";
   if (action === "platform_admin.granted") return "Made a platform admin";
   return action;
 }

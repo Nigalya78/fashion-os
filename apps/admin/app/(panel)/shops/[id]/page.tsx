@@ -75,7 +75,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
         </Card>
         <Card title="Status" description="Read-only: the shop stays open but cannot be edited. Paused: shoppers cannot see it.">
           <ActionForm action={shopStatusAction.bind(null, shop.id)} submit="Change status" confirm={`Change the status of ${shop.name}?`} resetOnSave>
-            <Select label="New status" name="status" defaultValue={shop.status}>
+            <Select key={shop.status} label="New status" name="status" defaultValue={shop.status}>
               {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
             <Field label="Why" name="reason" maxLength={200} hint="Needed unless the shop is being made active." />

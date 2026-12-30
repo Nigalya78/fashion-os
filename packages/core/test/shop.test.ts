@@ -195,3 +195,19 @@ describe("home page and offers", () => {
     expect(ids).not.toContain(full.id);
   });
 });
+
+describe("new category from the product form", () => {
+  it("is saved with the product, or not at all", async () => {
+    const named = async (name: string) => admin.category.findMany({ where: { storeId: shop.id, name } });
+    const row = () => [{ sku: `C-${randomUUID()}`, price: "100", stock: "1" }];
+    const made = await createProduct(shop, { title: `Cat ${randomUUID()}`, categoryId: "new", newCategory: "Lehengas" }, row());
+    expect((await named("Lehengas")).map((c) => c.id)).toEqual([made.categoryId]);
+    // A taken product code refuses the product, so its new category must not stay.
+    await expect(createProduct(shop, { title: "Again", code: made.code, categoryId: "new", newCategory: "Gowns" }, row())).rejects.toThrow("code");
+    expect(await named("Gowns")).toEqual([]);
+  });
+
+  it("finds no orders for a search with no number in it", async () => {
+    expect((await listOrders(shop.id, undefined, undefined, { search: "abc" })).orders).toEqual([]);
+  });
+});

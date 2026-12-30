@@ -41,9 +41,15 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
     if (name && !name.success) return setError(name.error.issues[0]?.message ?? "Enter your name");
     setError("");
     setBusy(true);
-    const { data, error } = isSignUp
-      ? await authClient.signUp.email({ email, password, name: name!.data! })
-      : await authClient.signIn.email({ email, password });
+    const result = await (isSignUp
+      ? authClient.signUp.email({ email, password, name: name!.data! })
+      : authClient.signIn.email({ email, password })).catch(() => null);
+    if (!result) {
+      setError("Could not connect. Check your internet and try again.");
+      setBusy(false);
+      return;
+    }
+    const { data, error } = result;
     if (error) {
       setError(error.status === 429 ? "Too many attempts. Wait a minute and try again." : error.message ?? "Something went wrong");
       setBusy(false);

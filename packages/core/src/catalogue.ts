@@ -185,20 +185,32 @@ async function assertNewName(tx: Tx, name: string, id?: string) {
   }
 }
 
+/** Call while holding the lock. */
+async function addCategory(tx: Tx, shop: Shop, name: string, details: z.infer<typeof categoryDetails>) {
+  await assertNewName(tx, name);
+  const count = await tx.category.count();
+  if (!hasRoom(shop, "categories", count)) {
+    throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories`, "name");
+  }
+  const slug = await freeSlug((where) => tx.category.findMany({ where, select: { slug: true } }), slugify(name));
+  const last = await tx.category.aggregate({ _max: { position: true } });
+  return tx.category.create({ data: { ...details, storeId: shop.id, name, slug, position: (last._max.position ?? -1) + 1 } });
+}
+
 export function createCategory(shop: Shop, name: unknown, details: unknown = {}) {
   const value = parse(categoryName, name);
   const extra = parse(categoryDetails, details);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
-    await assertNewName(tx, value);
-    const count = await tx.category.count();
-    if (!hasRoom(shop, "categories", count)) {
-      throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories`, "name");
-    }
-    const slug = await freeSlug((where) => tx.category.findMany({ where, select: { slug: true } }), slugify(value));
-    const last = await tx.category.aggregate({ _max: { position: true } });
-    return tx.category.create({ data: { ...extra, storeId: shop.id, name: value, slug, position: (last._max.position ?? -1) + 1 } });
+    return addCategory(tx, shop, value, extra);
   });
+}
+
+/** "+ New category" on the product form: the one with that name, or a new one. */
+async function categoryNamed(tx: Tx, shop: Shop, name: unknown) {
+  const value = parse(categoryName, name);
+  const found = await tx.category.findFirst({ where: { name: { equals: value, mode: "insensitive" } }, select: { id: true } });
+  return (found ?? (await addCategory(tx, shop, value, parse(categoryDetails, {})))).id;
 }
 
 /** The slug is kept, so shared links keep working. */
@@ -263,7 +275,9 @@ async function assertRoomForProduct(tx: Tx, shop: Shop) {
   }
 }
 
-async function productData(tx: Tx, input: unknown) {
+async function productData(tx: Tx, shop: Shop, input: unknown) {
+  const form = input as { categoryId?: unknown; newCategory?: unknown } | null;
+  if (form?.categoryId === "new") input = { ...form, categoryId: await categoryNamed(tx, shop, form.newCategory) };
   const { categoryId, fabric, occasion, neck, sleeve, fit, washCare, sizeChart, optionName, code, ...rest } = parse(productSchema, input);
   if (categoryId && !(await tx.category.findFirst({ where: { id: categoryId } }))) {
     throw new CatalogueError("That category no longer exists", "categoryId");
@@ -317,7 +331,7 @@ export function createProduct(shop: Shop, product: unknown, variantInput: unknow
   const variants = toVariants(variantInput);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
-    const data = await productData(tx, product);
+    const data = await productData(tx, shop, product);
     if (data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
     assertVariantRoom(shop, 0, variants.length);
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(data.title));
@@ -354,7 +368,7 @@ export async function updateProduct(shop: Shop, productId: string, product: unkn
     await lockCatalogue(tx, shop.id);
     const current = await tx.product.findFirst({ where: { id: productId } });
     if (!current) throw new CatalogueError("Product not found");
-    const data = await productData(tx, product);
+    const data = await productData(tx, shop, product);
     if (current.status === "ARCHIVED" && data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
     // Left blank on an edit, the code it has is kept.
     const code = await productCode(tx, data.code || current.code, productId);

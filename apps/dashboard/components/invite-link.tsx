@@ -15,7 +15,9 @@ export function InviteLink({ storeSlug, shopName }: { storeSlug: string; shopNam
   const make = () => start(async () => {
     const result = await createInviteAction(storeSlug, role);
     setError(result.error ?? "");
-    setLink(result.path ? `${window.location.origin}${result.path}` : "");
+    // A refused second try must not lose the link already made.
+    if (!result.path) return;
+    setLink(`${window.location.origin}${result.path}`);
     setCopied(false);
   });
 

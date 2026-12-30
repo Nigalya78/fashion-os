@@ -195,6 +195,8 @@ export async function listOrders(storeId: string, cursor?: string, pageSize = OR
   { status, search }: { status?: string; search?: string } = {}) {
   // "1001" is an order number; a longer run of digits is a phone number.
   const digits = search?.replace(/\D/g, "").slice(-10) ?? "";
+  // Something typed with no number in it matches nothing, not everything.
+  if (search?.trim() && !digits) return { orders: [], nextCursor: null };
   const rows = await withStore(storeId, (tx) =>
     tx.order.findMany({
       where: {

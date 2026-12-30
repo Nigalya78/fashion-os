@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "@fashionos/db";
-import { bannerSchema, homeSections, MAX_BANNERS, parseHome, type Home } from "./home-rules";
+import { bannerSchema, homeSections, homeWords, MAX_BANNERS, parseHome, type Home, type HomeWord } from "./home-rules";
 import { deleteImage, ImageError, saveImage } from "./media";
 import { ProfileError, requireManager } from "./profile";
 import { fieldErrors } from "./validation";
@@ -23,12 +23,18 @@ const found = (home: Home, bannerId: string) => {
   return banner;
 };
 
-/** Form fields: the announcement, and one ticked box for each section to show. */
+/** Form fields: the announcement, any replaced words, and one ticked box for each section to show. */
 export async function saveHomeSettings(userId: string, storeSlug: string, input: Record<string, unknown>) {
   const announcement = String(input.announcement ?? "").trim();
   if (announcement.length > 100) throw new ProfileError("Use at most 100 characters", "announcement");
+  const words = Object.entries(homeWords).map(([name, max]) => {
+    const value = String(input[name] ?? "").trim();
+    if (value.length > max) throw new ProfileError(`Use at most ${max} characters`, name);
+    return [name as HomeWord, value] as const;
+  });
   await change(userId, storeSlug, (home) => {
     home.announcement = announcement;
+    for (const [name, value] of words) home.words[name] = value;
     for (const name of Object.keys(homeSections) as (keyof typeof homeSections)[]) home.sections[name] = input[name] === "on";
   });
 }

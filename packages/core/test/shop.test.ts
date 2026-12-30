@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, duplicateProduct, findProductByCode, getActiveProduct, getProduct, listFacets, listProducts, requireShop, saveVariants, type Shop } from "../src/catalogue";
 import { deleteBanner, saveBanner, saveHomeSettings, updateBanner } from "../src/home";
-import { bannerState, parseHome } from "../src/home-rules";
+import { bannerState, homePoints, parseHome } from "../src/home-rules";
 import { createCoupon, listCoupons, setCouponActive } from "../src/coupons";
 import { couponDiscount } from "../src/coupon-rules";
 import { listCustomers } from "../src/customers";
@@ -185,10 +185,14 @@ describe("home page and offers", () => {
     await expect(saveBanner(owner, slug, "", { ...banner, link: "https://elsewhere.example" })).rejects.toThrow("Choose where");
     await expect(saveBanner(owner, slug, "", { ...banner, to: "2019-01-01" })).rejects.toThrow("before the first");
     const id = await saveBanner(owner, slug, "", banner);
-    await saveHomeSettings(owner, slug, { announcement: "Free delivery", categories: "on" });
+    await saveHomeSettings(owner, slug, { announcement: "Free delivery", categories: "on", heroHeading: "  Aadi sale  ", point2Title: "Easy exchange" });
+    await expect(saveHomeSettings(owner, slug, { heroButton: "x".repeat(25) })).rejects.toThrow("at most 24");
     const saved = async () => parseHome((await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).home);
     let home = await saved();
     expect(home).toMatchObject({ announcement: "Free delivery", sections: { categories: true, offers: false } });
+    expect(home.words).toMatchObject({ heroHeading: "Aadi sale", heroText: "" });
+    // A changed point shows what was typed; the others stay standard.
+    expect(homePoints(home.words, "Free").slice(0, 2)).toEqual([{ title: "Delivery", text: "Free" }, { title: "Easy exchange", text: "" }]);
     expect(bannerState(home.banners[0]!, "2026-06-01")).toBe("live");
     expect(bannerState(home.banners[0]!, "2019-12-31")).toBe("upcoming");
     await updateBanner(owner, slug, id, "hide");

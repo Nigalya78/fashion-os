@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rateLimiter } from "../../../apps/storefront/lib/rate-limit";
+import { rateLimiter } from "../src/rate-limit";
 import { ttlCache } from "../../../apps/storefront/lib/ttl-cache";
 import { addressSchema, fieldErrors, personName } from "../src/validation";
 

@@ -2,18 +2,32 @@
 
 import { PASSWORD_MAX, PASSWORD_MIN, personName } from "@fashionos/core/validation";
 import { AuthShell, Button, Field } from "@fashionos/ui";
+import { TwoStep } from "@fashionos/ui/two-step";
+import { twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-const authClient = createAuthClient();
+const authClient = createAuthClient({ plugins: [twoFactorClient()] });
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
   const isSignUp = mode === "sign-up";
+
+  const enter = () => {
+    router.push("/");
+    router.refresh();
+  };
+
+  async function verify(code: string, backup: boolean) {
+    const { error } = backup ? await authClient.twoFactor.verifyBackupCode({ code }) : await authClient.twoFactor.verifyTotp({ code });
+    if (error) return error.message ?? "That code is not right";
+    enter();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +38,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     if (name && !name.success) return setError(name.error.issues[0]?.message ?? "Enter your name");
     setError("");
     setBusy(true);
-    const { error } = isSignUp
+    const { data, error } = isSignUp
       ? await authClient.signUp.email({ email, password, name: name!.data! })
       : await authClient.signIn.email({ email, password });
     if (error) {
@@ -32,8 +46,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       setBusy(false);
       return;
     }
-    router.push("/");
-    router.refresh();
+    if (data && "twoFactorRedirect" in data) return setNeedsCode(true);
+    enter();
   }
 
   return (
@@ -43,14 +57,14 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       headline="Your boutique, open online."
       points={["Your own shop address", "Products with sizes, colours and stock", "Cash on delivery orders in one place"]}
     >
-      <form onSubmit={submit} method="post" className="space-y-4">
+      {needsCode ? <TwoStep verify={verify} /> : <form onSubmit={submit} method="post" className="space-y-4">
         {isSignUp && <Field label="Your name" name="name" required minLength={2} maxLength={80} autoComplete="name" />}
         <Field label="Email" name="email" type="email" required maxLength={254} autoComplete="email" />
         <Field label="Password" name="password" type="password" required minLength={isSignUp ? PASSWORD_MIN : undefined} maxLength={PASSWORD_MAX}
           autoComplete={isSignUp ? "new-password" : "current-password"} hint={isSignUp ? `At least ${PASSWORD_MIN} characters.` : undefined} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <Button type="submit" disabled={busy} className="w-full py-2.5">{isSignUp ? "Sign up" : "Sign in"}</Button>
-      </form>
+      </form>}
       <p className="mt-6 text-center text-sm text-stone-500">
         {isSignUp ? "Already have an account? " : "New here? "}
         <Link href={isSignUp ? "/sign-in" : "/sign-up"} className="font-semibold text-brand-700 hover:underline">

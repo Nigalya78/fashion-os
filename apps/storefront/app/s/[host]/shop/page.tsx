@@ -1,9 +1,9 @@
+import { rateLimiter } from "@fashionos/core";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
 import { getCategories } from "@/lib/catalogue";
-import { rateLimiter } from "@/lib/rate-limit";
 import { getStore } from "@/lib/store";
 
 type Props = { params: Promise<{ host: string }>; searchParams: Promise<{ q?: string; cursor?: string }> };

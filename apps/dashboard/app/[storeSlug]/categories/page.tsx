@@ -1,7 +1,8 @@
-import { getLimits, listCategories } from "@fashionos/core";
+import { getLimits, listCategories, mediaUrl } from "@fashionos/core";
 import { Badge, Card, CategoryIcon, EmptyState, Field, PageHeader, TextArea } from "@fashionos/ui";
 import { createCategoryAction, deleteCategoryAction, moveCategoryAction, updateCategoryAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
+import { CategoryPhoto } from "@/components/photos";
 import { requireShopPage } from "@/lib/shop";
 
 function CategoryFields({ category }: { category?: { name: string; description: string; isVisible: boolean } }) {
@@ -32,7 +33,8 @@ export default async function Categories({ params }: { params: Promise<{ storeSl
               {categories.map((c, index) => (
                 <li key={c.id} className="px-5 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    {c.imageKey && <img src={mediaUrl(c.imageKey, true)} alt="" className="h-16 w-14 flex-none rounded-lg object-cover" />}
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold">{c.name} {!c.isVisible && <Badge>Hidden</Badge>}</p>
                       <p className="text-sm text-stone-500">/c/{c.slug} · {c._count.products} {c._count.products === 1 ? "product" : "products"}</p>
                       {c.description && <p className="mt-1 text-sm text-stone-600">{c.description}</p>}
@@ -44,6 +46,7 @@ export default async function Categories({ params }: { params: Promise<{ storeSl
                   </div>
                   <details className="mt-2">
                     <summary className="cursor-pointer text-sm font-medium text-brand-700">Edit</summary>
+                    <div className="mt-3"><CategoryPhoto storeSlug={store.slug} categoryId={c.id} hasPhoto={!!c.imageKey} /></div>
                     <ActionForm action={updateCategoryAction.bind(null, store.slug, c.id)} submit="Save" variant="secondary" className="mt-3 max-w-md space-y-3">
                       <CategoryFields category={c} />
                     </ActionForm>

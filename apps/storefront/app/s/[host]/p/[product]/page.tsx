@@ -1,7 +1,8 @@
-import { formatPaise, MAX_QUANTITY, percentOff, type SizeRow } from "@fashionos/core";
+import { formatPaise, MAX_QUANTITY, mediaUrl, percentOff, type SizeRow } from "@fashionos/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Gallery } from "@/components/gallery";
 import { Garment } from "@/components/garment";
 import { getProductBySlug } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
@@ -45,8 +46,13 @@ export default async function ProductPage({ params }: Props) {
         <span className="truncate">{product.title}</span>
       </nav>
       <article className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">
-        <div className="shop-card mx-auto w-full max-w-md overflow-hidden md:sticky md:top-28 md:max-w-none">
-          <Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" />
+        <div className="mx-auto w-full max-w-md md:sticky md:top-28 md:max-w-none">
+          {product.images.length ? (
+            <Gallery title={product.title} colourOf={Object.fromEntries(product.variants.map((v) => [v.id, v.colour]))}
+              shots={product.images.map((i) => ({ id: i.id, small: mediaUrl(i.key, true), large: mediaUrl(i.key), colour: i.colour }))} />
+          ) : (
+            <div className="shop-card overflow-hidden"><Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" /></div>
+          )}
         </div>
         <div>
           <h1 className="shop-heading text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>

@@ -1,6 +1,5 @@
-import { addToCart } from "@fashionos/core";
+import { addToCart, rateLimiter } from "@fashionos/core";
 import { readCart, writeCart } from "@/lib/cart";
-import { rateLimiter } from "@/lib/rate-limit";
 import { clientIp, isSameOrigin, readForm, seeOther, storeForRequest } from "@/lib/request";
 
 const allow = rateLimiter(20, 60_000);

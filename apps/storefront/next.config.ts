@@ -7,11 +7,13 @@ config({ path: resolve(process.cwd(), "../../.env"), quiet: true });
 
 // Everything comes from our own origin. Next.js needs inline scripts, and eval in development.
 const dev = process.env.NODE_ENV !== "production";
+// Photos come from our own origin, or from the storage bucket's public address.
+const media = process.env.MEDIA_PUBLIC_URL ? ` ${new URL(process.env.MEDIA_PUBLIC_URL).origin}` : "";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  `img-src 'self' data:${media}`,
   "font-src 'self'",
   `connect-src 'self'${dev ? " ws:" : ""}`,
   "object-src 'none'",

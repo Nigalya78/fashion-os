@@ -1,10 +1,12 @@
 import { Prisma, withStore, type Tx } from "@fashionos/db";
 import { z } from "zod";
 import { isId } from "./ids";
+import { deleteImage, ImageError, saveImage } from "./media";
 import { getLimits, hasRoom, type PlanSource } from "./plans";
 import { findMembership } from "./stores";
 
 export const PAGE_SIZE = 24;
+export const MAX_PHOTOS = 8;
 
 /** An error whose message is safe and useful to show the shop owner. */
 export class CatalogueError extends Error {
@@ -215,10 +217,13 @@ export async function moveCategory(shop: Shop, categoryId: string, direction: "u
 /** Products stay; they just lose the category. */
 export async function deleteCategory(shop: Shop, categoryId: string) {
   assertId(categoryId);
-  return withStore(shop.id, async (tx) => {
+  const imageKey = await withStore(shop.id, async (tx) => {
+    const current = await tx.category.findFirst({ where: { id: categoryId }, select: { imageKey: true } });
     await tx.product.updateMany({ where: { categoryId }, data: { categoryId: null } });
     await tx.category.deleteMany({ where: { id: categoryId } });
+    return current?.imageKey;
   });
+  if (imageKey) await deleteImage(imageKey);
 }
 
 export function listCategories(storeId: string, { activeOnly = false } = {}) {
@@ -378,7 +383,94 @@ export async function deleteVariant(shop: Shop, productId: string, variantId: st
   });
 }
 
+// ---------- photos ----------
+
+async function store(shop: Shop, bytes: Uint8Array) {
+  try {
+    return await saveImage(shop.id, bytes);
+  } catch (error) {
+    if (error instanceof ImageError) throw new CatalogueError(error.message, "file");
+    throw error;
+  }
+}
+
+async function assertRoomForPhoto(tx: Tx, productId: string) {
+  if (!(await tx.product.findFirst({ where: { id: productId }, select: { id: true } }))) {
+    throw new CatalogueError("Product not found");
+  }
+  if ((await tx.productImage.count({ where: { productId } })) >= MAX_PHOTOS) {
+    throw new CatalogueError(`A product can have ${MAX_PHOTOS} photos`);
+  }
+}
+
+export async function addProductImage(shop: Shop, productId: string, bytes: Uint8Array) {
+  assertId(productId);
+  // Checked before the slow work, and again under the lock.
+  await withStore(shop.id, (tx) => assertRoomForPhoto(tx, productId));
+  const key = await store(shop, bytes);
+  try {
+    await withStore(shop.id, async (tx) => {
+      await lockCatalogue(tx, shop.id);
+      await assertRoomForPhoto(tx, productId);
+      const last = await tx.productImage.aggregate({ where: { productId }, _max: { position: true } });
+      await tx.productImage.create({ data: { storeId: shop.id, productId, key, position: (last._max.position ?? -1) + 1 } });
+    });
+  } catch (error) {
+    await deleteImage(key);
+    throw error;
+  }
+}
+
+export async function removeProductImage(shop: Shop, productId: string, imageId: string) {
+  assertId(productId);
+  assertId(imageId);
+  const key = await withStore(shop.id, async (tx) => {
+    const image = await tx.productImage.findFirst({ where: { id: imageId, productId } });
+    if (image) await tx.productImage.deleteMany({ where: { id: imageId } });
+    return image?.key;
+  });
+  if (key) await deleteImage(key);
+}
+
+/** The first photo is the one shown in listings. */
+export async function makeMainImage(shop: Shop, productId: string, imageId: string) {
+  assertId(productId);
+  assertId(imageId);
+  return withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    const first = await tx.productImage.aggregate({ where: { productId }, _min: { position: true } });
+    await tx.productImage.updateMany({ where: { id: imageId, productId }, data: { position: (first._min.position ?? 0) - 1 } });
+  });
+}
+
+/** Ties a photo to a colour, so choosing that colour shows it. */
+export async function setImageColour(shop: Shop, productId: string, imageId: string, colour: unknown) {
+  assertId(productId);
+  assertId(imageId);
+  const value = parse(z.string().trim().max(30), colour);
+  return withStore(shop.id, async (tx) => {
+    await tx.productImage.updateMany({ where: { id: imageId, productId }, data: { colour: value } });
+  });
+}
+
+/** Sets the category's picture, or removes it when `bytes` is null. */
+export async function setCategoryImage(shop: Shop, categoryId: string, bytes: Uint8Array | null) {
+  assertId(categoryId);
+  const find = (tx: Tx) => tx.category.findFirst({ where: { id: categoryId }, select: { imageKey: true } });
+  if (!(await withStore(shop.id, find))) throw new CatalogueError("That category no longer exists");
+  const imageKey = bytes ? await store(shop, bytes) : "";
+  const old = await withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    const current = await find(tx);
+    await tx.category.updateMany({ where: { id: categoryId }, data: { imageKey } });
+    return current?.imageKey;
+  });
+  if (old) await deleteImage(old);
+}
+
 // ---------- reading ----------
+
+const byPosition = [{ position: "asc" }, { id: "asc" }] satisfies Prisma.ProductImageOrderByWithRelationInput[];
 
 interface ListOptions {
   cursor?: string;
@@ -403,7 +495,7 @@ export async function listProducts(storeId: string, { cursor, categorySlug, acti
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),
         ...(term && { OR: [{ title: contains }, { variants: { some: { sku: contains } } }] }),
       },
-      include: { variants: { orderBy: { pricePaise: "asc" } }, category: true },
+      include: { variants: { orderBy: { pricePaise: "asc" } }, category: true, images: { orderBy: byPosition, take: 1 } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: PAGE_SIZE + 1,
       ...(isId(cursor) && { cursor: { id: cursor }, skip: 1 }),
@@ -413,7 +505,11 @@ export async function listProducts(storeId: string, { cursor, categorySlug, acti
   return { products, nextCursor: rows.length > PAGE_SIZE ? products.at(-1)!.id : null };
 }
 
-const detail = { variants: { orderBy: [{ colour: "asc" }, { pricePaise: "asc" }] }, category: true } satisfies Prisma.ProductInclude;
+const detail = {
+  variants: { orderBy: [{ colour: "asc" }, { pricePaise: "asc" }] },
+  category: true,
+  images: { orderBy: byPosition },
+} satisfies Prisma.ProductInclude;
 
 export function getProduct(storeId: string, id: string) {
   return withStore(storeId, (tx) => tx.product.findFirst({ where: { id }, include: detail }));

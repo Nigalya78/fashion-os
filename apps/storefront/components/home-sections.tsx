@@ -1,19 +1,21 @@
 import { ArrowIcon, CashIcon, DeliveryIcon, SizeIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Garment } from "./garment";
+import { Photo } from "./photo";
 import { Slider } from "./slider";
 
 interface Category {
   id: string;
   name: string;
   slug: string;
+  imageKey: string;
   _count: { products: number };
 }
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
 /** Text on the left, a large picture in the middle and two category cards on the right. */
-export function Hero({ name, categories }: { name: string; categories: Category[] }) {
+export function Hero({ name, categories, photoKey }: { name: string; categories: Category[]; photoKey?: string }) {
   const [first, second] = [...categories].sort((a, b) => b._count.products - a._count.products);
   const cards = [first, second].filter((c): c is Category => !!c);
   return (
@@ -29,7 +31,8 @@ export function Hero({ name, categories }: { name: string; categories: Category[
           <Link href="/shop" className="shop-button mt-7 uppercase tracking-wide">Shop now <ArrowIcon className="h-4 w-4" /></Link>
         </div>
         <div className="shop-card order-1 h-72 overflow-hidden shadow-xl shadow-[var(--shop-primary)]/10 sm:h-96 lg:order-2 lg:h-[30rem]">
-          <Garment names={[first?.name, "dress"]} seed="hero" className="h-full w-full [&>svg]:h-[88%]" />
+          {photoKey ? <Photo photoKey={photoKey} alt="" eager sizes="(min-width: 1024px) 40vw, 100vw" className="h-full w-full object-top" />
+            : <Garment names={[first?.name, "dress"]} seed="hero" className="h-full w-full [&>svg]:h-[88%]" />}
         </div>
         {cards.length > 0 && (
           <div className="order-3 hidden flex-col gap-6 lg:flex">
@@ -41,7 +44,8 @@ export function Hero({ name, categories }: { name: string; categories: Category[
                   <span className="text-xs text-stone-500">{pieces(c._count.products)}</span>
                   <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--shop-primary)]">Explore now <ArrowIcon className="h-3 w-3" /></span>
                 </span>
-                <Garment names={[c.name]} seed={c.id} className="w-[45%] transition-transform duration-500 group-hover:scale-105" />
+                {c.imageKey ? <Photo photoKey={c.imageKey} sizes="200px" className="w-[45%] transition-transform duration-500 group-hover:scale-105" />
+                  : <Garment names={[c.name]} seed={c.id} className="w-[45%] transition-transform duration-500 group-hover:scale-105" />}
               </Link>
             ))}
           </div>
@@ -58,7 +62,8 @@ export function CategoryTiles({ categories }: { categories: Category[] }) {
     <li key={c.id} className={few ? "" : "w-52 flex-none snap-start sm:w-64"}>
       <Link href={`/c/${c.slug}`} className="shop-card group block h-full overflow-hidden border border-stone-100 bg-white text-stone-900 shadow-sm transition-shadow hover:shadow-xl">
         <span className="block overflow-hidden">
-          <Garment names={[c.name]} seed={c.id} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105 sm:aspect-square" />
+          {c.imageKey ? <Photo photoKey={c.imageKey} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105 sm:aspect-square" />
+            : <Garment names={[c.name]} seed={c.id} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105 sm:aspect-square" />}
         </span>
         <span className="flex items-center justify-between gap-3 p-4">
           <span className="min-w-0">

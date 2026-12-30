@@ -91,13 +91,14 @@ audit entries, or make anyone a platform admin.
 ## Deployment (not done yet)
 
 Three Vercel projects from this repository, each with its app folder as root directory. Only the
-storefront holds shop domains. Neon project with `dev` and `production` branches. Wildcard
+storefront holds shop domains. Product photos need a Cloudflare R2 bucket (see `.env.example`). Neon project with `dev` and `production` branches. Wildcard
 subdomains need the brand domain on Vercel nameservers.
 
 ## Known gaps before any real user
 
 - No email verification or password reset.
-- Admin app has no two-step login. **Do not deploy it until it does.**
+- Admin accounts must use two-step login. An admin who has not set it up yet does so at first
+  sign-in, so grant admin only just before that person signs in.
 - Rate limits (login, cart, checkout) are counted per server instance; Upstash is still to be added.
 - The Content-Security-Policy still allows inline scripts, which Next.js needs without nonces.
 - Caching is a 30-second per-instance cache of listings and categories; product pages are not cached.

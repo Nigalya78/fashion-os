@@ -2,6 +2,7 @@ import { formatPaise, percentOff, type listProducts } from "@fashionos/core";
 import { ArrowIcon, BagIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Garment } from "./garment";
+import { Photo } from "./photo";
 
 type Product = Awaited<ReturnType<typeof listProducts>>["products"][number];
 
@@ -20,7 +21,9 @@ export function ProductCard({ product: p }: { product: Product }) {
   return (
     <li className="group flex flex-col">
       <Link href={href} tabIndex={-1} aria-hidden className="shop-card relative block overflow-hidden">
-        <Garment names={[p.title, p.category?.name]} seed={p.id} className="aspect-[4/5] transition-transform duration-500 group-hover:scale-105" />
+        {p.images[0] ? (
+          <Photo photoKey={p.images[0].key} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105" />
+        ) : <Garment names={[p.title, p.category?.name]} seed={p.id} className="aspect-[4/5] transition-transform duration-500 group-hover:scale-105" />}
         {!stock && (
           <span className="absolute inset-0 flex items-center justify-center bg-white/55">
             <span className="rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white">Sold out</span>

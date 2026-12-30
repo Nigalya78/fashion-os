@@ -1,4 +1,4 @@
-import { formatPaise, listCategories, listProducts } from "@fashionos/core";
+import { formatPaise, listCategories, listProducts, mediaUrl } from "@fashionos/core";
 import { Badge, Button, buttonClasses, Card, controlClasses, EmptyState, PageHeader, PlusIcon, ProductIcon, Table } from "@fashionos/ui";
 import Link from "next/link";
 import { requireShopPage } from "@/lib/shop";
@@ -49,10 +49,10 @@ export default async function Products({ params, searchParams }: Props) {
                 <tr key={p.id} className="hover:bg-stone-50">
                   <td>
                     <Link href={`/${store.slug}/products/${p.id}`} className="flex items-center gap-3 font-semibold hover:text-brand-700">
-                      <span aria-hidden className="flex h-12 w-10 flex-none max-sm:hidden items-center justify-center rounded-md bg-brand-50 font-display text-lg text-brand-700"
+                      {p.images[0] ? <img src={mediaUrl(p.images[0].key, true)} alt="" className="h-12 w-10 flex-none rounded-md object-cover max-sm:hidden" /> : <span aria-hidden className="flex h-12 w-10 flex-none max-sm:hidden items-center justify-center rounded-md bg-brand-50 font-display text-lg text-brand-700"
                         style={swatch ? { boxShadow: `inset 0 -6px 0 ${swatch}` } : undefined}>
                         {Array.from(p.title)[0]}
-                      </span>
+                      </span>}
                       <span>
                         {p.title}
                         <span className="block text-xs font-normal text-stone-500">{p.variants[0]?.sku}{p.status !== "ACTIVE" && <span className="sm:hidden"> · {label}</span>}</span>

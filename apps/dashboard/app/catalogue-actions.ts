@@ -3,7 +3,9 @@
 import {
   addVariants, CatalogueError, createCategory, createProduct, deleteCategory, deleteVariant,
   moveCategory, requireShop, saveVariant, updateCategory, updateProduct, type Shop,
+  addProductImage, makeMainImage, rateLimiter, removeProductImage, setCategoryImage, setImageColour,
 } from "@fashionos/core";
+import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -21,6 +23,41 @@ async function run(storeSlug: string, work: (shop: Shop) => Promise<unknown>): P
   }
   revalidatePath(`/${storeSlug}`, "layout");
   return { saved: true };
+}
+
+const uploads = rateLimiter(60, 10 * 60_000);
+
+/** The posted photo, within the size and rate limits. */
+async function photo(shop: Shop, form: FormData): Promise<Uint8Array> {
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) throw new CatalogueError("Choose a photo", "file");
+  if (file.size > MAX_UPLOAD_BYTES) throw new CatalogueError("Use a photo under 4 MB", "file");
+  if (!uploads(shop.id)) throw new CatalogueError("That is a lot of photos at once. Wait a few minutes.");
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+export async function uploadProductImageAction(storeSlug: string, productId: string, form: FormData) {
+  return run(storeSlug, async (shop) => addProductImage(shop, productId, await photo(shop, form)));
+}
+
+export async function removeProductImageAction(storeSlug: string, productId: string, imageId: string) {
+  return run(storeSlug, (shop) => removeProductImage(shop, productId, imageId));
+}
+
+export async function mainProductImageAction(storeSlug: string, productId: string, imageId: string) {
+  return run(storeSlug, (shop) => makeMainImage(shop, productId, imageId));
+}
+
+export async function colourProductImageAction(storeSlug: string, productId: string, imageId: string, colour: string) {
+  return run(storeSlug, (shop) => setImageColour(shop, productId, imageId, colour));
+}
+
+export async function uploadCategoryImageAction(storeSlug: string, categoryId: string, form: FormData) {
+  return run(storeSlug, async (shop) => setCategoryImage(shop, categoryId, await photo(shop, form)));
+}
+
+export async function removeCategoryImageAction(storeSlug: string, categoryId: string) {
+  return run(storeSlug, (shop) => setCategoryImage(shop, categoryId, null));
 }
 
 const fields = (form: FormData) => Object.fromEntries(form);
@@ -58,7 +95,7 @@ export async function createProductAction(storeSlug: string, _: FormState, form:
     id = (await createProduct(shop, fields(form), variantRows(form))).id;
   });
   if (result.error) return result;
-  redirect(`/${storeSlug}/products/${id}`);
+  redirect(`/${storeSlug}/products/${id}?created=1`);
 }
 
 export async function updateProductAction(storeSlug: string, productId: string, _: FormState, form: FormData) {

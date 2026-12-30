@@ -1,18 +1,23 @@
-import { getProduct, listCategories } from "@fashionos/core";
+import { getProduct, listCategories, MAX_PHOTOS, mediaUrl } from "@fashionos/core";
 import { BackIcon, Card, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addVariantsAction, deleteVariantAction, saveVariantAction, updateProductAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
+import { PhotoManager } from "@/components/photos";
 import { ProductFields, VariantFields } from "@/components/product-fields";
 import { VariantBuilder } from "@/components/variant-builder";
 import { requireShopPage } from "@/lib/shop";
 
-export default async function EditProduct({ params }: { params: Promise<{ storeSlug: string; productId: string }> }) {
+type Props = { params: Promise<{ storeSlug: string; productId: string }>; searchParams: Promise<{ created?: string }> };
+
+export default async function EditProduct({ params, searchParams }: Props) {
   const store = await requireShopPage(params);
   const { productId } = await params;
   const [product, categories] = await Promise.all([getProduct(store.id, productId), listCategories(store.id)]);
   if (!product) notFound();
+  const { created } = await searchParams;
+  const colours = [...new Set(product.variants.map((v) => v.colour).filter(Boolean))];
 
   return (
     <>
@@ -20,6 +25,13 @@ export default async function EditProduct({ params }: { params: Promise<{ storeS
         <BackIcon className="h-4 w-4" /> Products
       </Link>
       <PageHeader title={product.title} description="Product pages update at once; shop listings within half a minute." />
+      {created && product.images.length === 0 && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">Product saved. Now add its photos.</p>
+      )}
+      <Card title="Photos" description={`Up to ${MAX_PHOTOS}. The first one is shown in your shop's listings.`}>
+        <PhotoManager storeSlug={store.slug} productId={product.id} colours={colours} max={MAX_PHOTOS}
+          photos={product.images.map((i) => ({ id: i.id, url: mediaUrl(i.key, true), colour: i.colour }))} />
+      </Card>
       <ActionForm action={updateProductAction.bind(null, store.slug, product.id)} submit="Save product" className="space-y-4">
         <ProductFields categories={categories} product={product} />
       </ActionForm>

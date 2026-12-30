@@ -135,6 +135,22 @@ model User {
   memberships     Membership[]
   sessions        Session[]
   accounts        Account[]
+  twoFactorEnabled Boolean     @default(false)
+  twoFactors      TwoFactor[]
+}
+
+model TwoFactor {
+  id                      String    @id
+  userId                  String
+  secret                  String
+  backupCodes             String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([secret])
 }
 
 model Membership {
@@ -229,6 +245,7 @@ model Category {
   position    Int       @default(0)
   description String    @default("")
   isVisible   Boolean   @default(true)
+  imageKey    String    @default("")
   store    Store     @relation(fields: [storeId], references: [id])
   products Product[]
 

@@ -1,7 +1,6 @@
-import { OrderError, placeCodOrder } from "@fashionos/core";
+import { OrderError, placeCodOrder, rateLimiter } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cookieOptions, readCart } from "@/lib/cart";
-import { rateLimiter } from "@/lib/rate-limit";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
 
 // Stops bulk fake orders. Not lower, because many phones share one mobile network address.

@@ -33,7 +33,7 @@ export default async function ShopHome({ params }: Props) {
 
   return (
     <div className="-mt-8 sm:-mt-12">
-      <Hero name={store.name} categories={categories} />
+      <Hero name={store.name} categories={categories} photoKey={products.find((p) => p.images[0])?.images[0]?.key} />
       <Assurances delivery={deliveryLine(store.shipping)} />
       {categories.length > 0 && <CategoryTiles categories={categories} />}
       <section id="new" className="scroll-mt-32 pt-14">

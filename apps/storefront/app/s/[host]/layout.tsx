@@ -1,3 +1,4 @@
+import { mediaUrl } from "@fashionos/core";
 import { getStyle, parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -44,7 +45,7 @@ export default async function ShopLayout({ params, children }: Props) {
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
           <ShopNav storeName={store.name} items={items} centred={header === "centred"}
-            categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products }))} />
+            categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>
       <main className="shop-container flex-1 py-8 sm:py-12">

@@ -1,10 +1,16 @@
 import { createClient, disconnectDb } from "@fashionos/db";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addVariants, createCategory, createProduct, deleteCategory, deleteVariant, getActiveProduct, getProduct,
   listCategories, listProducts, moveCategory, requireShop, rupeesToPaise, saveVariant, slugify, updateCategory,
   updateProduct, type Shop,
 } from "../src/catalogue";
+import { addProductImage, makeMainImage, removeProductImage, setCategoryImage, setImageColour } from "../src/catalogue";
+import { localImageResponse } from "../src/media";
 import { percentOff } from "../src/money";
 import { createStore } from "../src/stores";
 
@@ -160,5 +166,61 @@ describe("sizes, size charts and categories", () => {
     expect(await names(true)).toEqual(["Beta"]);
     await expect(updateCategory(owner, a.id, "beta", {})).rejects.toThrow("already");
     await expect(updateCategory(shop, a.id, "Mine", {})).rejects.toThrow("no longer exists");
+  });
+});
+
+describe("photos", () => {
+  let owner: Shop;
+  let folder: string;
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), "photos-"));
+    process.env.MEDIA_DIR = folder;
+    ({ shop: owner } = await makeShop("catd"));
+  });
+  afterAll(() => rm(folder, { recursive: true, force: true }));
+
+  const picture = () => sharp({ create: { width: 2400, height: 3000, channels: 3, background: "#900" } }).jpeg().toBuffer();
+
+  it("stores re-encoded photos, orders them and removes the files", async () => {
+    const product = await createProduct(owner, { title: "Photo" }, item("P1"));
+    const images = async () => (await getProduct(owner.id, product.id))!.images;
+    await addProductImage(owner, product.id, await picture());
+    await addProductImage(owner, product.id, await picture());
+    const [first, second] = await images();
+
+    const served = await localImageResponse(first!.key);
+    const meta = await sharp(Buffer.from(await served.arrayBuffer())).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1600, 2000]);
+
+    await makeMainImage(owner, product.id, second!.id);
+    await setImageColour(owner, product.id, second!.id, "Red");
+    expect((await images())[0]).toMatchObject({ id: second!.id, colour: "Red" });
+
+    await removeProductImage(shop, product.id, first!.id);
+    expect(await images()).toHaveLength(2);
+    await removeProductImage(owner, product.id, first!.id);
+    expect((await localImageResponse(first!.key)).status).toBe(404);
+  });
+
+  it("refuses other files, other shops, path tricks and a ninth photo", async () => {
+    const product = await createProduct(owner, { title: "Refused" }, item("P2"));
+    await expect(addProductImage(owner, product.id, Buffer.from("<svg onload=alert(1)>"))).rejects.toThrow("JPG");
+    await expect(addProductImage(owner, product.id, Buffer.from([0xff, 0xd8, 0xff, 0]))).rejects.toThrow("could not be read");
+    await expect(addProductImage(shop, product.id, await picture())).rejects.toThrow("not found");
+    expect((await localImageResponse("../../package.json")).status).toBe(404);
+    const small = await sharp({ create: { width: 10, height: 10, channels: 3, background: "#000" } }).png().toBuffer();
+    for (let i = 0; i < 8; i++) await addProductImage(owner, product.id, small);
+    await expect(addProductImage(owner, product.id, small)).rejects.toThrow("8 photos");
+  }, 30_000);
+
+  it("sets and clears a category picture", async () => {
+    const category = await createCategory(owner, "Pictured");
+    const key = async () => (await listCategories(owner.id)).find((c) => c.id === category.id)!.imageKey;
+    await expect(setCategoryImage(shop, category.id, await picture())).rejects.toThrow("no longer exists");
+    await setCategoryImage(owner, category.id, await picture());
+    const stored = await key();
+    await setCategoryImage(owner, category.id, null);
+    expect(await key()).toBe("");
+    expect((await localImageResponse(stored)).status).toBe(404);
   });
 });

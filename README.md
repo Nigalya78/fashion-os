@@ -23,7 +23,7 @@ npm run dev
 | --- | --- |
 | http://priya.localhost:3000 and http://meena.localhost:3000 | Demo shops |
 | http://localhost:3001 | Shop dashboard: sign up, create a shop |
-| http://localhost:3002 | Platform admin. Sign up on the dashboard first, then `npm run admin:grant -- you@example.com` |
+| http://localhost:3002 | Platform admin. Sign up on the dashboard first, then `npm run admin:grant -- you@example.com`. The first sign-in sets up two-step login |
 
 ## Checks
 

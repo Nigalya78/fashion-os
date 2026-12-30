@@ -2,6 +2,7 @@ import { getDb } from "@fashionos/db";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { twoFactor } from "better-auth/plugins";
 import { PASSWORD_MAX, PASSWORD_MIN, personName } from "./validation";
 
 interface AuthOptions {
@@ -41,6 +42,7 @@ export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOpti
       },
     },
     advanced: { cookiePrefix: `fashionos-${app}` },
-    plugins,
+    // On in both apps: they share accounts, so neither may skip the second step.
+    plugins: [twoFactor({ issuer: "FashionOS" }), ...plugins],
   });
 }

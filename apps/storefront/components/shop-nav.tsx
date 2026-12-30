@@ -6,7 +6,7 @@ import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Garment } from "./garment";
 
-interface Category { id: string; slug: string; name: string; count: number }
+interface Category { id: string; slug: string; name: string; count: number; image: string }
 
 interface Props { storeName: string; categories: Category[]; items: number; centred: boolean }
 
@@ -106,7 +106,8 @@ export function ShopNav({ storeName, categories, items, centred }: Props) {
               {categories.map((c) => (
                 <li key={c.id}>
                   <Link href={`/c/${c.slug}`} onClick={() => setOpen(null)} className="group flex items-center gap-3 rounded-xl p-2.5 hover:bg-[var(--shop-primary)]/5">
-                    <Garment names={[c.name]} seed={c.id} className="h-14 w-12 flex-none rounded-lg" />
+                    {c.image ? <img src={c.image} alt="" loading="lazy" className="h-14 w-12 flex-none rounded-lg object-cover" />
+                      : <Garment names={[c.name]} seed={c.id} className="h-14 w-12 flex-none rounded-lg" />}
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
                       <span className="block text-xs text-stone-500">{pieces(c.count)}</span>

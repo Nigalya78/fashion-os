@@ -17,8 +17,8 @@ export function getAuth() {
   return instance;
 }
 
-/** Call at the top of every admin page and action. One lookup per request, however often it is called. */
-export const requirePlatformAdmin = cache(async () => {
+/** A signed-in platform admin, who may not have set up two-step login yet. */
+export const requireAdminAccount = cache(async () => {
   // Awaited first: it stops `next build` here, before anything needs the database.
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
@@ -27,3 +27,10 @@ export const requirePlatformAdmin = cache(async () => {
   if (!user?.isPlatformAdmin) notFound();
   return user;
 });
+
+/** Call at the top of every admin page and action. One lookup per request, however often it is called. */
+export async function requirePlatformAdmin() {
+  const user = await requireAdminAccount();
+  if (!user.twoFactorEnabled) redirect("/two-factor");
+  return user;
+}

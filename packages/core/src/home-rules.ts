@@ -32,7 +32,7 @@ export const homeSections = {
 } as const;
 export type HomeSection = keyof typeof homeSections;
 
-/** Words a seller may replace, with the longest each can be. Blank means the standard wording. */
+/** Words a seller may replace, with the longest each can be. Blank means the standard wording; the four points go by the whole point, see homePoints. */
 export const homeWords = {
   heroLabel: 40, heroHeading: 60, heroText: 160, heroButton: 24,
   point1Title: 30, point1Text: 70, point2Title: 30, point2Text: 70, point3Title: 30, point3Text: 70, point4Title: 30, point4Text: 70,

@@ -89,7 +89,7 @@ export function Hero({ template, words, name, tagline, categories, photoKey }: {
   // The photo fills the page and the words sit at its foot.
   return (
     <section className="shop-band !px-0">
-      <div className="relative flex h-[34rem] items-end overflow-hidden bg-[var(--shop-primary)] text-white sm:h-[38rem] lg:h-[44rem]">
+      <div className="shop-hero relative flex min-h-[34rem] items-end overflow-hidden bg-[var(--shop-primary)] pt-10 text-white sm:min-h-[38rem] lg:min-h-[44rem]">
         {photoKey && (
           <>
             <Photo photoKey={photoKey} alt="" eager sizes="100vw" className="absolute inset-0 h-full w-full object-cover object-top" />

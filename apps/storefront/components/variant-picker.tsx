@@ -1,7 +1,10 @@
 "use client";
 
 import { formatPaise, percentOff } from "@fashionos/core/money";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { postInTurn } from "@/lib/queue";
 
 export interface Option {
   id: string; colour: string; colourHex: string; size: string; extra: string;
@@ -14,8 +17,8 @@ type Kind = "colour" | "size" | "extra";
  * Colour, then size, then the seller's own type: a few buttons instead of a long list.
  * Choices that do not exist or are sold out are crossed out.
  */
-export function VariantPicker({ options, optionName, maxQuantity, children }: {
-  options: Option[]; optionName: string; maxQuantity: number; children?: React.ReactNode;
+export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = false, children }: {
+  options: Option[]; optionName: string; maxQuantity: number; sizeGuide?: boolean; children?: React.ReactNode;
 }) {
   const [chosen, setChosen] = useState<Option>(() => options.find((o) => o.stock > 0) ?? options[0]!);
   const [quantity, setQuantity] = useState(1);
@@ -23,6 +26,38 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
   useEffect(() => setReady(true), []);
   // Tells the photo gallery beside this form.
   useEffect(() => { window.dispatchEvent(new CustomEvent("variantchange", { detail: chosen })); }, [chosen]);
+
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ text: string; added: boolean } | null>(null);
+  useEffect(() => setSaid(null), [chosen]);
+
+  /** Adding stays on the page; "Buy now" is a normal post that goes on to checkout. */
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (button?.value === "checkout") return;
+    event.preventDefault();
+    const body = new FormData(event.currentTarget);
+    setBusy(true);
+    const response = await postInTurn("/cart/add", body);
+    const reply: { notice: string | null } | null = response?.ok ? await response.json().catch(() => null) : null;
+    setBusy(false);
+    if (!reply) return setSaid({ text: "Could not add. Check your connection and try again.", added: false });
+    const problem = reply.notice && ({ stock: "We added as many as we can.", full: "Your cart is full.", unavailable: "That is no longer available." }[reply.notice] ?? "Could not add.");
+    setSaid({ text: problem || "Added to your cart", added: !problem });
+    router.refresh(); // the count in the header
+  }
+
+  // The bar at the bottom of a phone, once the real buttons are out of view.
+  const buttons = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const inStock = chosen.stock > 0;
+  useEffect(() => {
+    if (!buttons.current) return setAway(false);
+    const watch = new IntersectionObserver(([entry]) => setAway(!entry!.isIntersecting));
+    watch.observe(buttons.current);
+    return () => watch.disconnect();
+  }, [inStock]);
 
   const kinds = (["colour", "size", "extra"] as const).filter((k) => options.some((o) => o[k]));
   // A blank is a choice too when other items have a value, or it could never be picked.
@@ -56,7 +91,7 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
         )}
       </p>
 
-      <form action="/cart/add" method="post" className="mt-7 space-y-5">
+      <form id="buy" action="/cart/add" method="post" onSubmit={submit} className="mt-7 space-y-5">
         <input type="hidden" name="variantId" value={chosen.id} />
         {kinds.map((kind) => (
           <fieldset key={kind}>
@@ -64,7 +99,7 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
               {kind === "colour" ? "Colour" : kind === "size" ? "Size" : optionName || "Type"}
               <span className="ml-2 font-normal opacity-60">{named(kind, chosen[kind])}</span>
             </legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="pd-row flex flex-wrap items-center gap-2">
               {values(kind).map((value) => {
                 const target = matching(kind, value);
                 const hex = kind === "colour" ? options.find((o) => o.colour === value)?.colourHex : "";
@@ -73,19 +108,25 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
                   <label key={value} title={target.stock ? named(kind, value) : `${named(kind, value)}: sold out`}
                     className={`relative flex min-w-12 cursor-pointer items-center justify-center gap-2 rounded-[min(var(--shop-radius),0.75rem)] border bg-white px-4 py-2.5 text-sm font-medium text-stone-900 ${active ? "border-[var(--shop-primary)] ring-2 ring-[var(--shop-primary)]" : "border-stone-300"} ${target.stock ? "" : "text-stone-400 line-through"}`}>
                     <input type="radio" name={kind} value={value} checked={active} onChange={() => { setChosen(target); setQuantity(1); }} className="sr-only" />
-                    {hex && <span aria-hidden className="h-4 w-4 flex-none rounded-full border border-black/10" style={{ background: hex }} />}
+                    {hex && <span aria-hidden className="h-5 w-5 flex-none rounded-full border border-black/10" style={{ background: hex }} />}
                     {named(kind, value)}
                   </label>
                 );
               })}
+              {sizeGuide && kind === "size" && (
+                <button type="button" popoverTarget="size-guide" className="px-2 py-2 text-sm font-semibold text-[var(--shop-primary)] underline underline-offset-4">Size guide</button>
+              )}
             </div>
           </fieldset>
         ))}
+        {sizeGuide && !kinds.includes("size") && (
+          <button type="button" popoverTarget="size-guide" className="py-2 text-sm font-semibold text-[var(--shop-primary)] underline underline-offset-4">Size guide</button>
+        )}
 
         {chosen.stock > 0 ? (
           <>
             {chosen.stock <= 3 && <p className="text-sm font-semibold text-red-700">Only {chosen.stock} left</p>}
-            <div className="flex items-center gap-4">
+            <div className="pd-row flex items-center gap-4">
               <span className="text-sm font-semibold">Quantity</span>
               <div className="flex items-center rounded-[var(--shop-button-radius)] border border-stone-300 bg-white text-stone-900">
                 <button type="button" aria-label="One less" disabled={count <= 1} onClick={() => setQuantity(count - 1)} className={stepper}>−</button>
@@ -93,13 +134,26 @@ export function VariantPicker({ options, optionName, maxQuantity, children }: {
                 <button type="button" aria-label="One more" disabled={count >= most} onClick={() => setQuantity(count + 1)} className={stepper}>+</button>
               </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button disabled={!ready} className="shop-button !bg-white !text-[var(--shop-primary)] ring-2 ring-inset ring-[var(--shop-primary)]">Add to cart</button>
+            <div ref={buttons} className="grid gap-3 sm:grid-cols-2">
+              <button disabled={!ready || busy} className="shop-button !bg-white !text-[var(--shop-primary)] ring-2 ring-inset ring-[var(--shop-primary)]">Add to cart</button>
               <button disabled={!ready} name="next" value="checkout" className="shop-button">Buy now</button>
             </div>
           </>
         ) : <p className="rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-700">This choice is sold out.</p>}
+        <p role="status" className={said ? `rounded-lg px-4 py-3 text-sm font-medium ${said.added ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}` : "sr-only"}>
+          {said?.text} {said?.added && <Link href="/cart" className="ml-2 font-bold underline">View cart</Link>}
+        </p>
       </form>
+      {away && inStock && (
+        <div className="buy-bar fixed inset-x-0 bottom-[3.3rem] z-20 flex items-center gap-2 border-t border-stone-200 bg-white px-3 py-2 text-stone-900 md:hidden">
+          <p className="mr-auto min-w-0 leading-tight">
+            <span className="block truncate text-base font-bold tabular-nums">{formatPaise(chosen.pricePaise)}</span>
+            <span className="block truncate text-xs text-stone-500">{said?.added ? "Added ✓" : [chosen.colour, chosen.size, chosen.extra].filter(Boolean).join(" · ")}</span>
+          </p>
+          <button form="buy" disabled={!ready || busy} className="shop-button !bg-white !px-4 !py-2.5 !text-xs !text-[var(--shop-primary)] ring-2 ring-inset ring-[var(--shop-primary)]">Add to cart</button>
+          <button form="buy" name="next" value="checkout" disabled={!ready} className="shop-button !px-4 !py-2.5 !text-xs">Buy now</button>
+        </div>
+      )}
       {children}
     </>
   );

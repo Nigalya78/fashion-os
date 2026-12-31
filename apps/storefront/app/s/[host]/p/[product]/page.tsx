@@ -1,5 +1,5 @@
 import { MAX_QUANTITY, mediaUrl, parseProfile, whatsappUrl, type SizeRow } from "@fashionos/core";
-import { CashIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
+import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,6 +43,7 @@ export default async function ProductPage({ params }: Props) {
   const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));
+  const hasGuide = chart.length > 0 && measures.length > 0;
   const section = "border-t border-current/10 py-4";
   const summary = "cursor-pointer text-sm font-semibold";
 
@@ -55,22 +56,24 @@ export default async function ProductPage({ params }: Props) {
         <span className="truncate">{product.title}</span>
       </nav>
       <article className="grid items-start gap-8 md:grid-cols-2 lg:gap-14">
-        <div className="mx-auto w-full max-w-md md:sticky md:top-28 md:max-w-none">
+        <div className="mx-auto w-full min-w-0 max-w-md md:sticky md:top-28 md:max-w-none">
           {product.images.length ? (
             <Gallery title={product.title} initial={product.variants.find((v) => v.stock > 0) ?? product.variants[0]!}
               shots={product.images.map((i) => ({ id: i.id, small: mediaUrl(i.key, true), large: mediaUrl(i.key), variants: i.variants }))} />
           ) : (
-            <div className="shop-card overflow-hidden"><Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" /></div>
+            <div className="pd-photo shop-card overflow-hidden"><Garment names={[product.title, product.category?.name]} seed={product.id} className="aspect-[4/5]" /></div>
           )}
         </div>
-        <div>
+        <div className="pd-info min-w-0">
           {product.category?.isVisible && <p className="shop-eyebrow mb-2">{product.category.name}</p>}
-          <h1 className="shop-heading text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>
+          <div className="pd-row flex items-start gap-3">
+            <h1 className="pd-title shop-heading mr-auto min-w-0 break-words text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>
+            <HeartButton productId={product.id} saved={saved.includes(product.id)} large className="flex-none" />
+          </div>
           {product.code && <p className="mt-1 text-sm opacity-60">Product code: <span className="font-semibold">{product.code}</span></p>}
-          <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName}
+          <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName} sizeGuide={hasGuide}
             options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <HeartButton productId={product.id} saved={saved.includes(product.id)} label />
               {profile.whatsapp && (
                 <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}" (${product.code}).`)} target="_blank" rel="noreferrer"
                   className="flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
@@ -107,26 +110,29 @@ export default async function ProductPage({ params }: Props) {
                 </dl>
               </details>
             )}
-            {chart.length > 0 && measures.length > 0 && (
-              <details className={section}>
-                <summary className={summary}>Size guide</summary>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left text-sm [&_td]:py-2 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4">
-                    <thead className="border-b border-current/20">
-                      <tr><th>Size</th>{measures.map((m) => <th key={m} className="capitalize">{m} (in)</th>)}</tr>
-                    </thead>
-                    <tbody className="divide-y divide-current/10 tabular-nums">
-                      {chart.map((row) => (
-                        <tr key={row.size}><th scope="row">{row.size}</th>{measures.map((m) => <td key={m}>{row[m] ?? "-"}</td>)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            )}
           </div>
         </div>
       </article>
+      {hasGuide && (
+        <div id="size-guide" popover="auto" aria-label="Size guide" className="shop-sheet bg-white text-stone-900 shadow-2xl">
+          <div className="sticky top-0 flex items-center justify-between border-b border-stone-200 bg-white px-5 py-3">
+            <h2 className="font-semibold">Size guide</h2>
+            <button type="button" popoverTarget="size-guide" popoverTargetAction="hide" aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-stone-100"><CloseIcon /></button>
+          </div>
+          <div className="overflow-x-auto p-5">
+            <table className="w-full text-left text-sm [&_td]:py-2.5 [&_td]:pr-4 [&_th]:py-2.5 [&_th]:pr-4">
+              <thead className="border-b border-stone-300">
+                <tr><th>Size</th>{measures.map((m) => <th key={m} className="capitalize">{m} (in)</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 tabular-nums">
+                {chart.map((row) => (
+                  <tr key={row.size}><th scope="row">{row.size}</th>{measures.map((m) => <td key={m}>{row[m] ?? "-"}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {related.length > 0 && (
         <section className="mt-16">
           <p className="shop-eyebrow">You may also like</p>

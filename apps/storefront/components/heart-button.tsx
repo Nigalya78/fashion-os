@@ -5,8 +5,8 @@ import { useState, useTransition, type FormEvent } from "react";
 import { postInTurn } from "@/lib/queue";
 
 /** Saves a product to the wishlist. A plain form, so it works before the script loads. */
-export function HeartButton({ productId, saved, label = false, className = "" }: {
-  productId: string; saved: boolean; label?: boolean; className?: string;
+export function HeartButton({ productId, saved, large = false, className = "" }: {
+  productId: string; saved: boolean; large?: boolean; className?: string;
 }) {
   const router = useRouter();
   const [on, setOn] = useState(saved);
@@ -32,14 +32,11 @@ export function HeartButton({ productId, saved, label = false, className = "" }:
   return (
     <form action="/wishlist/toggle" method="post" onSubmit={submit} className={className}>
       <input type="hidden" name="productId" value={productId} />
-      <button disabled={busy} aria-pressed={on} aria-label={label ? undefined : on ? "Remove from wishlist" : "Add to wishlist"}
-        className={label
-          ? "flex w-full items-center justify-center gap-2 rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-[var(--shop-primary)]"
-          : "flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-stone-700 shadow hover:text-[var(--shop-primary)]"}>
-        <svg viewBox="0 0 24 24" aria-hidden className={`h-5 w-5 ${on ? "fill-[var(--shop-primary)] stroke-[var(--shop-primary)]" : "fill-none stroke-current"}`} strokeWidth={1.7}>
+      <button disabled={busy} aria-pressed={on} aria-label={on ? "Remove from wishlist" : "Add to wishlist"} title={on ? "Saved to wishlist" : "Add to wishlist"}
+        className={`flex items-center justify-center rounded-full bg-white/95 text-stone-700 shadow transition-transform hover:text-[var(--shop-primary)] active:scale-90 ${large ? "h-11 w-11 border border-stone-200" : "h-9 w-9"}`}>
+        <svg viewBox="0 0 24 24" aria-hidden className={`${large ? "h-6 w-6" : "h-5 w-5"} ${on ? "fill-[var(--shop-primary)] stroke-[var(--shop-primary)]" : "fill-none stroke-current"}`} strokeWidth={1.7}>
           <path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z" />
         </svg>
-        {label && (on ? "Saved to wishlist" : "Add to wishlist")}
       </button>
     </form>
   );

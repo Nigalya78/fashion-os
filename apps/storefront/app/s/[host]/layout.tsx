@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
-import { getCategories, hasOffers } from "@/lib/catalogue";
+import { getCategories } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
@@ -45,7 +45,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, all, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
+  const [cart, all, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
   const profile = parseProfile(store.profile);
   // Menus leave out categories with nothing to show yet.
   const categories = all.filter((c) => c._count.products > 0);
@@ -67,7 +67,7 @@ export default async function ShopLayout({ params, children }: Props) {
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
           <ShopNav template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
-            tagline={profile.tagline} hasStory={!!profile.about} offers={offers} arrivals={parseHome(store.home).sections.newArrivals} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
+            tagline={profile.tagline} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>

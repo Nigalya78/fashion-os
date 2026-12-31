@@ -39,11 +39,12 @@ export function Field({ label, hint, ...props }: ComponentProps<"input"> & { lab
   );
 }
 
-export function TextArea({ label, ...props }: ComponentProps<"textarea"> & { label: string }) {
+export function TextArea({ label, hint, ...props }: ComponentProps<"textarea"> & { label: string; hint?: string }) {
   return (
     <label className={labelClasses}>
       {label}
       <textarea className={controlClasses} {...props} />
+      <Hint>{hint}</Hint>
     </label>
   );
 }

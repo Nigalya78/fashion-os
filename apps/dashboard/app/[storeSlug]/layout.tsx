@@ -1,3 +1,4 @@
+import { countWaiting } from "@fashionos/core";
 import { SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,7 @@ export default async function StoreLayout({ params, children }: Props) {
   const membership = await getMembership(user.id, (await params).storeSlug);
   if (!membership) notFound();
   const { store, role } = membership;
+  const waiting = await countWaiting(store.id);
 
   const extras = (
     <>
@@ -31,7 +33,7 @@ export default async function StoreLayout({ params, children }: Props) {
 
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[16rem_1fr]">
-      <MobileNav slug={store.slug} role={role} shopName={store.name} shopUrl={shopUrl(store.slug)}>{extras}</MobileNav>
+      <MobileNav slug={store.slug} role={role} shopName={store.name} shopUrl={shopUrl(store.slug)} waiting={waiting}>{extras}</MobileNav>
       <aside className="hidden border-r border-stone-200 bg-white lg:block print:hidden">
         <div className="flex flex-col gap-4 p-4 sticky top-0 h-screen overflow-y-auto">
           <Link href="/" className="px-2 py-1"><Wordmark /></Link>
@@ -39,7 +41,7 @@ export default async function StoreLayout({ params, children }: Props) {
             <span className="block truncate text-sm font-semibold">{store.name}</span>
             <span className="block text-xs text-stone-500">Switch shop</span>
           </Link>
-          <StoreNav slug={store.slug} role={role} shopUrl={shopUrl(store.slug)} />
+          <StoreNav slug={store.slug} role={role} shopUrl={shopUrl(store.slug)} waiting={waiting} />
           <div className="mt-auto flex flex-col gap-1">{extras}</div>
         </div>
       </aside>

@@ -1,4 +1,4 @@
-import { getActiveProduct, listCategories, listFacets, listProducts } from "@fashionos/core";
+import { getActiveProduct, listCategories, listFacets, listProducts, listRatings } from "@fashionos/core";
 import { cache } from "react";
 import type { Filters } from "./filters";
 import { ttlCache } from "./ttl-cache";
@@ -31,6 +31,11 @@ const onOffer = ttlCache<boolean>(TTL_MS);
 /** Whether the menu should offer an "Offers" link: something discounted and in stock. */
 export const hasOffers = (storeId: string) =>
   onOffer(storeId, () => listProducts(storeId, { activeOnly: true, onOffer: true, inStock: true }).then((page) => page.products.length > 0));
+
+const ratings = ttlCache<Awaited<ReturnType<typeof listRatings>>>(TTL_MS);
+
+/** Stars for the product cards. */
+export const getRatings = cache((storeId: string) => ratings(storeId, () => listRatings(storeId)));
 
 /** Once per request, however many parts of the page ask. */
 export const getProductBySlug = cache(getActiveProduct);

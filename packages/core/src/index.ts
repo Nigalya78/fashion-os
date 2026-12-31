@@ -21,3 +21,4 @@ export * from "./home-rules";
 export * from "./home";
 export * from "./platform";
 export * from "./shoppers";
+export * from "./feedback";

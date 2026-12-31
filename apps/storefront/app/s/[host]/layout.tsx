@@ -44,7 +44,6 @@ export default async function ShopLayout({ params, children }: Props) {
   const profile = parseProfile(store.profile);
   // Menus leave out categories with nothing to show yet.
   const categories = all.filter((c) => c._count.products > 0);
-  const hasCategoryTiles = parseHome(store.home).sections.categories && categories.length > 0;
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
   const template = theme.style;
@@ -88,7 +87,7 @@ export default async function ShopLayout({ params, children }: Props) {
         <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-stone-200 bg-white text-[11px] font-medium text-stone-600 md:hidden">
           <Link href="/" className="flex flex-col items-center gap-0.5 py-2"><HomeIcon /> Home</Link>
           <Link href="/shop" className="flex flex-col items-center gap-0.5 py-2"><ProductIcon /> Shop</Link>
-          {hasCategoryTiles && <Link href="/#categories" className="flex flex-col items-center gap-0.5 py-2"><CategoryIcon /> Categories</Link>}
+          <Link href="/categories" className="flex flex-col items-center gap-0.5 py-2"><CategoryIcon /> Categories</Link>
           <Link href="/wishlist" className="flex flex-col items-center gap-0.5 py-2">
             <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5 fill-none stroke-current" strokeWidth={1.7}><path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z" /></svg>
             Wishlist{saved.length > 0 && ` (${saved.length})`}

@@ -1,4 +1,4 @@
-import { getOrder } from "@fashionos/core";
+import { getOrder, reviewableProducts } from "@fashionos/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +17,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ host:
   return (
     <>
       <Link href="/account#orders" className="mb-6 inline-block py-1 text-sm opacity-70 hover:underline">← Your orders</Link>
-      <OrderView order={order} store={store} back={`/account/orders/${order.id}`} signedIn />
+      <OrderView order={order} store={store} back={`/account/orders/${order.id}`} signedIn toReview={await reviewableProducts(store.id, order.id)} />
     </>
   );
 }

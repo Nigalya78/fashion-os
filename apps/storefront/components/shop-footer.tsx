@@ -1,6 +1,7 @@
 import { parseProfile, whatsappUrl } from "@fashionos/core";
 import { CashIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import Link from "next/link";
+import { policyNames } from "@/lib/policies";
 
 export type FooterLink = [href: string, label: string];
 
@@ -48,12 +49,13 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, categ
       ["/shop", "All products"],
       ...(arrivals ? [["/#new", "New arrivals"] as FooterLink] : []),
       ...(offers ? [["/shop?offer=1", "Offers"] as FooterLink] : []),
-      ...categories.slice(0, 5).map((c): FooterLink => [`/c/${c.slug}`, c.name]),
+      ...categories.slice(0, 4).map((c): FooterLink => [`/c/${c.slug}`, c.name]),
+      ["/categories", "All categories"],
     ]],
     ["Your orders", [["/track", "Track order"], ["/account", "Your account"], ["/wishlist", "Wishlist"], ["/cart", "Cart"]]],
     ["Information", [
-      ["/about", "About us"], ["/about#contact", "Contact us"], ["/about#delivery", "Delivery and payment"],
-      ...(profile.returns ? [["/about#returns", "Returns and exchange"] as FooterLink] : []),
+      ["/about", "About us"], ["/contact", "Contact us"],
+      ...Object.entries(policyNames).map(([key, title]): FooterLink => [`/policies/${key}`, title]),
     ]],
   ];
 
@@ -66,7 +68,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, categ
             <span className="min-w-0 text-sm">
               <span className="block font-semibold">{title}</span>
               {title === "Returns and exchange"
-                ? <Link href="/about#returns" className="opacity-70 hover:underline">{text}</Link>
+                ? <Link href="/policies/returns" className="opacity-70 hover:underline">{text}</Link>
                 : <span className="block opacity-70">{text}</span>}
             </span>
           </li>

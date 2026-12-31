@@ -1,17 +1,19 @@
 import { rateLimiter } from "@fashionos/core";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { getFacets, getProductPage } from "@/lib/catalogue";
+import { getFacets, getProductPage, getRatings } from "@/lib/catalogue";
 import { filterQuery, type Filters } from "@/lib/filters";
 import { readWishlist } from "@/lib/shopper";
 import { FilterPanel } from "./filter-panel";
 import { ProductCard } from "./product-card";
 
 export async function ProductList({ products }: { products: Awaited<ReturnType<typeof getProductPage>>["products"] }) {
-  const saved = new Set(await readWishlist());
+  const storeId = products[0]?.storeId;
+  const [wishlist, ratings] = await Promise.all([readWishlist(), storeId ? getRatings(storeId) : null]);
+  const saved = new Set(wishlist);
   return (
     <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
-      {products.map((p) => <ProductCard key={p.id} product={p} saved={saved.has(p.id)} />)}
+      {products.map((p) => <ProductCard key={p.id} product={p} saved={saved.has(p.id)} rating={ratings?.get(p.id)} />)}
     </ul>
   );
 }

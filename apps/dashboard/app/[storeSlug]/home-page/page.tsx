@@ -1,4 +1,4 @@
-import { bannerState, homeSections, listCategories, MAX_BANNERS, mediaUrl, parseHome } from "@fashionos/core";
+import { bannerState, homeSections, homeWords, listCategories, MAX_BANNERS, mediaUrl, parseHome, standardPoints, type HomeWord } from "@fashionos/core";
 import { Badge, Card, Field, PageHeader } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { saveHomeAction } from "@/app/shop-actions";
@@ -22,9 +22,14 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
     ...categories.map((c) => ({ value: `/c/${c.slug}`, label: c.name })),
   ];
 
+  // One box per replaceable piece of text. Empty boxes show the standard wording as a hint.
+  const word = (name: HomeWord, label: string, placeholder: string, hint?: string) => (
+    <Field label={label} name={name} maxLength={homeWords[name]} placeholder={placeholder} hint={hint} defaultValue={home.words[name]} />
+  );
+
   return (
     <>
-      <PageHeader title="Home page" description="Put up sale banners and choose what shoppers see first." />
+      <PageHeader title="Home page" description="Put up sale banners, and choose the words shoppers see first." />
       {home.banners.map((b, index) => {
         const banner = { ...b, imageUrl: b.imageKey ? mediaUrl(b.imageKey) : "" };
         const [tone, label] = states[bannerState(b)];
@@ -53,7 +58,7 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
       <Card title={home.banners.length ? "Add another banner" : "Add your first banner"} description="Great for sales, festivals and new collections.">
         <BannerEditor storeSlug={store.slug} links={links} full={home.banners.length >= MAX_BANNERS} />
       </Card>
-      <ActionForm action={saveHomeAction.bind(null, store.slug)} submit="Save home page">
+      <ActionForm action={saveHomeAction.bind(null, store.slug)} submit="Save home page" className="space-y-6">
         <Card title="Announcement and sections">
           <div className="space-y-4">
             <Field label="Message across the top of your shop" name="announcement" maxLength={100} placeholder="Free delivery this week!" hint="Leave blank to show your delivery charge." defaultValue={home.announcement} />
@@ -65,6 +70,36 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
                 </label>
               ))}
             </fieldset>
+          </div>
+        </Card>
+        <Card title="Top of the page" description="Shown when you have no banner running. Leave a box empty to keep the standard words.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {word("heroHeading", "Big heading", "Your shop name or tagline")}
+            {word("heroText", "Line under the heading", "Your tagline")}
+            {word("heroLabel", "Small label above", "New season")}
+            {word("heroButton", "Button", "Shop now")}
+          </div>
+        </Card>
+        <Card title="Four points below it" description="Leave a point empty to keep the standard one. You can hide all four above.">
+          <div className="space-y-4">
+            {standardPoints("Your delivery charge").map((point, i) => (
+              <div key={i} className="grid gap-3 sm:grid-cols-2">
+                {word(`point${i + 1}Title` as HomeWord, `Point ${i + 1}`, point.title)}
+                {word(`point${i + 1}Text` as HomeWord, "Details", point.text)}
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title="Section headings">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {word("categoriesTitle", "Categories heading", "Shop by category")}
+            {word("categoriesLabel", "Small label above", "Categories")}
+            {word("offersTitle", "Offers heading", "On offer")}
+            {word("offersLabel", "Small label above", "Save more")}
+            {word("newTitle", "New arrivals heading", "New arrivals")}
+            {word("newLabel", "Small label above", "Just in")}
+            {word("aboutTitle", "About heading", `About ${store.name}`)}
+            {word("aboutLabel", "Small label above", "Our story")}
           </div>
         </Card>
       </ActionForm>

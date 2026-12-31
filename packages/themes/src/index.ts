@@ -16,13 +16,13 @@ export const palettes = [
 export const styles = [
   { id: "modern", name: "Modern", description: "Like a fashion magazine: full-width photo, a mosaic of categories",
     font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif",
-    headingFont: "var(--font-editorial), var(--font-ui), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 2, header: "plain" },
+    headingFont: "var(--font-editorial), var(--font-ui), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 2 },
   { id: "classic", name: "Classic", description: "Elegant boutique: centred name, serif letters, arched categories",
     font: "var(--font-ui), ui-sans-serif, system-ui, sans-serif",
-    headingFont: "var(--font-boutique), var(--font-display-face), Georgia, 'Noto Serif Tamil', serif", radius: 0, header: "centred" },
+    headingFont: "var(--font-boutique), var(--font-display-face), Georgia, 'Noto Serif Tamil', serif", radius: 0 },
   { id: "soft", name: "Soft", description: "Friendly and rounded: floating menu, round categories, soft cards",
     font: "var(--font-round), ui-sans-serif, system-ui, sans-serif",
-    headingFont: "var(--font-round), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 999, header: "tinted" },
+    headingFont: "var(--font-round), ui-sans-serif, system-ui, 'Noto Sans Tamil', sans-serif", radius: 999 },
 ] as const;
 
 export type PaletteId = (typeof palettes)[number]["id"];

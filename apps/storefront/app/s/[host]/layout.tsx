@@ -58,24 +58,16 @@ export default async function ShopLayout({ params, children }: Props) {
   return (
     <div style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
-        <div className={`text-[11px] sm:text-xs ${look.announcement}`}>
-          {/* On wide screens: how to reach the shop on one side, help on the other. */}
-          <div className="shop-container grid items-center py-2 text-center lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
-            <p className="hidden text-left lg:block">{profile.phone && <a href={`tel:${profile.phone}`} className="hover:underline">Call {profile.phone}</a>}</p>
-            <p>{parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}</p>
-            <nav aria-label="Help" className="hidden justify-end gap-5 lg:flex">
-              <Link href="/track" className="hover:underline">Track order</Link>
-              <Link href="/about" className="hover:underline">About and contact</Link>
-            </nav>
-          </div>
-        </div>
+        <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
+          {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}
+        </p>
       )}
       <header className={`sticky top-0 z-30 ${look.header}`}>
         {paused ? (
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
           <ShopNav template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
-            offers={offers} arrivals={parseHome(store.home).sections.newArrivals} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
+            tagline={profile.tagline} hasStory={!!profile.about} offers={offers} arrivals={parseHome(store.home).sections.newArrivals} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>

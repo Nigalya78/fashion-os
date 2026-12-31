@@ -90,6 +90,12 @@ export function Hero({ template, words, name, tagline, categories, photoKey, has
   return (
     <section className="shop-band !px-0">
       <div className="shop-hero relative flex min-h-[34rem] items-end overflow-hidden bg-[var(--shop-primary)] pt-10 text-white sm:min-h-[38rem] lg:min-h-[44rem]">
+        {!photoKey && (
+          // No picture yet: a drawing fills the side the words leave empty.
+          <div aria-hidden className="absolute inset-y-0 right-0 hidden w-1/2 items-center justify-center opacity-90 md:flex">
+            <Garment names={[categories[0]?.name, "dress"]} seed="hero" className="h-4/5 w-3/5 rounded-t-full [&>svg]:h-[85%]" />
+          </div>
+        )}
         {photoKey && (
           <>
             <Photo photoKey={photoKey} alt="" eager sizes="100vw" className="absolute inset-0 h-full w-full object-cover object-top" />
@@ -222,6 +228,51 @@ export function Assurances({ template, points }: { template: Template; points: {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/** Boxes that open the shop at a price limit. */
+export function PriceTiles({ template, steps }: { template: Template; steps: number[] }) {
+  const look = {
+    modern: "border border-current/20",
+    classic: "border-4 border-double border-[var(--shop-primary)]/40",
+    soft: "rounded-[2rem] bg-white text-stone-900 shadow-sm",
+  }[template];
+  return (
+    <section className="pt-14">
+      <Heading eyebrow="Your budget" title="Shop by price" />
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:flex">
+        {steps.map((rupees) => (
+          <li key={rupees} className="md:flex-1">
+            <Link href={`/shop?max=${rupees}&sort=price-low`} className={`block px-4 py-7 text-center hover:border-[var(--shop-primary)] ${look}`}>
+              <span className="block text-xs uppercase tracking-[0.2em] opacity-60">Under</span>
+              <span className="shop-heading mt-1 block text-3xl font-semibold text-[var(--shop-primary)]">₹{rupees.toLocaleString("en-IN")}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** For shoppers who would rather ask than browse. */
+export function HelpBand({ template, whatsapp, phone }: { template: Template; whatsapp: string; phone: string }) {
+  const look = {
+    modern: "border-y border-current/15",
+    classic: "border-y border-[var(--shop-primary)]/25",
+    soft: "rounded-[2rem] bg-[var(--shop-primary)]/10 sm:rounded-[2.5rem]",
+  }[template];
+  return (
+    <section className={`mt-14 flex flex-col items-center gap-4 px-6 py-8 text-center md:flex-row md:justify-between md:text-left ${look}`}>
+      <div>
+        <h2 className="shop-heading text-2xl font-semibold">Need help choosing?</h2>
+        <p className="mt-1 text-sm opacity-70">Ask us about sizes, colours and delivery.</p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-3">
+        {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="shop-button !bg-emerald-700">Chat on WhatsApp</a>}
+        {phone && <a href={`tel:${phone}`} className="shop-button">Call {phone}</a>}
+      </div>
     </section>
   );
 }

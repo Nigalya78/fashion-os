@@ -28,6 +28,8 @@ export const homeSections = {
   categories: "Shop by category",
   newArrivals: "New arrivals",
   offers: "Products on offer",
+  prices: "Shop by price",
+  help: "Help by WhatsApp or phone",
   about: "A few words about your shop",
 } as const;
 export type HomeSection = keyof typeof homeSections;
@@ -40,6 +42,15 @@ export const homeWords = {
 } as const;
 export type HomeWord = keyof typeof homeWords;
 export type HomeWords = Record<HomeWord, string>;
+
+const PRICE_STEPS = [499, 999, 1999, 4999];
+
+/** Round price limits, in rupees, that each hold some of the shop but not all of it. */
+export const priceSteps = (cheapestPaise: number, dearestPaise: number) => {
+  const steps = PRICE_STEPS.filter((rupees) => rupees * 100 >= cheapestPaise && rupees * 100 < dearestPaise);
+  // One box alone is not a choice.
+  return steps.length > 1 ? steps : [];
+};
 
 /** The four points under the top of the page, as they read until a seller changes them. */
 export const standardPoints = (delivery: string) => [

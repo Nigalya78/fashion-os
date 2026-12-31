@@ -1,9 +1,9 @@
-import { bannerState, homePoints, mediaUrl, parseHome, parseProfile, percentOff } from "@fashionos/core";
+import { bannerState, homePoints, mediaUrl, parseHome, parseProfile, percentOff, priceSteps, whatsappUrl } from "@fashionos/core";
 import { parseTheme } from "@fashionos/themes";
 import { ArrowIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Banners } from "@/components/banners";
-import { Assurances, CategoryTiles, Heading, Hero } from "@/components/home-sections";
+import { Assurances, CategoryTiles, Heading, HelpBand, Hero, PriceTiles } from "@/components/home-sections";
 import { ProductList } from "@/components/product-grid";
 import { getCategories, getProductPage } from "@/lib/catalogue";
 import { readFilters } from "@/lib/filters";
@@ -22,10 +22,12 @@ export default async function ShopHome({ params }: Props) {
   const template = parseTheme(store.theme).style;
   const show = home.sections;
   const { words } = home;
-  const [all, { products, nextCursor }, onOffer] = await Promise.all([
+  const [all, { products, nextCursor }, onOffer, cheapest, dearest] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
     getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })),
+    show.prices ? getProductPage(store.id, undefined, { sort: "price-low" }) : { products: [] },
+    show.prices ? getProductPage(store.id, undefined, { sort: "price-high" }) : { products: [] },
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));
@@ -36,6 +38,10 @@ export default async function ShopHome({ params }: Props) {
   // The best savings first.
   const onSale = onOffer.products.filter((p) => p.variants.some((v) => v.stock > 0));
   const offers = show.offers ? onSale.sort((a, b) => off(b) - off(a)).slice(0, 4) : [];
+
+  const from = cheapest.products[0]?.variants[0]?.pricePaise;
+  const to = dearest.products[0]?.variants[0]?.pricePaise;
+  const steps = show.prices && from !== undefined && to !== undefined ? priceSteps(from, to) : [];
 
   const assurances = <Assurances template={template} points={homePoints(words, deliveryLine(store.shipping))} />;
 
@@ -53,6 +59,7 @@ export default async function ShopHome({ params }: Props) {
       {/* Soft shops lead with their round categories; the others with the delivery points. */}
       {show.assurances && template !== "soft" && assurances}
       {show.categories && categories.length > 0 && <CategoryTiles template={template} categories={categories} label={words.categoriesLabel} title={words.categoriesTitle} />}
+      {steps.length > 0 && <PriceTiles template={template} steps={steps} />}
       {offers.length > 0 && (
         <section className={{
           modern: "pt-16",
@@ -77,6 +84,10 @@ export default async function ShopHome({ params }: Props) {
         </section>
       )}
       {show.assurances && template === "soft" && assurances}
+      {show.help && (profile.whatsapp || profile.phone) && (
+        <HelpBand template={template} phone={profile.phone}
+          whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, please help me choose.`)} />
+      )}
       {show.about && profile.about && (
         <section className={`mt-14 px-6 py-10 text-center sm:px-12 sm:py-14 ${{
           modern: "shop-band bg-[var(--shop-primary)]/8 sm:!py-20",

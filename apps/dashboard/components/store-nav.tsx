@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CashIcon, CategoryIcon, CloseIcon, DeliveryIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
+  CashIcon, CategoryIcon, CloseIcon, DeliveryIcon, ExternalIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
   ProductIcon, StoreIcon, UserCheckIcon,
 } from "@fashionos/ui";
 import Link from "next/link";
@@ -13,13 +13,14 @@ const items = [
   { path: "/orders", label: "Orders", Icon: OrderIcon },
   { path: "/products", label: "Products", Icon: ProductIcon },
   { path: "/categories", label: "Categories", Icon: CategoryIcon },
-  { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage" },
-  { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage" },
   { path: "/discounts", label: "Discounts", Icon: CashIcon, needs: "manage" },
   { path: "/customers", label: "Customers", Icon: UserCheckIcon },
   { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
-  { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage" },
   { path: "/team", label: "Staff", Icon: UserCheckIcon, needs: "own" },
+  // What shoppers see, kept apart from the daily work.
+  { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage", website: true },
+  { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage", website: true },
+  { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage", website: true },
 ];
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
@@ -37,21 +38,41 @@ function useShopLinks(slug: string, role: Role) {
   return { links, pathname };
 }
 
-export function StoreNav({ slug, role }: { slug: string; role: Role }) {
+/** The menu in its two parts: running the shop, and the website shoppers see. */
+function Groups({ links, shopUrl, grid = "", tall = "" }: {
+  links: ReturnType<typeof useShopLinks>["links"]; shopUrl: string; grid?: string; tall?: string;
+}) {
+  return [false, true].map((website) => {
+    const title = website ? "Your website" : "Manage";
+    return (
+      <div key={title} role="group" aria-label={title} className={website ? "mt-3 border-t border-stone-200 pt-3" : ""}>
+        <p aria-hidden className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{title}</p>
+        <div className={`grid gap-1 ${grid}`}>
+          {links.filter((l) => !!l.website === website).map(({ href, label, Icon, active }) => (
+            <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} ${tall} ${tone(active)}`}>
+              <Icon /> {label}
+            </Link>
+          ))}
+          {website && (
+            <a href={shopUrl} target="_blank" rel="noreferrer" className={`${row} ${tall} ${tone(false)}`}><ExternalIcon /> View shop</a>
+          )}
+        </div>
+      </div>
+    );
+  });
+}
+
+export function StoreNav({ slug, role, shopUrl }: { slug: string; role: Role; shopUrl: string }) {
   const { links } = useShopLinks(slug, role);
   return (
-    <nav aria-label="Shop" className="flex flex-col gap-1">
-      {links.map(({ href, label, Icon, active }) => (
-        <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} ${tone(active)}`}>
-          <Icon /> {label}
-        </Link>
-      ))}
+    <nav aria-label="Shop">
+      <Groups links={links} shopUrl={shopUrl} />
     </nav>
   );
 }
 
-/** `children` are the extra menu rows: view shop, account and sign out. */
-export function MobileNav({ slug, role, shopName, children }: { slug: string; role: Role; shopName: string; children: ReactNode }) {
+/** `children` are the extra menu rows: account and sign out. */
+export function MobileNav({ slug, role, shopName, shopUrl, children }: { slug: string; role: Role; shopName: string; shopUrl: string; children: ReactNode }) {
   const { links, pathname } = useShopLinks(slug, role);
   // Remembering where the menu was opened closes it as soon as the page changes.
   const [openedAt, setOpenedAt] = useState("");
@@ -74,11 +95,7 @@ export function MobileNav({ slug, role, shopName, children }: { slug: string; ro
       {open && (
         <nav aria-label="Menu" onClick={(e) => (e.target as HTMLElement).closest("a") && setOpenedAt("")}
           className="fixed inset-x-0 bottom-14 top-[61px] z-30 overflow-y-auto bg-white p-4">
-          <div className="grid gap-1 sm:grid-cols-2">
-            {links.map(({ href, label, Icon, active }) => (
-              <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} min-h-12 ${tone(active)}`}><Icon /> {label}</Link>
-            ))}
-          </div>
+          <Groups links={links} shopUrl={shopUrl} grid="sm:grid-cols-2" tall="min-h-12" />
           <div className="mt-3 grid gap-1 border-t border-stone-200 pt-3 sm:grid-cols-2">{children}</div>
         </nav>
       )}

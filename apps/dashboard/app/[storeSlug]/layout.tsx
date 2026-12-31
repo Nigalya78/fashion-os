@@ -1,4 +1,4 @@
-import { ExternalIcon, SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
+import { SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -18,10 +18,6 @@ export default async function StoreLayout({ params, children }: Props) {
 
   const extras = (
     <>
-      <a href={shopUrl(store.slug)} target="_blank" rel="noreferrer"
-        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
-        <ExternalIcon /> View shop
-      </a>
       <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
         <UserCheckIcon /> Account
       </Link>
@@ -35,7 +31,7 @@ export default async function StoreLayout({ params, children }: Props) {
 
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[16rem_1fr]">
-      <MobileNav slug={store.slug} role={role} shopName={store.name}>{extras}</MobileNav>
+      <MobileNav slug={store.slug} role={role} shopName={store.name} shopUrl={shopUrl(store.slug)}>{extras}</MobileNav>
       <aside className="hidden border-r border-stone-200 bg-white lg:block print:hidden">
         <div className="flex flex-col gap-4 p-4 sticky top-0 h-screen overflow-y-auto">
           <Link href="/" className="px-2 py-1"><Wordmark /></Link>
@@ -43,7 +39,7 @@ export default async function StoreLayout({ params, children }: Props) {
             <span className="block truncate text-sm font-semibold">{store.name}</span>
             <span className="block text-xs text-stone-500">Switch shop</span>
           </Link>
-          <StoreNav slug={store.slug} role={role} />
+          <StoreNav slug={store.slug} role={role} shopUrl={shopUrl(store.slug)} />
           <div className="mt-auto flex flex-col gap-1">{extras}</div>
         </div>
       </aside>

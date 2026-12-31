@@ -26,8 +26,8 @@ export default async function ShopHome({ params }: Props) {
     getCategories(store.id),
     getProductPage(store.id),
     getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })),
-    getProductPage(store.id, undefined, { sort: "price-low" }),
-    getProductPage(store.id, undefined, { sort: "price-high" }),
+    show.prices ? getProductPage(store.id, undefined, { sort: "price-low" }) : { products: [] },
+    show.prices ? getProductPage(store.id, undefined, { sort: "price-high" }) : { products: [] },
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));

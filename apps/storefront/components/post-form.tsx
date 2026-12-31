@@ -58,7 +58,7 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
           className: `shop-input ${wrong ? "!border-red-600" : ""}`, onChange: () => wrong && setErrors(({ [name]: _, ...others }) => others),
         };
         return (
-          <label key={name} className={`block text-sm font-medium ${wide ? "sm:col-span-2" : ""}`}>
+          <label key={name} className={`block text-sm font-medium ${wide ? "col-span-full" : ""}`}>
             {label}{optional && <span className="font-normal opacity-60"> (optional)</span>}
             {rows ? <textarea rows={rows} maxLength={rest.maxLength} {...shared} /> : <input {...rest} {...shared} />}
             {(wrong || hint) && <span id={`${name}-note`} className={`mt-1 block font-normal ${wrong ? "text-red-700" : "opacity-60"}`}>{wrong || hint}</span>}
@@ -66,11 +66,11 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
         );
       })}
       {children}
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
-      {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 sm:col-span-2">{message}</p>}
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 col-span-full">{error}</p>}
+      {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 col-span-full">{message}</p>}
       <button disabled={!ready || busy} className={plain
         ? "rounded-[var(--shop-button-radius)] border border-stone-300 px-4 py-2.5 text-sm font-semibold hover:border-[var(--shop-primary)] disabled:opacity-50"
-        : "shop-button w-full sm:col-span-2"}>{busy ? "Please wait…" : submit}</button>
+        : "shop-button w-full col-span-full"}>{busy ? "Please wait…" : submit}</button>
     </form>
   );
 }

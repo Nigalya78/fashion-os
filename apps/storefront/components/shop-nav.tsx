@@ -10,7 +10,10 @@ interface Category { id: string; slug: string; name: string; count: number; imag
 
 export type Template = "modern" | "classic" | "soft";
 
-interface Props { template: Template; storeName: string; logo: string; categories: Category[]; items: number; saved: number }
+interface Props {
+  template: Template; storeName: string; logo: string; categories: Category[]; items: number; saved: number;
+  offers: boolean; arrivals: boolean; phone: string; whatsapp: string;
+}
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const iconButton = "relative flex h-10 w-10 flex-none items-center justify-center rounded-[var(--shop-button-radius)] hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
@@ -49,7 +52,7 @@ const Thumb = ({ c, className }: { c: Category; className: string }) => c.image
   : <Garment names={[c.name]} seed={c.id} className={`flex-none ${className}`} />;
 
 /** One header for each template, with the same search, menu, wishlist and cart. */
-export function ShopNav({ template, storeName, logo, categories, items, saved }: Props) {
+export function ShopNav({ template, storeName, logo, categories, items, saved, offers, arrivals, phone, whatsapp }: Props) {
   // Route segments, not the pathname: the proxy rewrite makes the server's path differ from the browser's.
   const [section, slug] = useSelectedLayoutSegments();
   const [open, setOpen] = useState<"menu" | "categories" | "search" | null>(null);
@@ -93,8 +96,10 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
 
   const links = (
     <nav aria-label="Main" className={`flex items-center ${{ modern: "gap-7", classic: "gap-10", soft: "gap-1" }[template]}`}>
-      <Link href="/" className={link(home)} aria-current={current(home)}>Home</Link>
+      {template !== "soft" && <Link href="/" className={link(home)} aria-current={current(home)}>Home</Link>}
       <Link href="/shop" className={link(section === "shop")} aria-current={current(section === "shop")}>Shop all</Link>
+      {arrivals && <Link href="/#new" className={link(false)}>New in</Link>}
+      {offers && <Link href="/shop?offer=1" className={`${link(false)} !text-red-600`}>Offers</Link>}
       {categories.length > 0 && (
         <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(section === "c")}>
           Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
@@ -139,13 +144,15 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
   return (
     <div ref={header} className="relative">
       {template === "modern" && (
-        <div className="shop-container flex h-[4.5rem] items-center gap-2 lg:gap-8">
-          {menuButton}
-          {name}
-          <div className="hidden lg:block">{links}</div>
-          <div className="ml-auto hidden w-full max-w-xs lg:block"><SearchForm template={template} /></div>
-          <div className="ml-auto flex items-center gap-1 lg:ml-0">{searchButton("lg:hidden")}{actions}</div>
-        </div>
+        <>
+          <div className="shop-container flex h-[4.5rem] items-center gap-2 lg:gap-10">
+            {menuButton}
+            {name}
+            <div className="mx-auto hidden w-full max-w-xl lg:block"><SearchForm template={template} /></div>
+            <div className="ml-auto flex items-center gap-1 lg:ml-0">{searchButton("lg:hidden")}{actions}</div>
+          </div>
+          <div className="shop-container hidden pb-1 lg:block">{links}</div>
+        </>
       )}
 
       {template === "classic" && (
@@ -227,6 +234,8 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
           <ul className="text-sm font-semibold">
             <li><Link href="/" onClick={close} className="block py-3">Home</Link></li>
             <li><Link href="/shop" onClick={close} className="block py-3">Shop all</Link></li>
+            {arrivals && <li><Link href="/#new" onClick={close} className="block py-3">New arrivals</Link></li>}
+            {offers && <li><Link href="/shop?offer=1" onClick={close} className="block py-3 text-red-600">Offers</Link></li>}
           </ul>
           {categories.length > 0 && (
             <>
@@ -248,6 +257,8 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
             {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/track", "Track order"], ["/about", "About and contact"]].map(([href, label]) => (
               <li key={href}><Link href={href!} onClick={close} className="block py-3">{label}</Link></li>
             ))}
+            {whatsapp && <li><a href={whatsapp} target="_blank" rel="noreferrer" className="block py-3 font-semibold text-emerald-700">Chat on WhatsApp</a></li>}
+            {phone && <li><a href={`tel:${phone}`} className="block py-3">Call {phone}</a></li>}
           </ul>
         </nav>
       </dialog>

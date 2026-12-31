@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
-import { getCategories } from "@/lib/catalogue";
+import { getCategories, hasOffers } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
@@ -45,7 +45,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, all, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
+  const [cart, all, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
   const profile = parseProfile(store.profile);
   // Menus leave out categories with nothing to show yet.
   const categories = all.filter((c) => c._count.products > 0);
@@ -58,15 +58,24 @@ export default async function ShopLayout({ params, children }: Props) {
   return (
     <div style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
-        <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
-          {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}
-        </p>
+        <div className={`text-[11px] sm:text-xs ${look.announcement}`}>
+          {/* On wide screens: how to reach the shop on one side, help on the other. */}
+          <div className="shop-container grid items-center py-2 text-center lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
+            <p className="hidden text-left lg:block">{profile.phone && <a href={`tel:${profile.phone}`} className="hover:underline">Call {profile.phone}</a>}</p>
+            <p>{parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}</p>
+            <nav aria-label="Help" className="hidden justify-end gap-5 lg:flex">
+              <Link href="/track" className="hover:underline">Track order</Link>
+              <Link href="/about" className="hover:underline">About and contact</Link>
+            </nav>
+          </div>
+        </div>
       )}
       <header className={`sticky top-0 z-30 ${look.header}`}>
         {paused ? (
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
           <ShopNav template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
+            offers={offers} arrivals={parseHome(store.home).sections.newArrivals} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
       </header>
@@ -126,6 +135,10 @@ export default async function ShopLayout({ params, children }: Props) {
           <Link href="/" className="flex flex-col items-center gap-0.5 py-2"><HomeIcon /> Home</Link>
           <Link href="/shop" className="flex flex-col items-center gap-0.5 py-2"><ProductIcon /> Shop</Link>
           {hasCategoryTiles && <Link href="/#categories" className="flex flex-col items-center gap-0.5 py-2"><CategoryIcon /> Categories</Link>}
+          <Link href="/wishlist" className="flex flex-col items-center gap-0.5 py-2">
+            <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5 fill-none stroke-current" strokeWidth={1.7}><path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z" /></svg>
+            Wishlist{saved.length > 0 && ` (${saved.length})`}
+          </Link>
           <Link href="/cart" className="flex flex-col items-center gap-0.5 py-2"><BagIcon /> Cart{items > 0 && ` (${items})`}</Link>
         </nav>
       )}

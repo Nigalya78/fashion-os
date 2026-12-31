@@ -26,5 +26,11 @@ export function getProductPage(storeId: string, categorySlug?: string, filters?:
   return pages(JSON.stringify([storeId, categorySlug, page, sort]), () => listProducts(storeId, options));
 }
 
+const onOffer = ttlCache<boolean>(TTL_MS);
+
+/** Whether the menu should offer an "Offers" link: something discounted and in stock. */
+export const hasOffers = (storeId: string) =>
+  onOffer(storeId, () => listProducts(storeId, { activeOnly: true, onOffer: true, inStock: true }).then((page) => page.products.length > 0));
+
 /** Once per request, however many parts of the page ask. */
 export const getProductBySlug = cache(getActiveProduct);

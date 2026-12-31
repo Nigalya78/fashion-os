@@ -88,14 +88,14 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
   const current = (active: boolean) => (active ? ("page" as const) : undefined);
   const link = (active: boolean) => {
     const base = "flex items-center gap-1 whitespace-nowrap";
-    if (template === "soft") return `${base} rounded-full px-3 py-2 text-sm font-bold ${active ? "bg-[var(--shop-primary)] text-white" : "hover:bg-[var(--shop-primary)]/10"}`;
+    if (template === "soft") return `${base} rounded-full px-2 py-2 text-sm font-bold xl:px-3 ${active ? "bg-[var(--shop-primary)] text-white" : "hover:bg-[var(--shop-primary)]/10"}`;
     const tone = active ? "text-[var(--shop-primary)]" : "hover:text-[var(--shop-primary)]";
     return `${base} py-2 ${template === "classic" ? "shop-heading text-lg font-semibold" : "text-[15px]"} ${tone}`;
   };
   const [first, ...rest] = storeName.split(" ");
 
   const brand = (
-    <Link href="/" className="flex min-w-0 items-center gap-3 lg:max-w-[16rem] lg:flex-none">
+    <Link href="/" className="flex min-w-0 items-center gap-3 lg:max-w-[12rem] lg:flex-none xl:max-w-[16rem]">
       {logo && <img src={logo} alt="" className={`h-10 w-10 flex-none object-cover sm:h-12 sm:w-12 ${template === "modern" ? "rounded-md" : "rounded-full"}`} />}
       <span className="min-w-0">
         {/* The first word takes the shop's colour. */}
@@ -108,17 +108,17 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
   );
 
   const links = (
-    <nav aria-label="Main" className={`hidden items-center lg:flex ${template === "soft" ? "gap-0.5" : "gap-6"}`}>
-      <Link href="/shop" className={link(section === "shop")} aria-current={current(section === "shop")}>Shop</Link>
+    <nav aria-label="Main" className={`hidden items-center lg:flex ${template === "soft" ? "gap-0.5" : "gap-4 xl:gap-6"}`}>
+      <Link href="/shop" onClick={close} className={link(section === "shop")} aria-current={current(section === "shop")}>Shop</Link>
       {categories.length > 0 && (
         <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
           Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
         </button>
       )}
-      {arrivals && <Link href="/#new" className={link(false)}>New in</Link>}
-      {offers && <Link href="/shop?offer=1" className={`${link(false)} !text-red-600`}>Offers</Link>}
-      {hasStory && <Link href="/about" className={`${link(section === "about")} max-xl:hidden`} aria-current={current(section === "about")}>Our story</Link>}
-      <Link href="/about#contact" className={`${link(!hasStory && section === "about")} max-xl:hidden`}>Contact</Link>
+      {arrivals && <Link href="/#new" onClick={close} className={link(false)}>New in</Link>}
+      {offers && <Link href="/shop?offer=1" onClick={close} className={`${link(false)} !text-red-600`}>Offers</Link>}
+      {hasStory && <Link href="/about" onClick={close} className={link(section === "about")} aria-current={current(section === "about")}>Our story</Link>}
+      <Link href="/about#contact" onClick={close} className={link(!hasStory && section === "about")}>Contact</Link>
     </nav>
   );
 
@@ -128,7 +128,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
         <MenuIcon />
       </button>
       {brand}
-      <div className="hidden lg:ml-4 lg:block">{links}</div>
+      <div className="hidden lg:block xl:ml-4">{links}</div>
       <div className="ml-auto hidden w-56 flex-none xl:block 2xl:w-72"><SearchForm template={template} /></div>
       <div className="ml-auto flex items-center gap-1 xl:ml-0">
         <button type="button" onClick={() => toggle("search")} aria-label="Search" aria-expanded={open === "search"} className={`${iconButton} xl:hidden`}>

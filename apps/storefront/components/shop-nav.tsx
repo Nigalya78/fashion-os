@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowIcon, BagIcon, CloseIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
+import { ArrowIcon, BagIcon, CloseIcon, DeliveryIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -10,24 +10,28 @@ interface Category { id: string; slug: string; name: string; count: number; imag
 
 export type Template = "modern" | "classic" | "soft";
 
-interface Props { template: Template; storeName: string; logo: string; categories: Category[]; items: number; saved: number }
+interface Props {
+  template: Template; storeName: string; logo: string; categories: Category[]; items: number; saved: number;
+  tagline: string; hasStory: boolean; offers: boolean; arrivals: boolean; phone: string; whatsapp: string;
+}
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const iconButton = "relative flex h-10 w-10 flex-none items-center justify-center rounded-[var(--shop-button-radius)] hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
 
 function SearchForm({ template, autoFocus = false }: { template: Template; autoFocus?: boolean }) {
   const look = {
-    modern: "rounded-full border-transparent bg-stone-100 px-4 py-2.5 focus-within:border-[var(--shop-primary)] focus-within:bg-white",
-    classic: "border-x-0 border-t-0 border-stone-300 py-2 focus-within:border-[var(--shop-primary)]",
-    soft: "rounded-full border-[var(--shop-primary)]/20 bg-[var(--shop-primary)]/5 px-4 py-2.5 focus-within:border-[var(--shop-primary)]",
+    modern: "rounded-full border-stone-200 bg-stone-50 focus-within:border-[var(--shop-primary)] focus-within:bg-white",
+    classic: "border-stone-300 bg-white focus-within:border-[var(--shop-primary)]",
+    soft: "rounded-full border-[var(--shop-primary)]/20 bg-[var(--shop-primary)]/5 focus-within:border-[var(--shop-primary)]",
   }[template];
   return (
     // A plain form, so search works before the page's script has loaded.
-    <form action="/shop" role="search" className={`flex w-full items-center gap-2 border ${look}`}>
-      <SearchIcon className="h-4 w-4 flex-none text-[var(--shop-primary)]" />
+    <form action="/shop" role="search" className={`flex w-full items-center gap-2 border py-1 pl-4 pr-1 text-stone-900 ${look}`}>
       <input type="search" name="q" required maxLength={60} autoFocus={autoFocus} aria-label="Search products" placeholder="Search name or code"
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-      <button className="sr-only">Search</button>
+        className="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none" />
+      <button aria-label="Search" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-stone-500 hover:text-[var(--shop-primary)]">
+        <SearchIcon className="h-5 w-5" />
+      </button>
     </form>
   );
 }
@@ -48,8 +52,8 @@ const Thumb = ({ c, className }: { c: Category; className: string }) => c.image
   ? <img src={c.image} alt="" loading="lazy" className={`flex-none object-cover ${className}`} />
   : <Garment names={[c.name]} seed={c.id} className={`flex-none ${className}`} />;
 
-/** One header for each template, with the same search, menu, wishlist and cart. */
-export function ShopNav({ template, storeName, logo, categories, items, saved }: Props) {
+/** One line: the shop, its links, search, wishlist, order tracking and cart. The template sets the manner. */
+export function ShopNav({ template, storeName, logo, categories, items, saved, tagline, hasStory, offers, arrivals, phone, whatsapp }: Props) {
   // Route segments, not the pathname: the proxy rewrite makes the server's path differ from the browser's.
   const [section, slug] = useSelectedLayoutSegments();
   const [open, setOpen] = useState<"menu" | "categories" | "search" | null>(null);
@@ -80,103 +84,76 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
     };
   }, [open]);
 
-  const home = section === undefined;
-  const currentCategory = section === "c" && slug ? decodeURIComponent(slug) : "";
+  const currentCategory = section === "c" && slug;
   const current = (active: boolean) => (active ? ("page" as const) : undefined);
   const link = (active: boolean) => {
     const base = "flex items-center gap-1 whitespace-nowrap";
-    if (template === "soft") return `${base} rounded-full px-4 py-2 text-sm font-bold ${active ? "bg-[var(--shop-primary)] text-white" : "hover:bg-[var(--shop-primary)]/10"}`;
-    const line = active ? "border-[var(--shop-primary)] text-[var(--shop-primary)]" : "border-transparent hover:text-[var(--shop-primary)]";
-    if (template === "classic") return `${base} border-b py-3 text-xs font-medium uppercase tracking-[0.2em] ${line}`;
-    return `${base} border-b py-1.5 text-[13px] font-medium uppercase tracking-[0.12em] ${line}`;
+    if (template === "soft") return `${base} rounded-full px-2 py-2 text-sm font-bold xl:px-3 ${active ? "bg-[var(--shop-primary)] text-white" : "hover:bg-[var(--shop-primary)]/10"}`;
+    const tone = active ? "text-[var(--shop-primary)]" : "hover:text-[var(--shop-primary)]";
+    return `${base} py-2 ${template === "classic" ? "shop-heading text-lg font-semibold" : "text-[15px]"} ${tone}`;
   };
+  const [first, ...rest] = storeName.split(" ");
 
-  const links = (
-    <nav aria-label="Main" className={`flex items-center ${{ modern: "gap-7", classic: "gap-10", soft: "gap-1" }[template]}`}>
-      <Link href="/" className={link(home)} aria-current={current(home)}>Home</Link>
-      <Link href="/shop" className={link(section === "shop")} aria-current={current(section === "shop")}>Shop all</Link>
-      {categories.length > 0 && (
-        <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(section === "c")}>
-          Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
-        </button>
-      )}
-      {categories.slice(0, template === "classic" ? 3 : 2).map((c) => (
-        <Link key={c.id} href={`/c/${c.slug}`} className={`${link(currentCategory === c.slug)} max-xl:hidden`} aria-current={current(currentCategory === c.slug)}>
-          {c.name}
-        </Link>
-      ))}
-    </nav>
-  );
-
-  const name = (
-    <Link href="/" className={`flex min-w-0 items-center gap-2.5 text-[var(--shop-primary)] ${template === "classic" ? "justify-center" : ""}`}>
-      {logo && <img src={logo} alt="" className={`h-10 w-10 flex-none object-cover ${template === "modern" ? "rounded-md" : "rounded-full"}`} />}
-      <span className={`shop-heading truncate ${{
-        modern: "text-xl font-semibold uppercase !tracking-[0.06em] text-stone-900 sm:text-2xl",
-        classic: "text-xl font-bold uppercase !tracking-[0.12em] sm:text-3xl",
-        soft: "text-lg font-extrabold sm:text-2xl",
-      }[template]}`}>{storeName}</span>
+  const brand = (
+    <Link href="/" className="flex min-w-0 items-center gap-3 lg:max-w-[12rem] lg:flex-none xl:max-w-[16rem]">
+      {logo && <img src={logo} alt="" className={`h-10 w-10 flex-none object-cover sm:h-12 sm:w-12 ${template === "modern" ? "rounded-md" : "rounded-full"}`} />}
+      <span className="min-w-0">
+        {/* The first word takes the shop's colour. */}
+        <span className={`shop-heading block truncate text-xl leading-tight sm:text-2xl ${template === "soft" ? "font-extrabold" : "font-bold"}`}>
+          <span className="text-[var(--shop-primary)]">{first}</span>{rest.length > 0 && ` ${rest.join(" ")}`}
+        </span>
+        {tagline && <span className="hidden truncate text-[10px] uppercase tracking-[0.18em] opacity-60 sm:block">{tagline}</span>}
+      </span>
     </Link>
   );
 
-  const menuButton = (
-    <button type="button" onClick={() => toggle("menu")} aria-label="Menu" aria-expanded={open === "menu"} className={`${iconButton} lg:hidden`}>
-      <MenuIcon />
-    </button>
+  const links = (
+    <nav aria-label="Main" className={`hidden items-center lg:flex ${template === "soft" ? "gap-0.5" : "gap-4 xl:gap-6"}`}>
+      <Link href="/shop" onClick={close} className={link(section === "shop")} aria-current={current(section === "shop")}>Shop</Link>
+      {categories.length > 0 && (
+        <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
+          Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
+        </button>
+      )}
+      {arrivals && <Link href="/#new" onClick={close} className={link(false)}>New in</Link>}
+      {offers && <Link href="/shop?offer=1" onClick={close} className={`${link(false)} !text-red-600`}>Offers</Link>}
+      {hasStory && <Link href="/about" onClick={close} className={link(section === "about")} aria-current={current(section === "about")}>Our story</Link>}
+      <Link href="/about#contact" onClick={close} className={link(!hasStory && section === "about")}>Contact</Link>
+    </nav>
   );
-  const searchButton = (className: string) => (
-    <button type="button" onClick={() => toggle("search")} aria-label="Search" aria-expanded={open === "search"} className={`${iconButton} ${className}`}>
-      <SearchIcon />
-    </button>
-  );
-  const actions = (
+
+  const row = (
     <>
-      <Link href="/wishlist" aria-label={`Wishlist, ${saved} items`} className={`${iconButton} max-sm:hidden`}><Heart /><Count value={saved} /></Link>
-      <Link href="/cart" aria-label={`Cart, ${items} items`} className={iconButton}><BagIcon className="h-6 w-6" /><Count value={items} /></Link>
+      <button type="button" onClick={() => toggle("menu")} aria-label="Menu" aria-expanded={open === "menu"} className={`${iconButton} lg:hidden`}>
+        <MenuIcon />
+      </button>
+      {brand}
+      <div className="hidden lg:block xl:ml-4">{links}</div>
+      <div className="ml-auto hidden w-56 flex-none xl:block 2xl:w-72"><SearchForm template={template} /></div>
+      <div className="ml-auto flex items-center gap-1 xl:ml-0">
+        <button type="button" onClick={() => toggle("search")} aria-label="Search" aria-expanded={open === "search"} className={`${iconButton} xl:hidden`}>
+          <SearchIcon />
+        </button>
+        <Link href="/wishlist" aria-label={`Wishlist, ${saved} items`} className={`${iconButton} max-sm:hidden`}><Heart /><Count value={saved} /></Link>
+        <Link href="/track" aria-label="Track your order" title="Track your order" className={`${iconButton} max-sm:hidden`}><DeliveryIcon className="h-6 w-6" /></Link>
+        <Link href="/cart" aria-label={`Cart, ${items} items`} className={iconButton}><BagIcon className="h-6 w-6" /><Count value={items} /></Link>
+      </div>
     </>
   );
 
   return (
     <div ref={header} className="relative">
-      {template === "modern" && (
-        <div className="shop-container flex h-[4.5rem] items-center gap-2 lg:gap-8">
-          {menuButton}
-          {name}
-          <div className="hidden lg:block">{links}</div>
-          <div className="ml-auto hidden w-full max-w-xs lg:block"><SearchForm template={template} /></div>
-          <div className="ml-auto flex items-center gap-1 lg:ml-0">{searchButton("lg:hidden")}{actions}</div>
-        </div>
-      )}
-
-      {template === "classic" && (
-        <>
-          <div className="shop-container grid h-[4.5rem] grid-cols-[1fr_auto_1fr] items-center gap-2 lg:h-24">
-            <div className="flex items-center">
-              {menuButton}
-              <div className="hidden w-full max-w-[15rem] lg:block"><SearchForm template={template} /></div>
-              {searchButton("lg:hidden max-sm:hidden")}
-            </div>
-            <div className="min-w-0 max-w-[50vw]">{name}</div>
-            <div className="flex items-center justify-end gap-1">{searchButton("sm:hidden")}{actions}</div>
-          </div>
-          <div className="hidden justify-center border-t border-current/10 lg:flex">{links}</div>
-        </>
-      )}
-
-      {template === "soft" && (
+      {template === "soft" ? (
         <div className="shop-container py-2.5 max-sm:px-2.5">
-          <div className="flex h-16 items-center gap-1 rounded-full bg-white px-2 text-stone-900 shadow-lg shadow-[var(--shop-primary)]/10 sm:gap-2 sm:px-3 lg:gap-4 lg:px-5">
-            {menuButton}
-            {name}
-            <div className="mx-auto hidden lg:block">{links}</div>
-            <div className="ml-auto flex items-center gap-1 lg:ml-0">{searchButton("")}{actions}</div>
-          </div>
+          <div className="flex h-16 items-center gap-1 rounded-full bg-white px-2 text-stone-900 shadow-lg shadow-[var(--shop-primary)]/10 sm:gap-2 sm:px-3 lg:gap-3 lg:px-5">{row}</div>
         </div>
+      ) : (
+        <div className="shop-container flex h-[4.5rem] items-center gap-2 lg:h-[5.5rem] lg:gap-4">{row}</div>
       )}
 
       {/* The search buttons need a script, so without one the box is simply shown. */}
       <noscript>
-        <div className={`shop-container pb-2 ${template === "soft" ? "" : "lg:hidden"}`}><SearchForm template={template} /></div>
+        <div className="shop-container pb-2"><SearchForm template={template} /></div>
       </noscript>
 
       {open === "search" && (
@@ -227,6 +204,8 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
           <ul className="text-sm font-semibold">
             <li><Link href="/" onClick={close} className="block py-3">Home</Link></li>
             <li><Link href="/shop" onClick={close} className="block py-3">Shop all</Link></li>
+            {arrivals && <li><Link href="/#new" onClick={close} className="block py-3">New arrivals</Link></li>}
+            {offers && <li><Link href="/shop?offer=1" onClick={close} className="block py-3 text-red-600">Offers</Link></li>}
           </ul>
           {categories.length > 0 && (
             <>
@@ -248,6 +227,8 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
             {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/track", "Track order"], ["/about", "About and contact"]].map(([href, label]) => (
               <li key={href}><Link href={href!} onClick={close} className="block py-3">{label}</Link></li>
             ))}
+            {whatsapp && <li><a href={whatsapp} target="_blank" rel="noreferrer" className="block py-3 font-semibold text-emerald-700">Chat on WhatsApp</a></li>}
+            {phone && <li><a href={`tel:${phone}`} className="block py-3">Call {phone}</a></li>}
           </ul>
         </nav>
       </dialog>

@@ -27,7 +27,7 @@ export default async function About({ params }: { params: Promise<{ host: string
         {p.about && <p className="mt-5 whitespace-pre-line leading-relaxed">{p.about}</p>}
       </header>
       {contact.length > 0 && (
-        <section id="contact" className="shop-panel text-stone-900">
+        <section id="contact" className="shop-panel scroll-mt-32 text-stone-900">
           <h2 className="mb-3 font-semibold">Contact us</h2>
           <dl className="divide-y divide-stone-100 text-sm">
             {contact.map(([name, value]) => <div key={name} className="flex justify-between gap-4 py-3"><dt className="text-stone-500">{name}</dt><dd className="text-right">{value}</dd></div>)}

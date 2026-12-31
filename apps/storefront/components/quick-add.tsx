@@ -4,9 +4,10 @@ import { BagIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { postInTurn } from "@/lib/queue";
 
 const problems: Record<string, string> = {
-  stock: "No more in stock",
+  stock: "No more can be added",
   full: "Your cart is full",
   unavailable: "No longer available",
 };
@@ -27,7 +28,7 @@ export function QuickAdd({ variantId, name, className }: { variantId: string; na
     event.preventDefault();
     const body = new FormData(event.currentTarget);
     setBusy(true);
-    const response = await fetch("/cart/add", { method: "POST", body, headers: { accept: "application/json" } }).catch(() => null);
+    const response = await postInTurn("/cart/add", body);
     const reply: { notice: string | null } | null = response?.ok ? await response.json().catch(() => null) : null;
     setBusy(false);
     if (!reply) return setSaid({ text: "Could not add. Try again", added: false });

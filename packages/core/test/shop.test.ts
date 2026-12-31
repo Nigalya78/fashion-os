@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, duplicateProduct, findProductByCode, getActiveProduct, getProduct, listFacets, listProducts, requireShop, saveVariants, type Shop } from "../src/catalogue";
 import { deleteBanner, saveBanner, saveHomeSettings, updateBanner } from "../src/home";
-import { bannerState, homePoints, parseHome } from "../src/home-rules";
+import { bannerState, homePoints, parseHome, priceSteps } from "../src/home-rules";
 import { createCoupon, listCoupons, setCouponActive } from "../src/coupons";
 import { couponDiscount } from "../src/coupon-rules";
 import { listCustomers } from "../src/customers";
@@ -246,5 +246,13 @@ describe("platform staff", () => {
     expect(monthlyPrice(moved)).toBe(starter.pricePaise);
     expect(moved.planOverrides).toEqual({ products: 900 });
     expect(await admin.auditLog.count({ where: { storeId: shop.id, actorId: staff } })).toBe(4);
+  });
+});
+
+describe("shop by price", () => {
+  it("offers only limits that split the shop, and never a single one", () => {
+    expect(priceSteps(30_000, 600_000)).toEqual([499, 999, 1999, 4999]);
+    expect(priceSteps(80_000, 150_000)).toEqual([]);
+    expect(priceSteps(80_000, 250_000)).toEqual([999, 1999]);
   });
 });

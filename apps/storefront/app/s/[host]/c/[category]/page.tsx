@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductListing } from "@/components/product-grid";
 import { getCategories } from "@/lib/catalogue";
@@ -5,6 +6,13 @@ import { readFilters, type Query } from "@/lib/filters";
 import { getStore } from "@/lib/store";
 
 type Props = { params: Promise<{ host: string; category: string }>; searchParams: Promise<Query> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { host, category } = await params;
+  const store = await getStore(host);
+  const found = (await getCategories(store.id)).find((c) => c.slug === decodeURIComponent(category));
+  return { title: found?.name, description: found?.description || undefined };
+}
 
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { host, category } = await params;

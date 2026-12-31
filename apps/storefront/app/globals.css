@@ -34,7 +34,7 @@
   .shop-card { border-radius: min(calc(var(--shop-radius) * 2.5), 1.5rem); }
   /* Section headings. Each template arranges the same three pieces differently. */
   .shop-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-  .shop-head-link { flex: none; font-size: 0.875rem; font-weight: 600; color: var(--shop-primary); }
+  .shop-head-link { flex: none; padding-block: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--shop-primary); }
   .shop-head-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   /* Modern: quiet and editorial, so the photos do the talking. */

@@ -69,7 +69,12 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
     const press = (event: PointerEvent) => !header.current?.contains(event.target as Node) && setOpen(null);
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", press);
+    // The phone menu is hidden on wide screens, but while open it would still lock the page.
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const widened = () => wide.matches && setOpen((now) => (now === "menu" ? null : now));
+    wide.addEventListener("change", widened);
     return () => {
+      wide.removeEventListener("change", widened);
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", press);
     };
@@ -168,6 +173,11 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
           </div>
         </div>
       )}
+
+      {/* The search buttons need a script, so without one the box is simply shown. */}
+      <noscript>
+        <div className={`shop-container pb-2 ${template === "soft" ? "" : "lg:hidden"}`}><SearchForm template={template} /></div>
+      </noscript>
 
       {open === "search" && (
         <div className="absolute inset-x-0 top-full z-10">

@@ -25,7 +25,7 @@ export default async function ShopHome({ params }: Props) {
   const [all, { products, nextCursor }, onOffer] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
-    show.offers ? getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })) : null,
+    getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })),
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));
@@ -34,7 +34,8 @@ export default async function ShopHome({ params }: Props) {
   // Full rows of four once there are enough to choose from.
   const latest = products.slice(0, products.length > 4 ? Math.min(8, products.length - (products.length % 4)) : 4);
   // The best savings first.
-  const offers = (onOffer?.products ?? []).filter((p) => p.variants.some((v) => v.stock > 0)).sort((a, b) => off(b) - off(a)).slice(0, 4);
+  const onSale = onOffer.products.filter((p) => p.variants.some((v) => v.stock > 0));
+  const offers = show.offers ? onSale.sort((a, b) => off(b) - off(a)).slice(0, 4) : [];
 
   const assurances = <Assurances template={template} points={homePoints(words, deliveryLine(store.shipping))} />;
 
@@ -46,7 +47,7 @@ export default async function ShopHome({ params }: Props) {
           <Banners slides={slides} template={template} />
         </>
       ) : (
-        <Hero template={template} words={words} name={store.name} tagline={profile.tagline} categories={categories}
+        <Hero template={template} hasOffers={onSale.length > 0} words={words} name={store.name} tagline={profile.tagline} categories={categories}
           photoKey={profile.bannerKey || products.find((p) => p.images[0])?.images[0]?.key} />
       )}
       {/* Soft shops lead with their round categories; the others with the delivery points. */}

@@ -59,7 +59,7 @@ export function Banners({ slides, template }: { slides: Slide[]; template: "mode
             {s.image ? (
               <>
                 <img src={s.image} alt="" fetchPriority={index ? "low" : "high"} loading={index ? "lazy" : "eager"} className="absolute inset-0 h-full w-full object-cover" />
-                <span className={`absolute inset-0 ${centred ? "bg-black/40" : "bg-gradient-to-t from-black/75 via-black/25 to-transparent sm:bg-gradient-to-r sm:from-black/70 sm:via-black/30"}`} />
+                <span className={`absolute inset-0 ${centred ? "bg-black/55" : "bg-gradient-to-t from-black/75 via-black/25 to-transparent sm:bg-gradient-to-r sm:from-black/70 sm:via-black/30"}`} />
               </>
             ) : (
               <>

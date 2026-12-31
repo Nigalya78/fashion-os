@@ -1,4 +1,4 @@
-import { findStoreByHost } from "@fashionos/core";
+import { findStoreByHost, OrderError, ShopperError } from "@fashionos/core";
 
 // The shop site uses plain route handlers, not server actions: a server action's
 // redirect is fetched internally under the wrong host, which loses the shop.
@@ -27,4 +27,24 @@ export function clientIp(request: Request): string {
 /** Relative, so the browser stays on the shop's own address. */
 export function seeOther(path: string) {
   return new Response(null, { status: 303, headers: { Location: path } });
+}
+
+type Answer = { next?: string; message?: string };
+
+/** For the forms sent by PostForm: every check first, then the work, then an answer it understands. */
+export async function answerForm(request: Request, allow: (key: string) => boolean,
+  work: (store: NonNullable<Awaited<ReturnType<typeof storeForRequest>>>, form: FormData) => Promise<Answer>) {
+  const fail = (error: string, status: number, fields?: Record<string, string>) => Response.json({ error, fields }, { status });
+  if (!isSameOrigin(request)) return fail("Forbidden", 403);
+  const [form, store] = await Promise.all([readForm(request), storeForRequest(request)]);
+  if (!form) return fail("Bad request", 400);
+  if (!store || store.status === "PAUSED") return fail("Shop not found", 404);
+  if (!allow(`${store.id}:${clientIp(request)}`)) return fail("Too many tries. Please wait a few minutes.", 429);
+  try {
+    return Response.json({ ok: true, ...(await work(store, form)) });
+  } catch (error) {
+    if (error instanceof ShopperError) return fail(error.message, 422, error.fields);
+    if (error instanceof OrderError) return fail(error.message, 422, error.fields ?? (error.field ? { [error.field]: error.message } : undefined));
+    throw error;
+  }
 }

@@ -18,6 +18,10 @@ export const statusTones: Record<keyof typeof statusLabels, Tone> = {
   CANCELLED: "red",
 };
 
+export const returnLabels: Record<string, string> = {
+  REQUESTED: "Return requested", APPROVED: "Return accepted", DECLINED: "Return declined", RETURNED: "Returned",
+};
+
 export const formatDate = (date: Date) =>
   date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 

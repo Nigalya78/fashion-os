@@ -1,6 +1,7 @@
 import { formatPaise, listCustomers, whatsappUrl } from "@fashionos/core";
 import { Button, buttonClasses, Card, controlClasses, EmptyState, PageHeader, StoreIcon, Table } from "@fashionos/ui";
 import Link from "next/link";
+import { PasswordLink } from "@/components/password-link";
 import { requireShopPage } from "@/lib/shop";
 
 type Props = { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ q?: string; cursor?: string }> };
@@ -26,7 +27,9 @@ export default async function Customers({ params, searchParams }: Props) {
                 <td><span className="font-semibold">{c.name}</span><a href={`tel:${c.phone}`} className="block text-xs text-stone-500 hover:underline">{c.phone}</a></td>
                 <td className="tabular-nums"><Link href={`/${store.slug}/orders?q=${c.phone}`} className="text-brand-700 hover:underline">{c.orders}</Link></td>
                 <td className="font-medium tabular-nums">{formatPaise(c.spentPaise)}</td>
-                <td className="text-right"><a href={whatsappUrl(c.phone, `Hello ${c.name}, this is ${store.name}.`)} target="_blank" rel="noreferrer" className={buttonClasses("ghost")}>WhatsApp</a></td>
+                <td className="text-right">
+                  {c.hasAccount && <PasswordLink storeSlug={store.slug} phone={c.phone} name={c.name} shopName={store.name} />}
+                  <a href={whatsappUrl(c.phone, `Hello ${c.name}, this is ${store.name}.`)} target="_blank" rel="noreferrer" className={buttonClasses("ghost")}>WhatsApp</a></td>
               </tr>
             ))}
           </Table>

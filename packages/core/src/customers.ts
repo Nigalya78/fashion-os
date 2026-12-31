@@ -20,9 +20,11 @@ export async function listCustomers(storeId: string, { cursor, search }: { curso
       _count: true,
       _sum: { totalPaise: true },
     });
+    const accounts = await tx.shopperAccount.findMany({ where: { phone: { in: page.map((c) => c.phone) } }, select: { phone: true } });
+    const signedUp = new Set(accounts.map((a) => a.phone));
     const byId = new Map(totals.map((t) => [t.customerId, t]));
     return {
-      customers: page.map((c) => ({ ...c, orders: byId.get(c.id)?._count ?? 0, spentPaise: byId.get(c.id)?._sum.totalPaise ?? 0 })),
+      customers: page.map((c) => ({ ...c, hasAccount: signedUp.has(c.phone), orders: byId.get(c.id)?._count ?? 0, spentPaise: byId.get(c.id)?._sum.totalPaise ?? 0 })),
       nextCursor: rows.length > CUSTOMER_PAGE_SIZE ? page.at(-1)!.id : null,
     };
   });

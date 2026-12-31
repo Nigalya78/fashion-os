@@ -1,4 +1,4 @@
-import { countOrders, listOrders } from "@fashionos/core";
+import { countOpenReturns, countOrders, listOrders } from "@fashionos/core";
 import { Button, buttonClasses, Card, controlClasses, EmptyState, OrderIcon, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { OrdersTable } from "@/components/orders-table";
@@ -6,15 +6,17 @@ import { requireShopPage } from "@/lib/shop";
 
 type Props = { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ cursor?: string; status?: string; q?: string }> };
 
-const tabs = [["", "All"], ["CONFIRMED", "To pack"], ["PACKED", "To ship"], ["SHIPPED", "On the way"], ["DELIVERED", "Delivered"], ["CANCELLED", "Cancelled"]] as const;
+const tabs = [["", "All"], ["CONFIRMED", "To pack"], ["PACKED", "To ship"], ["SHIPPED", "On the way"], ["DELIVERED", "Delivered"], ["RETURNS", "Returns"], ["CANCELLED", "Cancelled"]] as const;
 
 export default async function Orders({ params, searchParams }: Props) {
   const store = await requireShopPage(params);
   const { cursor, status = "", q = "" } = await searchParams;
-  const [{ orders, nextCursor }, counts] = await Promise.all([
-    listOrders(store.id, cursor, undefined, { status: String(status), search: String(q) }),
+  const [{ orders, nextCursor }, byStatus, openReturns] = await Promise.all([
+    listOrders(store.id, cursor, undefined, { status: String(status), search: String(q), returns: status === "RETURNS" }),
     countOrders(store.id),
+    countOpenReturns(store.id),
   ]);
+  const counts = { ...byStatus, RETURNS: openReturns };
   return (
     <>
       <PageHeader title="Orders" description="Newest first. Use the button on each row to move it along." />

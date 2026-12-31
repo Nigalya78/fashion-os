@@ -86,15 +86,16 @@ interface PlaceOrder {
   /** What the shopper was shown. The server's own total is what is charged. */
   expectedTotalPaise: number;
   couponCode?: string;
+  /** The signed-in shopper, if any. */
+  accountId?: string;
 }
-
 
 async function lockOrders(tx: Tx, storeId: string) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"orders:" + storeId}))::text`;
 }
 
 /** Cash on delivery: stock is taken and the order confirmed in one transaction. */
-export async function placeCodOrder({ storeId, lines, address, checkoutKey, expectedTotalPaise, couponCode }: PlaceOrder) {
+export async function placeCodOrder({ storeId, lines, address, checkoutKey, expectedTotalPaise, couponCode, accountId }: PlaceOrder) {
   const parsed = addressSchema.safeParse(address);
   if (!parsed.success) throw new OrderError(parsed.error.issues[0]?.message ?? "Check your details", undefined, fieldErrors(parsed.error));
   const { name, phone } = parsed.data;
@@ -160,6 +161,7 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
         storeId,
         number: (last?.number ?? 1000) + 1,
         customerId: customer.id,
+        accountId,
         checkoutKey,
         status: "CONFIRMED",
         paymentMethod: "COD",
@@ -192,7 +194,7 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
 export const ORDER_PAGE_SIZE = 24;
 
 export async function listOrders(storeId: string, cursor?: string, pageSize = ORDER_PAGE_SIZE,
-  { status, search }: { status?: string; search?: string } = {}) {
+  { status, search, returns }: { status?: string; search?: string; /** Only returns waiting for an answer or a parcel. */ returns?: boolean } = {}) {
   // "1001" is an order number; a longer run of digits is a phone number.
   const digits = search?.replace(/\D/g, "").slice(-10) ?? "";
   // Something typed with no number in it matches nothing, not everything.
@@ -201,6 +203,7 @@ export async function listOrders(storeId: string, cursor?: string, pageSize = OR
     tx.order.findMany({
       where: {
         ...(status && Object.hasOwn(NEXT_STATUSES, status) && { status: status as OrderStatus }),
+        ...(returns && { returnStatus: { in: ["REQUESTED", "APPROVED"] } }),
         ...(digits && (digits.length < 7 ? { number: Number(digits) } : { customer: { phone: { contains: digits } } })),
       },
       orderBy: { number: "desc" },
@@ -216,6 +219,11 @@ export async function listOrders(storeId: string, cursor?: string, pageSize = OR
 export async function countOrders(storeId: string): Promise<Partial<Record<OrderStatus, number>>> {
   const rows = await withStore(storeId, (tx) => tx.order.groupBy({ by: ["status"], _count: true }));
   return Object.fromEntries(rows.map((r) => [r.status, r._count]));
+}
+
+/** Returns a seller still has to deal with. */
+export function countOpenReturns(storeId: string) {
+  return withStore(storeId, (tx) => tx.order.count({ where: { status: "DELIVERED", returnStatus: { in: ["REQUESTED", "APPROVED"] } } }));
 }
 
 /** A shopper's own order, found by the number and phone they ordered with. */
@@ -241,29 +249,72 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
-/** Cancelling puts the stock back, exactly once. */
-export async function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
+/** Cancelling puts the stock back, exactly once. Call inside the shop's order lock. */
+async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
+  const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
+  if (!order || !allowed(order.status)) throw new OrderError("That order has already changed. Reload the page.");
+  const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { ...extra, status } });
+  if (!count) throw new OrderError("That order has already changed. Reload the page.");
+  if (status !== "CANCELLED") return;
+  if (order.couponId) await tx.coupon.updateMany({ where: { id: order.couponId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+  for (const item of order.items) {
+    if (item.variantId) await tx.variant.updateMany({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } });
+  }
+}
+
+/** Runs a seller's change to an order while no checkout can touch the same stock. */
+async function changeOrder(userId: string, storeSlug: string, orderId: string, change: (tx: Tx) => Promise<void>) {
   if (!isId(orderId)) throw new OrderError("Reload the page and try again");
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.store.status === "PAUSED") throw new OrderError("You cannot change this order");
-  const storeId = membership.storeId;
+  await withStore(membership.storeId, async (tx) => {
+    await lockOrders(tx, membership.storeId);
+    await change(tx);
+  });
+}
+
+export function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
+  return changeOrder(userId, storeSlug, orderId, (tx) => moveOrder(tx, orderId, status, (from) => NEXT_STATUSES[from].includes(status)));
+}
+
+/** The courier and its number, shown to the shopper. Blank clears it. */
+export function setTracking(userId: string, storeSlug: string, orderId: string, courier: string, code: string) {
+  const [name, number] = [courier.trim(), code.trim()];
+  if (name.length > 60) throw new OrderError("Use at most 60 characters", "courier");
+  if (!/^[\w\-/ ]{0,60}$/.test(number)) throw new OrderError("Use only letters, numbers and dashes", "trackingCode");
+  return changeOrder(userId, storeSlug, orderId, async (tx) => {
+    const { count } = await tx.order.updateMany({ where: { id: orderId, status: { in: ["PACKED", "SHIPPED", "DELIVERED"] } }, data: { courier: name, trackingCode: number } });
+    if (!count) throw new OrderError("Mark the order packed first");
+  });
+}
+
+// ---------- what a shopper can do to their own order ----------
+
+/** Only before it is packed. The caller has checked that the order is theirs. */
+export async function cancelOwnOrder(storeId: string, orderId: string) {
   await withStore(storeId, async (tx) => {
-    // Waits for any checkout, which holds the same coupon and stock rows.
     await lockOrders(tx, storeId);
-    const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
-    if (!order || !NEXT_STATUSES[order.status].includes(status)) {
-      throw new OrderError("That order has already changed. Reload the page.");
-    }
-    const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { status } });
-    if (!count) throw new OrderError("That order has already changed. Reload the page.");
-    if (status === "CANCELLED") {
-      if (order.couponId) await tx.coupon.updateMany({ where: { id: order.couponId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
-      for (const item of order.items) {
-        if (item.variantId) {
-          await tx.variant.updateMany({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } });
-        }
-      }
-    }
+    await moveOrder(tx, orderId, "CANCELLED", (from) => from === "CONFIRMED");
+  });
+}
+
+export async function requestReturn(storeId: string, orderId: string, reason: string) {
+  const text = reason.trim();
+  if (text.length < 5 || text.length > 500) throw new OrderError("Tell the shop what is wrong, in 5 to 500 characters", "reason");
+  const { count } = await withStore(storeId, (tx) =>
+    tx.order.updateMany({ where: { id: orderId, status: "DELIVERED", returnStatus: "" }, data: { returnStatus: "REQUESTED", returnReason: text } }));
+  if (!count) throw new OrderError("This order cannot be returned here. Please contact the shop.");
+}
+
+export type ReturnAnswer = "APPROVED" | "DECLINED" | "RETURNED";
+
+/** RETURNED means the parcel is back: the order is closed and the stock goes back on sale. */
+export function answerReturn(userId: string, storeSlug: string, orderId: string, answer: ReturnAnswer) {
+  return changeOrder(userId, storeSlug, orderId, async (tx) => {
+    const from = answer === "RETURNED" ? "APPROVED" : "REQUESTED";
+    const { count } = await tx.order.updateMany({ where: { id: orderId, status: "DELIVERED", returnStatus: from }, data: { returnStatus: answer } });
+    if (!count) throw new OrderError("That return has already changed. Reload the page.");
+    if (answer === "RETURNED") await moveOrder(tx, orderId, "CANCELLED", (status) => status === "DELIVERED");
   });
 }
 

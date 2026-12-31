@@ -58,7 +58,7 @@ export function FilterPanel({ filters, path, sizes, colours }: {
       ))}
       {(active.length > 0 || filters.sort) && <Link href={clear} className="px-1 py-2 text-sm underline">Clear all</Link>}
 
-      <div id="filters" popover="auto" aria-label="Sort and filter" className="shop-filters bg-white text-stone-900 shadow-2xl">
+      <div id="filters" popover="auto" aria-label="Sort and filter" className="shop-sheet bg-white text-stone-900 shadow-2xl">
         <form action={path} className="flex min-h-full flex-col">
           {filters.search && <input type="hidden" name="q" value={filters.search} />}
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-5 py-3">

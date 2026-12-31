@@ -14,6 +14,8 @@ export async function POST(request: Request) {
   if (!variantId) return seeOther("/cart");
   const { lines, notice } = await addToCart(store.id, await readCart(), variantId, Number(form.get("quantity") ?? 1));
   await writeCart(lines);
+  // A list page adds in place and says what happened itself.
+  if (request.headers.get("accept")?.includes("json")) return Response.json({ notice: notice ?? null });
   if (notice) return seeOther(`/cart?notice=${notice}`);
   // "Buy now" goes straight to the address form.
   return seeOther(form.get("next") === "checkout" ? "/checkout" : "/cart");

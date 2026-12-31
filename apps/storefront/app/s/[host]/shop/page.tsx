@@ -1,8 +1,11 @@
 import { findProductByCode, rateLimiter } from "@fashionos/core";
+import { parseTheme } from "@fashionos/themes";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { GridSkeleton } from "@/components/grid-skeleton";
+import { CategoryChips, ListingHeader } from "@/components/listing-header";
 import { ProductListing } from "@/components/product-grid";
 import { getCategories } from "@/lib/catalogue";
 import { readFilters, type Query } from "@/lib/filters";
@@ -25,21 +28,16 @@ export default async function Shop({ params, searchParams }: Props) {
     if (exact) redirect(`/p/${encodeURIComponent(exact.slug)}`);
   }
   const categories = (await getCategories(store.id)).filter((c) => c._count.products > 0);
-  const chip = "flex-none rounded-full border px-4 py-1.5 text-sm font-medium";
+  const offers = filters.onOffer && !filters.search;
 
   return (
     <>
-      <header className="mb-6">
-        <p className="shop-eyebrow">{filters.search ? "Search" : filters.onOffer ? "Save more" : "The collection"}</p>
-        <h1 className="shop-heading shop-title break-words">{filters.search ? `Results for “${filters.search}”` : filters.onOffer ? "On offer" : "All products"}</h1>
-      </header>
-      <nav aria-label="Categories" className="mb-6 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        <Link href="/shop" className={`${chip} ${filters.search ? "border-current/20" : "border-[var(--shop-primary)] bg-[var(--shop-primary)] text-white"}`}>All</Link>
-        {categories.map((c) => (
-          <Link key={c.id} href={`/c/${c.slug}`} className={`${chip} border-current/20 hover:border-[var(--shop-primary)] hover:text-[var(--shop-primary)]`}>{c.name}</Link>
-        ))}
-      </nav>
-      <ProductListing key={JSON.stringify(filters)} storeId={store.id} filters={filters} path="/shop" />
+      <ListingHeader template={parseTheme(store.theme).style} eyebrow={filters.search ? "Search" : offers ? "Save more" : "The collection"}
+        title={filters.search ? `Results for “${filters.search}”` : offers ? "On offer" : "All products"} />
+      <CategoryChips categories={categories} active={filters.search || offers ? undefined : ""} />
+      <Suspense key={JSON.stringify(filters)} fallback={<GridSkeleton />}>
+        <ProductListing storeId={store.id} filters={filters} path="/shop" />
+      </Suspense>
     </>
   );
 }

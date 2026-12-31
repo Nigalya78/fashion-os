@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import { postInTurn } from "@/lib/queue";
 
 /** Saves a product to the wishlist. A plain form, so it works before the script loads. */
 export function HeartButton({ productId, saved, label = false, className = "" }: {
@@ -22,7 +23,7 @@ export function HeartButton({ productId, saved, label = false, className = "" }:
     const body = new FormData(event.currentTarget);
     setOn(!on);
     start(async () => {
-      const response = await fetch("/wishlist/toggle", { method: "POST", body, headers: { accept: "application/json" } }).catch(() => null);
+      const response = await postInTurn("/wishlist/toggle", body);
       if (!response?.ok) setOn(on);
       router.refresh(); // the count in the header
     });

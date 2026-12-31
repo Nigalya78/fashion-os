@@ -1,10 +1,10 @@
-import { SORTS } from "@fashionos/core";
 import { rateLimiter } from "@fashionos/core";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { getFacets, getProductPage } from "@/lib/catalogue";
 import { filterQuery, type Filters } from "@/lib/filters";
 import { readWishlist } from "@/lib/shopper";
+import { FilterPanel } from "./filter-panel";
 import { ProductCard } from "./product-card";
 
 export async function ProductList({ products }: { products: Awaited<ReturnType<typeof getProductPage>>["products"] }) {
@@ -18,9 +18,8 @@ export async function ProductList({ products }: { products: Awaited<ReturnType<t
 
 // Each new search or filter reads the database, so one address gets a fair share.
 const allow = rateLimiter(60, 60_000);
-const control = "rounded-full border border-current/20 bg-white px-4 py-2 text-sm text-stone-900";
 
-/** The sort and filter bar with the products under it. A plain form, so no script is needed. */
+/** The sort and filter button with the products under it. */
 export async function ProductListing({ storeId, categorySlug, filters, path }: {
   storeId: string; categorySlug?: string; filters: Filters; path: string;
 }) {
@@ -30,43 +29,12 @@ export async function ProductListing({ storeId, categorySlug, filters, path }: {
     if (!allow(`${storeId}:${ip}`)) return <p role="alert" className="py-20 text-center">Too many searches. Please wait a minute and try again.</p>;
   }
   const [{ products, nextCursor }, { sizes, colours }] = await Promise.all([getProductPage(storeId, categorySlug, filters), getFacets(storeId)]);
-  const chosen = [filters.size, filters.colour, filters.max, filters.inStock, filters.onOffer].filter(Boolean).length;
-  const clear = filters.search ? `${path}?q=${encodeURIComponent(filters.search)}` : path;
   const next = filterQuery(filters);
   if (nextCursor) next.set("cursor", nextCursor);
 
   return (
     <>
-      <details className="mb-6" open={chosen > 0 || !!filters.sort}>
-        <summary className={`${control} inline-block cursor-pointer font-semibold`}>Sort and filter{chosen > 0 && ` (${chosen})`}</summary>
-        <form action={path} className="mt-3 flex flex-wrap items-center gap-2">
-          {filters.search && <input type="hidden" name="q" value={filters.search} />}
-          <select name="sort" defaultValue={filters.sort || "new"} aria-label="Sort by" className={control}>
-            {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          {sizes.length > 0 && (
-            <select name="size" defaultValue={filters.size} aria-label="Size" className={control}>
-              <option value="">Any size</option>
-              {sizes.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          )}
-          {colours.length > 0 && (
-            <select name="colour" defaultValue={filters.colour} aria-label="Colour" className={control}>
-              <option value="">Any colour</option>
-              {colours.map((c) => <option key={c.name}>{c.name}</option>)}
-            </select>
-          )}
-          <input name="max" type="number" min={1} defaultValue={filters.max || ""} placeholder="Under ₹" aria-label="Highest price in rupees" className={`${control} w-32`} />
-          <label className={`${control} flex items-center gap-2`}>
-            <input type="checkbox" name="stock" value="1" defaultChecked={filters.inStock} className="accent-[var(--shop-primary)]" /> In stock
-          </label>
-          <label className={`${control} flex items-center gap-2`}>
-            <input type="checkbox" name="offer" value="1" defaultChecked={filters.onOffer} className="accent-[var(--shop-primary)]" /> On offer
-          </label>
-          <button className="shop-button !py-2 !text-sm">Apply</button>
-          {(chosen > 0 || filters.sort) && <Link href={clear} className="py-2 text-sm underline">Clear</Link>}
-        </form>
-      </details>
+      <FilterPanel filters={filters} path={path} sizes={sizes} colours={colours} />
 
       {products.length === 0 ? (
         <div className="py-20 text-center">

@@ -14,7 +14,8 @@ export function readFilters(query: Query) {
     sort: Object.hasOwn(SORTS, sort) && sort !== "new" ? sort : "",
     size: one(query.size, 30),
     colour: one(query.colour, 30),
-    max: Number.isInteger(max) && max > 0 ? max : 0,
+    // Capped, so a huge number in the address cannot break the money sums.
+    max: Number.isInteger(max) && max > 0 ? Math.min(max, 20_000_000) : 0,
     inStock: query.stock === "1",
     onOffer: query.offer === "1",
   };

@@ -1,9 +1,10 @@
 import { formatPaise, percentOff, variantCount, type listProducts } from "@fashionos/core";
-import { ArrowIcon, BagIcon } from "@fashionos/ui";
+import { ArrowIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Garment } from "./garment";
 import { HeartButton } from "./heart-button";
 import { Photo } from "./photo";
+import { QuickAdd } from "./quick-add";
 
 type Product = Awaited<ReturnType<typeof listProducts>>["products"][number];
 
@@ -57,13 +58,7 @@ export function ProductCard({ product: p, saved }: { product: Product; saved: bo
         </p>
         <div className="mt-auto w-full">
           {only ? (
-            <form action="/cart/add" method="post">
-              <input type="hidden" name="variantId" value={only.id} />
-              <input type="hidden" name="quantity" value={1} />
-              <button className={`${action} bg-[var(--shop-primary)] text-white hover:brightness-110`}>
-                <BagIcon className="h-4 w-4" /> Add to cart
-              </button>
-            </form>
+            <QuickAdd variantId={only.id} name={p.title} className={action} />
           ) : (
             <Link href={href} className={`${action} border border-current/20 hover:border-[var(--shop-primary)] hover:text-[var(--shop-primary)]`}>
               {stock ? "Choose options" : "View item"} <ArrowIcon className="h-4 w-4" />

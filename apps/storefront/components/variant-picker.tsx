@@ -29,8 +29,9 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
 
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ text: string; added: boolean } | null>(null);
-  useEffect(() => setSaid(null), [chosen]);
+  // Kept with the option it is about, so a late answer is not shown against another one.
+  const [reply, setReply] = useState<{ text: string; added: boolean; about: string } | null>(null);
+  const said = reply?.about === chosen.id ? reply : null;
 
   /** Adding stays on the page; "Buy now" is a normal post that goes on to checkout. */
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -38,13 +39,15 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
     if (button?.value === "checkout") return;
     event.preventDefault();
     const body = new FormData(event.currentTarget);
+    const about = chosen.id;
+    setReply(null);
     setBusy(true);
     const response = await postInTurn("/cart/add", body);
-    const reply: { notice: string | null } | null = response?.ok ? await response.json().catch(() => null) : null;
+    const answer: { notice: string | null } | null = response?.ok ? await response.json().catch(() => null) : null;
     setBusy(false);
-    if (!reply) return setSaid({ text: "Could not add. Check your connection and try again.", added: false });
-    const problem = reply.notice && ({ stock: "We added as many as we can.", full: "Your cart is full.", unavailable: "That is no longer available." }[reply.notice] ?? "Could not add.");
-    setSaid({ text: problem || "Added to your cart", added: !problem });
+    if (!answer) return setReply({ text: "Could not add. Check your connection and try again.", added: false, about });
+    const problem = answer.notice && ({ stock: "We added as many as we can.", full: "Your cart is full.", unavailable: "That is no longer available." }[answer.notice] ?? "Could not add.");
+    setReply({ text: problem || "Added to your cart", added: !problem, about });
     router.refresh(); // the count in the header
   }
 
@@ -136,7 +139,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
             </div>
             <div ref={buttons} className="grid gap-3 sm:grid-cols-2">
               <button disabled={!ready || busy} className="shop-button !bg-white !text-[var(--shop-primary)] ring-2 ring-inset ring-[var(--shop-primary)]">Add to cart</button>
-              <button disabled={!ready} name="next" value="checkout" className="shop-button">Buy now</button>
+              <button disabled={!ready || busy} name="next" value="checkout" className="shop-button">Buy now</button>
             </div>
           </>
         ) : <p className="rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-700">This choice is sold out.</p>}
@@ -148,10 +151,10 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
         <div className="buy-bar fixed inset-x-0 bottom-[3.3rem] z-20 flex items-center gap-2 border-t border-stone-200 bg-white px-3 py-2 text-stone-900 md:hidden">
           <p className="mr-auto min-w-0 leading-tight">
             <span className="block truncate text-base font-bold tabular-nums">{formatPaise(chosen.pricePaise)}</span>
-            <span className="block truncate text-xs text-stone-500">{said?.added ? "Added ✓" : [chosen.colour, chosen.size, chosen.extra].filter(Boolean).join(" · ")}</span>
+            <span className={`block text-xs ${said && !said.added ? "font-medium text-red-700" : "truncate text-stone-500"}`}>{said ? (said.added ? "Added ✓" : said.text) : [chosen.colour, chosen.size, chosen.extra].filter(Boolean).join(" · ")}</span>
           </p>
           <button form="buy" disabled={!ready || busy} className="shop-button !bg-white !px-4 !py-2.5 !text-xs !text-[var(--shop-primary)] ring-2 ring-inset ring-[var(--shop-primary)]">Add to cart</button>
-          <button form="buy" name="next" value="checkout" disabled={!ready} className="shop-button !px-4 !py-2.5 !text-xs">Buy now</button>
+          <button form="buy" name="next" value="checkout" disabled={!ready || busy} className="shop-button !px-4 !py-2.5 !text-xs">Buy now</button>
         </div>
       )}
       {children}

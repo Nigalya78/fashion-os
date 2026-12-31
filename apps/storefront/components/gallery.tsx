@@ -2,7 +2,7 @@
 
 import { photoShows } from "@fashionos/core/checkout-rules";
 import { ArrowIcon, BackIcon, CloseIcon } from "@fashionos/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface Shot { id: string; small: string; large: string; variants: string[] }
 type Choice = { colour: string; extra: string };
@@ -26,11 +26,12 @@ export function Gallery({ shots, title, initial }: { shots: Shot[]; title: strin
       const { colour, extra } = (event as CustomEvent<Choice>).detail;
       setChoice({ colour, extra });
       setAt(0);
-      track.current?.scrollTo({ left: 0 });
     };
     window.addEventListener("variantchange", change);
     return () => window.removeEventListener("variantchange", change);
   }, []);
+  // After the photos are in their new order; before that, the browser would keep the old photo in view.
+  useLayoutEffect(() => { track.current?.scrollTo({ left: 0, behavior: "instant" }); }, [choice]);
 
   useEffect(() => {
     if (big) viewer.current?.showModal();

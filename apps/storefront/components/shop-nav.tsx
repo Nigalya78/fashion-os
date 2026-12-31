@@ -70,7 +70,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved }:
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", press);
     // The phone menu is hidden on wide screens, but while open it would still lock the page.
-    const wide = window.matchMedia("(min-width: 1024px)");
+    const wide = window.matchMedia("(min-width: 64rem)");
     const widened = () => wide.matches && setOpen((now) => (now === "menu" ? null : now));
     wide.addEventListener("change", widened);
     return () => {

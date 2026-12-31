@@ -1,4 +1,4 @@
-import { getActiveProduct, listCategories, listFacets, listProducts, listRatings } from "@fashionos/core";
+import { bestsellerIds, getActiveProduct, listCategories, listFacets, listProducts, listProductsByIds, listRatings } from "@fashionos/core";
 import { cache } from "react";
 import type { Filters } from "./filters";
 import { ttlCache } from "./ttl-cache";
@@ -36,6 +36,12 @@ const ratings = ttlCache<Awaited<ReturnType<typeof listRatings>>>(TTL_MS);
 
 /** Stars for the product cards. */
 export const getRatings = cache((storeId: string) => ratings(storeId, () => listRatings(storeId)));
+
+const best = ttlCache<Awaited<ReturnType<typeof listProductsByIds>>>(TTL_MS);
+
+/** What sells most and can be bought now. Up to four. */
+export const getBestsellers = (storeId: string) => best(storeId, async () =>
+  (await listProductsByIds(storeId, await bestsellerIds(storeId))).filter((p) => p.variants.some((v) => v.stock > 0)).slice(0, 4));
 
 /** Once per request, however many parts of the page ask. */
 export const getProductBySlug = cache(getActiveProduct);

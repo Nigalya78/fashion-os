@@ -25,7 +25,8 @@ export function HeartButton({ productId, saved, large = false, className = "" }:
     start(async () => {
       const response = await postInTurn("/wishlist/toggle", body);
       if (!response?.ok) setOn(on);
-      router.refresh(); // the count in the header
+      // Offline, a refresh would reload the page.
+      if (response) router.refresh(); // the count in the header
     });
   }
 

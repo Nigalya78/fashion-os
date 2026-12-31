@@ -322,6 +322,18 @@ export function answerReturn(userId: string, storeSlug: string, orderId: string,
   });
 }
 
+/** Ids of what sold most in the last 90 days, most first. Cancelled orders do not count. */
+export async function bestsellerIds(storeId: string, take = 12): Promise<string[]> {
+  const since = new Date(Date.now() - 90 * 86_400_000);
+  const rows = await withStore(storeId, (tx) => tx.$queryRaw<{ id: string }[]>`
+    SELECT v."productId" AS id FROM "Order" o
+      JOIN "OrderItem" i ON i."storeId" = o."storeId" AND i."orderId" = o.id
+      JOIN "Variant" v ON v."storeId" = i."storeId" AND v.id = i."variantId"
+    WHERE o."storeId" = ${storeId} AND o.status <> 'CANCELLED' AND o."createdAt" >= ${since}
+    GROUP BY v."productId" ORDER BY SUM(i.quantity) DESC, v."productId" LIMIT ${take}`);
+  return rows.map((r) => r.id);
+}
+
 // ---------- delivery charges ----------
 
 interface DeliveryTerms { minDays?: string; maxDays?: string; areas?: string }

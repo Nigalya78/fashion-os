@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowIcon, BagIcon, CloseIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
+import { ArrowIcon, CloseIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { CartDrawer } from "./cart-drawer";
 import { Garment } from "./garment";
 
 interface Category { id: string; slug: string; name: string; count: number; image: string }
@@ -139,7 +140,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
         </button>
         <Link href="/wishlist" aria-label={`Wishlist, ${saved} items`} className={`${iconButton} max-sm:hidden`}><Heart /><Count value={saved} /></Link>
         <Link href="/account" onClick={close} aria-label="Your account" title="Your account" className={iconButton}><Person /></Link>
-        <Link href="/cart" aria-label={`Cart, ${items} items`} className={iconButton}><BagIcon className="h-6 w-6" /><Count value={items} /></Link>
+        <CartDrawer count={items} className={iconButton} />
       </div>
     </>
   );

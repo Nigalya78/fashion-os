@@ -32,7 +32,7 @@ export function policy(name: PolicyName, shop: Shop): Section[] {
     return [
       { title: "What we keep", text: "Your name, mobile number and delivery address when you order; your name, number and message when you write to us; and, if you create an account, your saved address and orders. Passwords are stored scrambled, so nobody can read them." },
       { title: "What it is for", text: "Only to deliver your order, answer you and keep the records a shop needs. Your details are seen by the shop, by the service that runs this website, and by the courier who delivers to you." },
-      { title: "Cookies", text: "This website uses cookies only to make it work: your cart, wishlist, discount code, last order, sign-in, and your delivery details if you ask us to remember them. There are no advertising or tracking cookies." },
+      { title: "Cookies", text: "This website uses cookies only to make it work: your cart, wishlist, recently viewed products, discount code, last order, sign-in, and your delivery details if you ask us to remember them. There are no advertising or tracking cookies." },
       { title: "Your choices", text: "You can remove details saved on your device from the account page. To see, correct or delete what the shop holds about you, contact us." },
     ];
   }

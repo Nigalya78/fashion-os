@@ -17,5 +17,5 @@ export async function POST(request: Request) {
   }
   const cart = await readCart();
   if (cart.some((l) => l.variantId === variantId)) await writeCart(setCartLine(cart, variantId, quantity));
-  return seeOther("/cart");
+  return request.headers.get("accept")?.includes("json") ? Response.json({ ok: true }) : seeOther("/cart");
 }

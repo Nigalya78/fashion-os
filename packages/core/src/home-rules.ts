@@ -26,6 +26,7 @@ export type Banner = BannerFields & { id: string; imageKey: string; active: bool
 export const homeSections = {
   assurances: "Delivery and payment points",
   categories: "Shop by category",
+  bestsellers: "Bestsellers",
   newArrivals: "New arrivals",
   offers: "Products on offer",
   prices: "Shop by price",

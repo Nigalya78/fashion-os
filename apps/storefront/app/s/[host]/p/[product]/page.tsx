@@ -1,4 +1,4 @@
-import { MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
 import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,13 +8,14 @@ import { Garment } from "@/components/garment";
 import { HeartButton } from "@/components/heart-button";
 import { PincodeCheck } from "@/components/pincode-check";
 import { ProductList } from "@/components/product-grid";
+import { RememberSeen } from "@/components/remember-seen";
 import { Reviews } from "@/components/reviews";
 import { ShareButtons } from "@/components/share-buttons";
 import { Stars } from "@/components/stars";
 import { VariantPicker } from "@/components/variant-picker";
 import { getProductBySlug, getProductPage } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
-import { readWishlist } from "@/lib/shopper";
+import { readSeen, readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 const LABELS: Record<string, string> = { washCare: "Wash care" };
@@ -44,6 +45,9 @@ export default async function ProductPage({ params }: Props) {
     productReviews(store.id, product.id),
   ]);
   const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
+  // Not what is on the page already.
+  const shown = new Set([product.id, ...related.map((p) => p.id)]);
+  const seen = await listProductsByIds(store.id, (await readSeen()).filter((id) => !shown.has(id)).slice(0, 4));
   const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));
@@ -147,6 +151,14 @@ export default async function ProductPage({ params }: Props) {
           <ProductList products={related} />
         </section>
       )}
+      {seen.length > 0 && (
+        <section id="seen" className="mt-16">
+          <p className="shop-eyebrow">Pick up where you left off</p>
+          <h2 className="shop-heading shop-title mb-6">Recently viewed</h2>
+          <ProductList products={seen} />
+        </section>
+      )}
+      <RememberSeen id={product.id} />
     </>
   );
 }

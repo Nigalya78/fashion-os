@@ -16,6 +16,11 @@ export async function writeWishlist(ids: string[]) {
   (await cookies()).set("wishlist", ids.slice(0, MAX_SAVED).join("."), { ...cookieOptions, maxAge: YEAR });
 }
 
+/** Products looked at lately, newest first. The product page's script writes it. */
+export async function readSeen(): Promise<string[]> {
+  return ((await cookies()).get("seen")?.value ?? "").split(".").filter(isId).slice(0, 8);
+}
+
 export async function readCoupon(): Promise<string> {
   return normaliseCode((await cookies()).get("coupon")?.value ?? "");
 }

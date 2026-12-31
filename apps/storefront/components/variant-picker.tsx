@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { postInTurn } from "@/lib/queue";
+import { openCart } from "./cart-drawer";
 
 export interface Option {
   id: string; colour: string; colourHex: string; size: string; extra: string;
@@ -48,6 +49,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
     if (!answer) return setReply({ text: "Could not add. Check your connection and try again.", added: false, about });
     const problem = answer.notice && ({ stock: "We added as many as we can.", full: "Your cart is full.", unavailable: "That is no longer available." }[answer.notice] ?? "Could not add.");
     setReply({ text: problem || "Added to your cart", added: !problem, about });
+    if (!problem) openCart();
     router.refresh(); // the count in the header
   }
 

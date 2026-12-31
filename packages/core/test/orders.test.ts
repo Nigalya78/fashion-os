@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, deleteVariant, getProduct, requireShop, saveVariant, updateProduct, type Shop } from "../src/catalogue";
 import { parseCart, serialiseCart, setCartLine, shippingFor } from "../src/checkout-rules";
-import { addToCart, getOrder, placeCodOrder, priceCart, setShipping, updateOrderStatus } from "../src/orders";
+import { addToCart, bestsellerIds, getOrder, placeCodOrder, priceCart, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -143,5 +143,20 @@ describe("adding to the cart", () => {
     const first = await addToCart(shop.id, [], variantId, 2);
     expect(first).toEqual({ lines: [{ variantId, quantity: 2 }], notice: undefined });
     expect(await addToCart(shop.id, first.lines, variantId, 5)).toEqual({ lines: [{ variantId, quantity: 3 }], notice: "stock" });
+  });
+});
+
+describe("bestsellers", () => {
+  it("counts pieces sold, leaving out cancelled orders and other shops", async () => {
+    const [most, some, none] = [await makeItem(50), await makeItem(50), await makeItem(50)];
+    await order([{ variantId: some.variantId, quantity: 8 }], 400000);
+    await order([{ variantId: most.variantId, quantity: 10 }], 500000);
+    const dropped = await order([{ variantId: none.variantId, quantity: 10 }], 500000);
+    await updateOrderStatus(userId, slug, dropped.id, "CANCELLED");
+    const ids = await bestsellerIds(shop.id, 50);
+    expect(ids.indexOf(most.productId)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(most.productId)).toBeLessThan(ids.indexOf(some.productId));
+    expect(ids).not.toContain(none.productId);
+    expect(await bestsellerIds(other.id)).not.toContain(most.productId);
   });
 });

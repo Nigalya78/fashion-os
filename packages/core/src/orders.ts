@@ -110,15 +110,16 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
 
   const store = await getDb().store.findUnique({ where: { id: storeId } });
   if (!store || store.status === "PAUSED") throw new OrderError("This shop is not taking orders");
-  if (!deliversTo(parseShipping(store.shipping), parsed.data.pincode)) {
-    const message = "This shop does not deliver to that pincode";
-    throw new OrderError(message, undefined, { pincode: message });
-  }
 
   return withStore(storeId, async (tx) => {
     await lockOrders(tx, storeId);
     const existing = await tx.order.findFirst({ where: { checkoutKey } });
     if (existing) return existing;
+    // After the line above: an order already placed stands, even if the shop has since stopped delivering there.
+    if (!deliversTo(parseShipping(store.shipping), parsed.data.pincode)) {
+      const message = "This shop does not deliver to that pincode";
+      throw new OrderError(message, undefined, { pincode: message });
+    }
 
     const hourAgo = new Date(Date.now() - 3_600_000);
     const known = await tx.customer.findUnique({ where: { storeId_phone: { storeId, phone } }, select: { id: true } });

@@ -97,7 +97,9 @@ describe("accounts without an order", () => {
     for (let i = 0; i < 4; i++) {
       const [old, next] = [i ? `password-${i - 1}` : "long-enough", `password-${i}`];
       const link = await createShopperReset(slug, slug, phone);
-      const [signIn] = await Promise.allSettled([shopperSignIn(shop.id, phone, old), resetShopperPassword(shop.id, link, next)]);
+      const [signIn, reset] = await Promise.allSettled([shopperSignIn(shop.id, phone, old), resetShopperPassword(shop.id, link, next)]);
+      if (reset.status === "rejected") throw reset.reason;
+      expect(await findShopper(shop.id, reset.value)).not.toBeNull();
       if (signIn.status === "fulfilled") expect(await findShopper(shop.id, signIn.value)).toBeNull();
       else expect(String(signIn.reason)).toContain("not right");
     }

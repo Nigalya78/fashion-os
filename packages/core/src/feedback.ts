@@ -8,6 +8,9 @@ import { addressSchema, fieldErrors } from "./validation";
 // What shoppers write to a shop: reviews of what they bought, and messages.
 
 const LIST = 30;
+/** Newest first, a page at a time. `next` is the first one of the next page, so answering or hiding the rest skips nothing. */
+const page = (cursor?: string) => ({ orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: LIST + 1, ...(isId(cursor) && { cursor: { id: cursor } }) });
+const split = <T extends { id: string }>(rows: T[]) => ({ rows: rows.slice(0, LIST), next: rows[LIST]?.id ?? null });
 
 async function requireSeller(userId: string, storeSlug: string) {
   const membership = await findMembership(userId, storeSlug);
@@ -44,7 +47,7 @@ export async function addReview(storeId: string, orderId: string, productId: str
   await withStore(storeId, async (tx) => {
     const order = await tx.order.findFirstOrThrow({ where: { id: orderId }, select: { shippingAddress: true } });
     // The first name only: reviews are public.
-    const name = String((order.shippingAddress as Record<string, unknown>).name ?? "").split(" ")[0]!.slice(0, 40) || "Customer";
+    const name = String((order.shippingAddress as Record<string, unknown>).name ?? "").trim().split(/\s+/u)[0]!.slice(0, 40) || "Customer";
     const { count } = await tx.review.createMany({ data: { storeId, orderId, productId, name, ...parsed.data }, skipDuplicates: true });
     if (!count) throw new ShopperError("You have already reviewed this");
   });
@@ -65,9 +68,8 @@ export async function listRatings(storeId: string) {
   return new Map(rows.map((r) => [r.productId, { average: Math.round((r._avg.rating ?? 0) * 10) / 10, count: r._count }]));
 }
 
-/** Waiting ones first, so nothing is missed. */
-export function listReviews(storeId: string, status: ReviewStatus) {
-  return withStore(storeId, (tx) => tx.review.findMany({ where: { status }, orderBy: { createdAt: "desc" }, take: LIST, include: { product: { select: { title: true, slug: true } } } }));
+export async function listReviews(storeId: string, status: ReviewStatus, cursor?: string) {
+  return split(await withStore(storeId, (tx) => tx.review.findMany({ where: { status }, ...page(cursor), include: { product: { select: { title: true, slug: true } } } })));
 }
 
 export async function setReviewStatus(userId: string, storeSlug: string, reviewId: string, status: ReviewStatus) {
@@ -95,8 +97,8 @@ export async function sendMessage(storeId: string, input: unknown) {
   });
 }
 
-export function listMessages(storeId: string, isDone: boolean) {
-  return withStore(storeId, (tx) => tx.contactMessage.findMany({ where: { isDone }, orderBy: { createdAt: "desc" }, take: LIST }));
+export async function listMessages(storeId: string, isDone: boolean, cursor?: string) {
+  return split(await withStore(storeId, (tx) => tx.contactMessage.findMany({ where: { isDone }, ...page(cursor) })));
 }
 
 export async function setMessageDone(userId: string, storeSlug: string, messageId: string, isDone: boolean) {

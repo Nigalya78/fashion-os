@@ -29,3 +29,13 @@ export async function listCustomers(storeId: string, { cursor, search }: { curso
     };
   });
 }
+
+/** Shoppers with an account who have not ordered yet, so they are not customers. */
+export function listNewAccounts(storeId: string, search = "") {
+  const term = `%${search.trim().slice(0, 60).replace(/[\\%_]/g, "\\$&")}%`;
+  return withStore(storeId, (tx) => tx.$queryRaw<{ id: string; name: string; phone: string }[]>`
+    SELECT a.id, a.name, a.phone FROM "ShopperAccount" a
+    WHERE a."storeId" = ${storeId} AND (a.name ILIKE ${term} OR a.phone LIKE ${term})
+      AND NOT EXISTS (SELECT 1 FROM "Customer" c WHERE c."storeId" = a."storeId" AND c.phone = a.phone)
+    ORDER BY a."createdAt" DESC, a.id LIMIT ${CUSTOMER_PAGE_SIZE}`);
+}

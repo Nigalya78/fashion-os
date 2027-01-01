@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowIcon, BagIcon, CloseIcon, DeliveryIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
+import { ArrowIcon, BagIcon, CloseIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -48,11 +48,18 @@ const Heart = () => (
   </svg>
 );
 
+const Person = () => (
+  <svg viewBox="0 0 24 24" aria-hidden className="h-6 w-6 fill-none stroke-current" strokeWidth={1.7} strokeLinecap="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20c1-3.8 4-5.6 7.5-5.6s6.5 1.8 7.5 5.6" />
+  </svg>
+);
+
 const Thumb = ({ c, className }: { c: Category; className: string }) => c.image
   ? <img src={c.image} alt="" loading="lazy" className={`flex-none object-cover ${className}`} />
   : <Garment names={[c.name]} seed={c.id} className={`flex-none ${className}`} />;
 
-/** One line: the shop, Shop, Categories and Contact, then search, wishlist, order tracking and cart. The template sets the manner. */
+/** One line: the shop, Shop, Categories and Contact, then search, wishlist, account and cart. The template sets the manner. */
 export function ShopNav({ template, storeName, logo, categories, items, saved, tagline, phone, whatsapp }: Props) {
   // Route segments, not the pathname: the proxy rewrite makes the server's path differ from the browser's.
   const [section, slug] = useSelectedLayoutSegments();
@@ -110,11 +117,10 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
   const links = (
     <nav aria-label="Main" className={`hidden items-center lg:flex ${template === "soft" ? "gap-0.5" : "gap-4 xl:gap-6"}`}>
       <Link href="/shop" onClick={close} className={link(section === "shop")} aria-current={current(section === "shop")}>Shop</Link>
-      {categories.length > 0 && (
-        <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
-          Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
-        </button>
-      )}
+      {/* Always there, so the header does not change as a shop fills up. */}
+      <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
+        Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
+      </button>
       <Link href="/about#contact" onClick={close} className={link(section === "about")} aria-current={current(section === "about")}>Contact</Link>
     </nav>
   );
@@ -132,7 +138,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
           <SearchIcon />
         </button>
         <Link href="/wishlist" aria-label={`Wishlist, ${saved} items`} className={`${iconButton} max-sm:hidden`}><Heart /><Count value={saved} /></Link>
-        <Link href="/track" aria-label="Track your order" title="Track your order" className={`${iconButton} max-sm:hidden`}><DeliveryIcon className="h-6 w-6" /></Link>
+        <Link href="/account" onClick={close} aria-label="Your account" title="Your account" className={iconButton}><Person /></Link>
         <Link href="/cart" aria-label={`Cart, ${items} items`} className={iconButton}><BagIcon className="h-6 w-6" /><Count value={items} /></Link>
       </div>
     </>
@@ -166,6 +172,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
           <div className={template === "soft" ? "shop-container" : ""}>
             <div className={`bg-white text-stone-900 shadow-xl ${template === "soft" ? "rounded-[2rem]" : "border-t border-stone-200"}`}>
               <div className="shop-container py-7">
+                {categories.length === 0 && <p className="text-sm text-stone-500">No categories yet. New pieces are on the way.</p>}
                 <ul className={`grid max-h-[60vh] gap-4 overflow-y-auto ${template === "modern" ? "grid-cols-3 xl:grid-cols-4" : "grid-cols-4 xl:grid-cols-6"}`}>
                   {categories.map((c) => (
                     <li key={c.id}>
@@ -218,7 +225,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
             </>
           )}
           <ul className="mt-4 border-t border-stone-100 pt-2 text-sm text-stone-600">
-            {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/track", "Track order"], ["/about#contact", "Contact"]].map(([href, label]) => (
+            {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/account", "Your account"], ["/about#contact", "Contact"]].map(([href, label]) => (
               <li key={href}><Link href={href!} onClick={close} className="block py-3">{label}</Link></li>
             ))}
             {whatsapp && <li><a href={whatsapp} target="_blank" rel="noreferrer" className="block py-3 font-semibold text-emerald-700">Chat on WhatsApp</a></li>}

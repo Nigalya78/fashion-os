@@ -4,9 +4,10 @@ import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { ShopFooter } from "@/components/shop-footer";
 import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
-import { getCategories } from "@/lib/catalogue";
+import { getCategories, hasOffers } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
@@ -23,20 +24,14 @@ const looks = {
   modern: {
     announcement: "bg-[var(--shop-primary)] text-white tracking-wide",
     header: "border-b border-stone-200 bg-white text-stone-900",
-    footer: "border-t border-stone-200 bg-white text-stone-900",
-    heading: "font-semibold uppercase tracking-[0.18em]",
   },
   classic: {
     announcement: "bg-[var(--shop-primary)] text-white uppercase tracking-[0.18em]",
     header: "border-b border-[var(--shop-primary)]/25 bg-[var(--shop-background)]",
-    footer: "border-t-4 border-double border-[var(--shop-primary)] bg-[color-mix(in_srgb,var(--shop-primary)_7%,var(--shop-background))] text-center",
-    heading: "font-semibold uppercase tracking-[0.28em] text-[var(--shop-primary)]",
   },
   soft: {
     announcement: "bg-[color-mix(in_srgb,var(--shop-primary)_14%,white)] font-bold text-[var(--shop-primary)]",
     header: "",
-    footer: "rounded-t-[2.5rem] bg-[color-mix(in_srgb,var(--shop-primary)_88%,black)] text-white",
-    heading: "font-extrabold",
   },
 };
 
@@ -45,7 +40,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, all, saved] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist()]);
+  const [cart, all, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
   const profile = parseProfile(store.profile);
   // Menus leave out categories with nothing to show yet.
   const categories = all.filter((c) => c._count.products > 0);
@@ -56,7 +51,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const look = looks[template];
 
   return (
-    <div style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
+    <div id="top" style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       {!paused && (
         <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
           {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}
@@ -79,41 +74,8 @@ export default async function ShopLayout({ params, children }: Props) {
           </div>
         ) : children}
       </main>
-      <footer className={`mt-16 pb-16 md:pb-0 ${look.footer}`}>
-        <div className="shop-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
-          <div>
-            <p className="shop-heading text-2xl font-semibold">{store.name}</p>
-            {!paused && <p className={`mt-3 max-w-sm text-sm leading-relaxed opacity-70 ${template === "classic" ? "mx-auto" : ""}`}>{profile.tagline || `${deliveryLine(store.shipping)}. Pay in cash when your order arrives.`}</p>}
-            {!paused && profile.instagram && <a href={`https://instagram.com/${profile.instagram}`} target="_blank" rel="noreferrer" className="mt-4 inline-block py-1 text-sm font-semibold underline">Instagram @{profile.instagram}</a>}
-          </div>
-          {!paused && (
-            <>
-              {[
-                ["Shop", [["/shop", "All products"], ...categories.slice(0, 5).map((c) => [`/c/${c.slug}`, c.name])]],
-                ["Help", [["/track", "Track order"], ["/cart", "Cart"], ["/wishlist", "Wishlist"], ["/about", "About us"], ["/about#delivery", "Delivery"], ...(profile.returns ? [["/about#returns", "Returns"]] : [])]],
-              ].map(([title, links]) => (
-                <nav key={title as string} aria-label={title as string}>
-                  <h2 className={`text-xs ${look.heading}`}>{title as string}</h2>
-                  <ul className="mt-4 space-y-2 text-sm">
-                    {(links as string[][]).map(([href, label]) => <li key={href}><Link href={href!} className="opacity-70 hover:opacity-100">{label}</Link></li>)}
-                  </ul>
-                </nav>
-              ))}
-              <address className="text-sm not-italic">
-                <h2 className={`text-xs ${look.heading}`}>Contact</h2>
-                <ul className="mt-4 space-y-2 opacity-80">
-                  {profile.whatsapp && <li><a href={whatsappUrl(profile.whatsapp)} target="_blank" rel="noreferrer" className="hover:underline">WhatsApp {profile.whatsapp}</a></li>}
-                  {profile.phone && <li><a href={`tel:${profile.phone}`} className="hover:underline">Call {profile.phone}</a></li>}
-                  {profile.email && <li><a href={`mailto:${profile.email}`} className="break-all hover:underline">{profile.email}</a></li>}
-                  {profile.address && <li>{profile.address}</li>}
-                  <li>Cash on delivery</li>
-                </ul>
-              </address>
-            </>
-          )}
-        </div>
-        <p className="shop-container border-t border-current/15 py-5 text-xs opacity-60">© {new Date().getFullYear()} {store.name}</p>
-      </footer>
+      <ShopFooter template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} profile={profile}
+        delivery={deliveryLine(store.shipping)} categories={categories} offers={offers} arrivals={parseHome(store.home).sections.newArrivals} paused={paused} />
       {!paused && profile.whatsapp && (
         <a href={whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
           className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg hover:scale-105 md:bottom-6 md:right-6">

@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Checkout" };
 
 export default async function CheckoutPage({ params }: { params: Promise<{ host: string }> }) {
   const store = await getStore((await params).host);
-  const cart = await priceCart(store.id, store.shipping, await readCart(), await readCoupon());
-  const shopper = await getShopper(store.id);
+  const [lines, code] = [await readCart(), await readCoupon()];
+  const [cart, shopper] = await Promise.all([priceCart(store.id, store.shipping, lines, code), getShopper(store.id)]);
   // Their account's address first, then what this device remembers.
   const saved = { ...(shopper && { name: shopper.name, phone: shopper.phone }), ...(await readDetails()), ...(shopper?.address as Record<string, string> | undefined) };
   if (!cart.canCheckout) redirect("/cart");

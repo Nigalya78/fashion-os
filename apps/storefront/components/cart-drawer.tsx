@@ -65,7 +65,7 @@ export function CartDrawer({ count, className }: { count: number; className: str
 
   return (
     <>
-      <Link href="/cart" onClick={press} aria-label={`Cart, ${count} items`} className={className}>
+      <Link href="/cart" data-panel onClick={press} aria-label={`Cart, ${count} items`} className={className}>
         <BagIcon className="h-6 w-6" />
         {count > 0 && <span aria-hidden className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--shop-primary)] px-1 text-[10px] font-bold text-white">{count > 99 ? "99+" : count}</span>}
       </Link>

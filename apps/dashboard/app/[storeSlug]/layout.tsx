@@ -16,7 +16,8 @@ export default async function StoreLayout({ params, children }: Props) {
   const membership = await getMembership(user.id, (await params).storeSlug);
   if (!membership) notFound();
   const { store, role } = membership;
-  const waiting = await countWaiting(store.id);
+  // Not awaited: the menu and the page do not wait for the counts. Without them it is still a menu.
+  const waiting = countWaiting(store.id).catch(() => ({}));
 
   const extras = (
     <>

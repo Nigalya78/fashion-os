@@ -11,7 +11,7 @@ const round = Nunito({ subsets: ["latin"], variable: "--font-round", preload: fa
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} ${boutique.variable} ${round.variable} ${editorial.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${display.variable} ${boutique.variable} ${round.variable} ${editorial.variable}`}>
       <body>{children}</body>
     </html>
   );

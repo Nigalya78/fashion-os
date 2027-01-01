@@ -33,7 +33,10 @@ export async function POST(request: Request) {
     jar.delete("cart");
     jar.delete("coupon");
     if (!shopper) await writeDetails(form);
-    else if (form.get("remember") === "on") await saveShopperAddress(store.id, shopper.id, Object.fromEntries(form));
+    else if (form.get("remember") === "on") {
+      // The order exists by now, so a failure here must not be reported as a failed order.
+      await saveShopperAddress(store.id, shopper.id, Object.fromEntries(form)).catch((error) => console.error("Could not save the address", error));
+    }
     // Only the browser that placed the order can see its confirmation.
     jar.set("last_order", order.id, { ...cookieOptions, maxAge: 60 * 60 });
     // A retry finds the order already placed, which may hold what was typed the first time.

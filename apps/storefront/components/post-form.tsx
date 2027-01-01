@@ -9,10 +9,12 @@ export interface FormField {
 }
 
 /** A short form that shows mistakes beside the field they belong to and keeps what was typed. */
-export function PostForm({ action, submit, fields = [], hidden = {}, confirm, plain, children, className = "grid gap-4" }: {
+export function PostForm({ action, submit, fields = [], hidden = {}, confirm, plain, onSaved, children, className = "grid gap-4" }: {
   action: string; submit: string; fields?: FormField[]; hidden?: Record<string, string>; confirm?: string;
   /** A quiet button, for actions that are not the main one on the page. */
-  plain?: boolean; children?: React.ReactNode; className?: string;
+  plain?: boolean;
+  /** Takes over after saving, with what was sent. */
+  onSaved?: (form: FormData) => void; children?: React.ReactNode; className?: string;
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -30,11 +32,13 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
     setError("");
     setErrors({});
     setMessage("");
-    const response = await fetch(action, { method: "POST", body: new FormData(form) }).catch(() => null);
+    const sent = new FormData(form);
+    const response = await fetch(action, { method: "POST", body: sent }).catch(() => null);
     const answer = await response?.json().catch(() => null);
     // A full page load, so everything on it is fresh.
     if (response?.ok && answer?.next) return window.location.assign(answer.next);
     setBusy(false);
+    if (response?.ok && onSaved) return onSaved(sent);
     if (response?.ok) {
       setMessage(answer?.message ?? "Saved.");
       if (!plain) form.reset();

@@ -3,15 +3,18 @@ import { buttonClasses, Card, EmptyState, PageHeader, StoreIcon } from "@fashion
 import Link from "next/link";
 import { setMessageAction } from "@/app/shop-actions";
 import { ActionForm } from "@/components/action-form";
+import { Pages } from "@/components/pages";
 import { formatDate } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
 const tabs = [["", "To answer"], ["done", "Answered"]] as const;
 
-export default async function Messages({ params, searchParams }: { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ show?: string }> }) {
+export default async function Messages({ params, searchParams }: { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ show?: string; cursor?: string }> }) {
   const store = await requireShopPage(params);
-  const show = (await searchParams).show === "done" ? "done" : "";
-  const messages = await listMessages(store.id, show === "done");
+  const query = await searchParams;
+  const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
+  const show = query.show === "done" ? "done" : "";
+  const { rows: messages, next } = await listMessages(store.id, show === "done", cursor);
   return (
     <>
       <PageHeader title="Messages" description="Questions sent from your shop's contact page." />
@@ -40,6 +43,7 @@ export default async function Messages({ params, searchParams }: { params: Promi
           </ul>
         )}
       </Card>
+      <Pages show={show} cursor={cursor} next={next} />
     </>
   );
 }

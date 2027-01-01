@@ -1,4 +1,4 @@
-// 22 product models + 3 Better Auth tables (Session, Account, Verification).
+// 26 product models + 3 Better Auth tables (Session, Account, Verification).
 // Money is always whole paise (Int).
 //
 // Every shop-owned model has `storeId`, is protected by row-level security, and links
@@ -58,6 +58,12 @@ enum PaymentStatus {
   FAILED
 }
 
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  HIDDEN
+}
+
 enum CouponType {
   PERCENT
   FLAT
@@ -111,6 +117,10 @@ model Store {
   orderItems     OrderItem[]
   payments       Payment[]
   paymentAccount PaymentAccount?
+  shoppers       ShopperAccount[]
+  shopperSessions ShopperSession[]
+  reviews        Review[]
+  messages       ContactMessage[]
 
   @@index([planId])
 }
@@ -304,6 +314,7 @@ model Product {
   variants    Variant[]
   images      ProductImage[]
   collections CollectionProduct[]
+  reviews     Review[]
 
   @@unique([storeId, id])
   @@unique([storeId, slug])
@@ -453,19 +464,29 @@ model Order {
   taxPaise        Int           @default(0)
   totalPaise      Int
   shippingAddress Json
+  /// Set only when the order was placed or claimed while signed in.
+  accountId       String?
+  courier         String        @default("")
+  trackingCode    String        @default("")
+  /// Blank, REQUESTED, APPROVED, DECLINED or RETURNED.
+  returnStatus    String        @default("")
+  returnReason    String        @default("")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   store           Store         @relation(fields: [storeId], references: [id])
   customer        Customer?     @relation(fields: [storeId, customerId], references: [storeId, id], onDelete: NoAction)
   coupon          Coupon?       @relation(fields: [storeId, couponId], references: [storeId, id], onDelete: NoAction)
+  account         ShopperAccount? @relation(fields: [storeId, accountId], references: [storeId, id], onDelete: NoAction)
   items           OrderItem[]
   payments        Payment[]
+  reviews         Review[]
 
   @@unique([storeId, id])
   @@unique([storeId, number])
   @@unique([storeId, checkoutKey])
   @@index([storeId, status, createdAt])
   @@index([storeId, customerId, createdAt])
+  @@index([storeId, accountId, number])
 }
 
 model OrderItem {
@@ -508,4 +529,68 @@ model PaymentAccount {
   publicKeyId     String
   createdAt       DateTime @default(now())
   store           Store    @relation(fields: [storeId], references: [id])
+}
+
+// ---------- Shoppers ----------
+
+model ShopperAccount {
+  id             String           @id @default(cuid())
+  storeId        String
+  name           String
+  phone          String
+  passwordHash   String
+  address        Json             @default("{}")
+  resetHash      String?
+  resetExpiresAt DateTime?
+  createdAt      DateTime         @default(now())
+  store          Store            @relation(fields: [storeId], references: [id])
+  sessions       ShopperSession[]
+  orders         Order[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, phone])
+  @@unique([storeId, resetHash])
+}
+
+model ShopperSession {
+  tokenHash String         @id
+  storeId   String
+  accountId String
+  expiresAt DateTime
+  store     Store          @relation(fields: [storeId], references: [id])
+  account   ShopperAccount @relation(fields: [storeId, accountId], references: [storeId, id], onDelete: Cascade)
+
+  @@index([storeId, accountId])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  storeId   String
+  productId String
+  orderId   String
+  name      String
+  rating    Int
+  text      String       @default("")
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  store     Store        @relation(fields: [storeId], references: [id])
+  product   Product      @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
+  order     Order        @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+
+  @@unique([storeId, orderId, productId])
+  @@index([storeId, productId, status, createdAt])
+  @@index([storeId, status, createdAt])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  storeId   String
+  name      String
+  phone     String
+  message   String
+  isDone    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, isDone, createdAt])
 }

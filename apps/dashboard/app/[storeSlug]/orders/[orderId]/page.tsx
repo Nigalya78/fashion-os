@@ -1,11 +1,11 @@
 import { formatPaise, getOrder, NEXT_STATUSES, whatsappUrl } from "@fashionos/core";
-import { BackIcon, Badge, buttonClasses, Card, CheckIcon, PageHeader } from "@fashionos/ui";
+import { BackIcon, Badge, buttonClasses, Card, CheckIcon, Field, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { updateStatusAction } from "@/app/order-actions";
+import { answerReturnAction, setTrackingAction, updateStatusAction } from "@/app/order-actions";
 import { ActionForm } from "@/components/action-form";
 import { PrintButton } from "@/components/print-button";
-import { actionLabels, formatDate, statusLabels, statusTones } from "@/lib/order-labels";
+import { actionLabels, formatDate, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
 const steps = ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const;
@@ -24,7 +24,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
       </Link>
       <PageHeader title={`Order #${order.number}`} description={formatDate(order.createdAt)}
         actions={<>
-          <a href={whatsappUrl(to.phone!, `Hello ${to.name}, your order #${order.number} from ${store.name} (${formatPaise(order.totalPaise)}) is ${statusLabels[order.status].toLowerCase()}.`)}
+          <a href={whatsappUrl(to.phone!, `Hello ${to.name}, your order #${order.number} from ${store.name} (${formatPaise(order.totalPaise)}) is ${statusLabels[order.status].toLowerCase()}.${order.trackingCode && order.status === "SHIPPED" ? ` Sent with ${order.courier || "courier"}, tracking number ${order.trackingCode}.` : ""}`)}
             target="_blank" rel="noreferrer" className={buttonClasses("secondary", "print:hidden")}>Message on WhatsApp</a>
           <span className="print:hidden"><PrintButton /></span>
           {NEXT_STATUSES[order.status].map((next) => (
@@ -44,6 +44,24 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
           ))}
         </ol>
       ) : <Badge tone={statusTones[order.status]}>{statusLabels[order.status]}</Badge>}
+
+      {order.returnStatus && (
+        <Card title={returnLabels[order.returnStatus]}>
+          <p className="whitespace-pre-line break-words text-sm text-stone-600">{order.returnReason}</p>
+          <div className="mt-4 flex flex-wrap gap-3 print:hidden">
+            {order.returnStatus === "REQUESTED" && (
+              <>
+                <ActionForm action={answerReturnAction.bind(null, store.slug, order.id, "APPROVED")} submit="Accept return" quiet />
+                <ActionForm action={answerReturnAction.bind(null, store.slug, order.id, "DECLINED")} submit="Decline" variant="secondary" quiet />
+              </>
+            )}
+            {order.returnStatus === "APPROVED" && (
+              <ActionForm action={answerReturnAction.bind(null, store.slug, order.id, "RETURNED")} submit="Parcel is back" quiet
+                confirm="The items go back into stock and the order is closed. Continue?" />
+            )}
+          </div>
+        </Card>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <Card title="Items" flush>
@@ -73,6 +91,14 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             <p className="pt-2"><a href={`tel:${to.phone}`} className="font-semibold text-brand-700 hover:underline">{to.phone}</a></p>
           </address>
         </Card>
+        {reached >= 1 && (
+          <Card title="Courier" description="Shown to the customer on their order page." className="print:hidden">
+            <ActionForm action={setTrackingAction.bind(null, store.slug, order.id)} submit="Save" variant="secondary" className="space-y-4">
+              <Field label="Courier name" name="courier" maxLength={60} placeholder="DTDC" defaultValue={order.courier} />
+              <Field label="Tracking number" name="trackingCode" maxLength={60} defaultValue={order.trackingCode} />
+            </ActionForm>
+          </Card>
+        )}
       </div>
     </>
   );

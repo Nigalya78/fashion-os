@@ -1,13 +1,14 @@
 "use server";
 
 import {
-  acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, deleteCoupon, findMembership, ProfileError, rateLimiter,
-  deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, updateBanner, setProfileImage, TeamError, updateProfile,
+  acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
+  deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { shopUrl } from "@/lib/shop";
 import type { FormState } from "./catalogue-actions";
 
 async function run(path: string, work: (userId: string) => Promise<unknown>): Promise<FormState> {
@@ -16,7 +17,7 @@ async function run(path: string, work: (userId: string) => Promise<unknown>): Pr
     await work(user.id);
   } catch (error) {
     if (error instanceof ProfileError || error instanceof CatalogueError) return { error: error.message, field: error.field };
-    if (error instanceof TeamError) return { error: error.message };
+    if (error instanceof TeamError || error instanceof ShopperError) return { error: error.message };
     throw error;
   }
   revalidatePath(path, "layout");
@@ -103,6 +104,14 @@ export async function createInviteAction(storeSlug: string, role: string): Promi
     token = await createInvite(userId, storeSlug, role);
   });
   return result.error ? { error: result.error } : { path: `/join/${token}` };
+}
+
+export async function createShopperLinkAction(storeSlug: string, phone: string): Promise<{ error?: string; link?: string }> {
+  let token = "";
+  const result = await run(`/${storeSlug}/customers`, async (userId) => {
+    token = await createShopperReset(userId, storeSlug, phone);
+  });
+  return result.error ? { error: result.error } : { link: `${shopUrl(storeSlug)}/account/reset?link=${token}` };
 }
 
 export async function cancelInviteAction(storeSlug: string, inviteId: string) {

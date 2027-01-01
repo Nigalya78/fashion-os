@@ -2,13 +2,14 @@ import { formatPaise, NEXT_STATUSES } from "@fashionos/core";
 import { Badge, Table } from "@fashionos/ui";
 import Link from "next/link";
 import { updateStatusAction } from "@/app/order-actions";
-import { actionLabels, formatDate, statusLabels, statusTones } from "@/lib/order-labels";
+import { actionLabels, formatDate, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
 import { ActionForm } from "./action-form";
 
 interface Order {
   id: string;
   number: number;
   status: keyof typeof statusLabels;
+  returnStatus: string;
   totalPaise: number;
   createdAt: Date;
   shippingAddress: unknown;
@@ -25,7 +26,7 @@ export function OrdersTable({ slug, orders }: { slug: string; orders: Order[] })
             <td><Link href={`/${slug}/orders/${o.id}`} className="font-semibold text-brand-700 hover:underline">#{o.number}</Link></td>
             <td>{(o.shippingAddress as Record<string, string>).name}</td>
             <td className="whitespace-nowrap text-stone-500">{formatDate(o.createdAt)}</td>
-            <td><Badge tone={statusTones[o.status]}>{statusLabels[o.status]}</Badge></td>
+            <td><Badge tone={returnLabels[o.returnStatus] ? "amber" : statusTones[o.status]}>{returnLabels[o.returnStatus] ?? statusLabels[o.status]}</Badge></td>
             <td className="text-right font-medium tabular-nums">{formatPaise(o.totalPaise)}</td>
             <td className="whitespace-nowrap text-right">
               {next && <ActionForm key={o.status} action={updateStatusAction.bind(null, slug, o.id, next)} submit={actionLabels[next as keyof typeof actionLabels]} variant="secondary" quiet />}

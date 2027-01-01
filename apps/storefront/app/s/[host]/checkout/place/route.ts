@@ -1,8 +1,8 @@
-import { addressSchema, OrderError, parseCart, placeCodOrder, rateLimiter } from "@fashionos/core";
+import { addressSchema, OrderError, parseCart, placeCodOrder, rateLimiter, saveShopperAddress } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cookieOptions } from "@/lib/cart";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
-import { writeDetails } from "@/lib/shopper";
+import { getShopper, writeDetails } from "@/lib/shopper";
 
 // Stops bulk fake orders. Not lower, because many phones share one mobile network address.
 const allow = rateLimiter(8, 10 * 60_000);
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
 
   const form = await readForm(request);
   if (!form) return fail("Bad request", 400);
+  const shopper = await getShopper(store.id);
   try {
     const order = await placeCodOrder({
       storeId: store.id,
@@ -26,11 +27,16 @@ export async function POST(request: Request) {
       checkoutKey: String(form.get("checkoutKey")),
       expectedTotalPaise: Number(form.get("expectedTotal")),
       couponCode: String(form.get("coupon") ?? ""),
+      accountId: shopper?.id,
     });
     const jar = await cookies();
     jar.delete("cart");
     jar.delete("coupon");
-    await writeDetails(form);
+    if (!shopper) await writeDetails(form);
+    else if (form.get("remember") === "on") {
+      // The order exists by now, so a failure here must not be reported as a failed order.
+      await saveShopperAddress(store.id, shopper.id, Object.fromEntries(form)).catch((error) => console.error("Could not save the address", error));
+    }
     // Only the browser that placed the order can see its confirmation.
     jar.set("last_order", order.id, { ...cookieOptions, maxAge: 60 * 60 });
     // A retry finds the order already placed, which may hold what was typed the first time.

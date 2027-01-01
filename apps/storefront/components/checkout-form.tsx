@@ -19,8 +19,8 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved }: {
-  checkoutKey: string; items: string; total: number; label: string; coupon: string; saved: Record<string, string>;
+export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved, signedIn }: {
+  checkoutKey: string; items: string; total: number; label: string; coupon: string; saved: Record<string, string>; signedIn: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -79,7 +79,7 @@ export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved }
       <Input errors={errors} label="Pincode" name="pincode" defaultValue={saved.pincode} inputMode="numeric" autoComplete="postal-code" maxLength={6} />
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-[var(--shop-primary)]" />
-        Remember my details on this phone for next time
+        {signedIn ? "Save this address to my account" : "Remember my details on this phone for next time"}
       </label>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="shop-button w-full sm:col-span-2">

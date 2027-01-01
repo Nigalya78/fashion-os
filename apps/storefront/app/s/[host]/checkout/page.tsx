@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
-import { readCoupon, readDetails } from "@/lib/shopper";
+import { getShopper, readCoupon, readDetails } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -14,7 +14,9 @@ export const metadata: Metadata = { title: "Checkout" };
 export default async function CheckoutPage({ params }: { params: Promise<{ host: string }> }) {
   const store = await getStore((await params).host);
   const cart = await priceCart(store.id, store.shipping, await readCart(), await readCoupon());
-  const saved = await readDetails();
+  const shopper = await getShopper(store.id);
+  // Their account's address first, then what this device remembers.
+  const saved = { ...(shopper && { name: shopper.name, phone: shopper.phone }), ...(await readDetails()), ...(shopper?.address as Record<string, string> | undefined) };
   if (!cart.canCheckout) redirect("/cart");
 
   return (
@@ -27,8 +29,11 @@ export default async function CheckoutPage({ params }: { params: Promise<{ host:
       </ol>
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section className="shop-panel text-stone-900">
-          <h2 className="mb-5 font-semibold">Delivery details</h2>
-          <CheckoutForm checkoutKey={randomUUID()} items={serialiseCart(cart.items.map(({ variantId, quantity }) => ({ variantId, quantity })))} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} coupon={cart.coupon} saved={saved} />
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Delivery details</h2>
+            {!shopper && <Link href="/account?next=/checkout" className="text-sm font-semibold text-[var(--shop-primary)] underline underline-offset-4">Have an account? Sign in</Link>}
+          </div>
+          <CheckoutForm checkoutKey={randomUUID()} items={serialiseCart(cart.items.map(({ variantId, quantity }) => ({ variantId, quantity })))} total={cart.totalPaise} label={formatPaise(cart.totalPaise)} coupon={cart.coupon} saved={saved} signedIn={!!shopper} />
         </section>
         <aside className="shop-panel order-first text-stone-900 lg:order-none lg:sticky lg:top-40">
           <h2 className="mb-4 font-semibold">Order summary</h2>

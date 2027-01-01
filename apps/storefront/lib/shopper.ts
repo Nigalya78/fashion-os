@@ -1,8 +1,9 @@
-import { isId, normaliseCode } from "@fashionos/core";
+import { findShopper, isId, normaliseCode, ownsOrder } from "@fashionos/core";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { cookieOptions } from "./cart";
 
-// What one browser remembers about one shop. Cookies are per host, and no account is needed.
+// What one browser remembers about one shop. Cookies are per host. An account is optional.
 
 export const MAX_SAVED = 60;
 const YEAR = 60 * 60 * 24 * 180;
@@ -36,4 +37,31 @@ export async function writeDetails(form: FormData) {
   if (form.get("remember") !== "on") return jar.delete("details");
   const details = Object.fromEntries(FIELDS.map((f) => [f, String(form.get(f) ?? "").slice(0, 300)]));
   jar.set("details", JSON.stringify(details), { ...cookieOptions, maxAge: YEAR });
+}
+
+// ---------- signed-in shopper ----------
+
+const SESSION = "shopper";
+
+/** Looked up once per request. */
+export const getShopper = cache(async (storeId: string) => findShopper(storeId, (await cookies()).get(SESSION)?.value));
+
+export async function writeSession(token: string) {
+  (await cookies()).set(SESSION, token, { ...cookieOptions, maxAge: 60 * 60 * 24 * 60 });
+}
+
+/** Removes the session cookie and returns what was in it. */
+export async function takeSession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION)?.value;
+  jar.delete(SESSION);
+  return token;
+}
+
+/** Theirs if this browser placed or tracked it, or if it is on their account. */
+export async function canSeeOrder(storeId: string, orderId: string): Promise<boolean> {
+  if (!isId(orderId)) return false;
+  if ((await cookies()).get("last_order")?.value === orderId) return true;
+  const shopper = await getShopper(storeId);
+  return !!shopper && ownsOrder(storeId, shopper.id, orderId);
 }

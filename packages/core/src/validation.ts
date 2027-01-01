@@ -31,6 +31,14 @@ export const addressSchema = z.object({
   pincode: z.string({ message: "Enter a 6-digit pincode" }).trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit pincode"),
 });
 
+/** A shopper's password. Shorter than a seller's: it guards one shop's order history. */
+export const SHOPPER_PASSWORD_MIN = 8;
+const shopperPassword = z.string({ message: "Enter a password" })
+  .min(SHOPPER_PASSWORD_MIN, `Use at least ${SHOPPER_PASSWORD_MIN} characters`).max(PASSWORD_MAX, `Use at most ${PASSWORD_MAX} characters`);
+
+export const signUpSchema = z.object({ name: addressSchema.shape.name, phone: addressSchema.shape.phone, password: shopperPassword });
+export const newPasswordSchema = signUpSchema.pick({ password: true });
+
 /** The first message for each field that failed. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const errors: Record<string, string> = {};

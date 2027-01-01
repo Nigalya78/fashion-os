@@ -110,7 +110,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
         <span className={`shop-heading block truncate text-xl leading-tight sm:text-2xl ${template === "soft" ? "font-extrabold" : "font-bold"}`}>
           <span className="text-[var(--shop-primary)]">{first}</span>{rest.length > 0 && ` ${rest.join(" ")}`}
         </span>
-        {tagline && <span className="hidden truncate text-[10px] uppercase tracking-[0.18em] opacity-60 sm:block">{tagline}</span>}
+        {tagline && <span className="hidden truncate text-[10px] uppercase tracking-[0.18em] opacity-75 sm:block">{tagline}</span>}
       </span>
     </Link>
   );
@@ -211,14 +211,14 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
           </ul>
           {categories.length > 0 && (
             <>
-              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-stone-400">Categories</p>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-stone-500">Categories</p>
               <ul className="mt-2 space-y-1">
                 {categories.map((c) => (
                   <li key={c.id}>
                     <Link href={`/c/${c.slug}`} onClick={close} className="flex items-center gap-3 py-1.5">
                       <Thumb c={c} className={`h-12 w-12 ${{ modern: "rounded-md", classic: "rounded-t-full", soft: "rounded-full" }[template]}`} />
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.name}</span>
-                      <span className="text-xs text-stone-400">{c.count}</span>
+                      <span className="text-xs text-stone-500">{c.count}</span>
                     </Link>
                   </li>
                 ))}

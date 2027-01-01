@@ -78,7 +78,7 @@ export default async function ProductPage({ params }: Props) {
             <h1 className="pd-title shop-heading mr-auto min-w-0 break-words text-3xl font-semibold leading-tight sm:text-4xl">{product.title}</h1>
             <HeartButton productId={product.id} saved={saved.includes(product.id)} large className="flex-none" />
           </div>
-          {product.code && <p className="mt-1 text-sm opacity-60">Product code: <span className="font-semibold">{product.code}</span></p>}
+          {product.code && <p className="mt-1 text-sm opacity-75">Product code: <span className="font-semibold">{product.code}</span></p>}
           {rated.count > 0 && <a href="#reviews" className="mt-2 inline-block hover:underline"><Stars value={rated.average} count={rated.count} /></a>}
           <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName} sizeGuide={hasGuide}
             options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
@@ -96,7 +96,7 @@ export default async function ProductPage({ params }: Props) {
           <ul className="mt-6 space-y-2 rounded-xl bg-[var(--shop-primary)]/5 p-4 text-sm">
             <li className="flex items-center gap-3"><DeliveryIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {deliveryLine(store.shipping)}</li>
             <li className="flex items-center gap-3"><CashIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> Cash on delivery</li>
-            {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/policies/returns" className="underline">Returns and exchange</Link></li>}
+            {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/policies/returns" className="inline-block py-0.5 underline">Returns and exchange</Link></li>}
           </ul>
           <div className="mt-4"><ShareButtons title={product.title} /></div>
 
@@ -113,7 +113,7 @@ export default async function ProductPage({ params }: Props) {
                 <dl className="mt-2 divide-y divide-current/10 text-sm">
                   {details.map(([name, value]) => (
                     <div key={name} className="flex justify-between gap-4 py-2">
-                      <dt className="capitalize opacity-60">{LABELS[name] ?? name}</dt>
+                      <dt className="capitalize opacity-75">{LABELS[name] ?? name}</dt>
                       <dd className="text-right font-medium">{value}</dd>
                     </div>
                   ))}

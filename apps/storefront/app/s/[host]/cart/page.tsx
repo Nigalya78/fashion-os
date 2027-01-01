@@ -74,7 +74,7 @@ export default async function CartPage({ params, searchParams }: Props) {
                 </Link>
                 <div className="min-w-0 flex-1">
                   <div className="flex justify-between gap-3">
-                    <Link href={`/p/${item.variant.product.slug}`} className="font-semibold hover:underline">{name}</Link>
+                    <Link href={`/p/${item.variant.product.slug}`} className="py-0.5 font-semibold hover:underline">{name}</Link>
                     <p className="font-semibold tabular-nums">{formatPaise(item.totalPaise)}</p>
                   </div>
                   <p className="mt-0.5 text-sm text-stone-500">
@@ -123,7 +123,7 @@ export default async function CartPage({ params, searchParams }: Props) {
           {cart.canCheckout
             ? <Link href="/checkout" className="shop-button mt-6 w-full">Checkout</Link>
             : <p className="mt-4 text-sm text-red-700">Fix the items marked above to check out.</p>}
-          <Link href="/shop" className="mt-3 block text-center text-sm hover:underline">Continue shopping</Link>
+          <Link href="/shop" className="mt-2 block py-2 text-center text-sm hover:underline">Continue shopping</Link>
         </aside>
       </div>
     </>

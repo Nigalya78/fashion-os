@@ -180,7 +180,7 @@ export function CategoryTiles({ template, categories, label, title }: {
             <span className="block overflow-hidden rounded-t-full"><Picture c={c} sizes="224px" className="aspect-[3/4] w-full" /></span>
           </span>
           <span className="shop-heading mt-3 block truncate text-xl font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
-          <span className="block text-[11px] uppercase tracking-[0.2em] opacity-55">{pieces(c._count.products)}</span>
+          <span className="block text-[11px] uppercase tracking-[0.2em] opacity-75">{pieces(c._count.products)}</span>
         </Link>
       )}
       {template === "soft" && (
@@ -189,7 +189,7 @@ export function CategoryTiles({ template, categories, label, title }: {
             <span className="block overflow-hidden rounded-full"><Picture c={c} sizes="160px" className="aspect-square w-full" /></span>
           </span>
           <span className="shop-heading mt-2.5 block truncate text-sm font-extrabold sm:text-base">{c.name}</span>
-          <span className="block text-xs opacity-55">{pieces(c._count.products)}</span>
+          <span className="block text-xs opacity-75">{pieces(c._count.products)}</span>
         </Link>
       )}
     </li>
@@ -222,7 +222,7 @@ export function Assurances({ template, points }: { template: Template; points: {
             <span className={`flex h-11 w-11 flex-none items-center justify-center text-[var(--shop-primary)] ${look.icon}`}><Icon /></span>
             <span>
               <span className="block text-sm font-bold">{title}</span>
-              <span className="block text-xs opacity-60">{text}</span>
+              <span className="block text-xs opacity-75">{text}</span>
             </span>
           </li>
           );
@@ -246,7 +246,7 @@ export function PriceTiles({ template, steps }: { template: Template; steps: num
         {steps.map((rupees) => (
           <li key={rupees} className="md:flex-1">
             <Link href={`/shop?max=${rupees}&sort=price-low`} className={`block px-4 py-7 text-center hover:border-[var(--shop-primary)] ${look}`}>
-              <span className="block text-xs uppercase tracking-[0.2em] opacity-60">Under</span>
+              <span className="block text-xs uppercase tracking-[0.2em] opacity-75">Under</span>
               <span className="shop-heading mt-1 block text-3xl font-semibold text-[var(--shop-primary)]">₹{rupees.toLocaleString("en-IN")}</span>
             </Link>
           </li>

@@ -90,7 +90,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
         {formatPaise(chosen.pricePaise)}
         {off > 0 && (
           <>
-            <s className="ml-3 text-lg font-normal text-current opacity-50">{formatPaise(chosen.mrpPaise!)}</s>
+            <s className="ml-3 text-lg font-normal text-current opacity-75">{formatPaise(chosen.mrpPaise!)}</s>
             <span className="ml-3 text-base text-emerald-700">{off}% off</span>
           </>
         )}
@@ -102,7 +102,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
           <fieldset key={kind}>
             <legend className="mb-2 text-sm font-semibold">
               {kind === "colour" ? "Colour" : kind === "size" ? "Size" : optionName || "Type"}
-              <span className="ml-2 font-normal opacity-60">{named(kind, chosen[kind])}</span>
+              <span className="ml-2 font-normal opacity-75">{named(kind, chosen[kind])}</span>
             </legend>
             <div className="pd-row flex flex-wrap items-center gap-2">
               {values(kind).map((value) => {
@@ -111,7 +111,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
                 const active = chosen[kind] === value;
                 return (
                   <label key={value} title={target.stock ? named(kind, value) : `${named(kind, value)}: sold out`}
-                    className={`relative flex min-w-12 cursor-pointer items-center justify-center gap-2 rounded-[min(var(--shop-radius),0.75rem)] border bg-white px-4 py-2.5 text-sm font-medium text-stone-900 ${active ? "border-[var(--shop-primary)] ring-2 ring-[var(--shop-primary)]" : "border-stone-300"} ${target.stock ? "" : "text-stone-400 line-through"}`}>
+                    className={`relative flex min-w-12 cursor-pointer items-center justify-center gap-2 rounded-[min(var(--shop-radius),0.75rem)] border bg-white px-4 py-2.5 text-sm font-medium text-stone-900 ${active ? "border-[var(--shop-primary)] ring-2 ring-[var(--shop-primary)]" : "border-stone-300"} ${target.stock ? "" : "text-stone-500 line-through"}`}>
                     <input type="radio" name={kind} value={value} checked={active} onChange={() => { setChosen(target); setQuantity(1); }} className="sr-only" />
                     {hex && <span aria-hidden className="h-5 w-5 flex-none rounded-full border border-black/10" style={{ background: hex }} />}
                     {named(kind, value)}

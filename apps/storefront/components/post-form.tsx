@@ -59,9 +59,9 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
         };
         return (
           <label key={name} className={`block text-sm font-medium ${wide ? "col-span-full" : ""}`}>
-            {label}{optional && <span className="font-normal opacity-60"> (optional)</span>}
+            {label}{optional && <span className="font-normal opacity-75"> (optional)</span>}
             {rows ? <textarea rows={rows} maxLength={rest.maxLength} {...shared} /> : <input {...rest} {...shared} />}
-            {(wrong || hint) && <span id={`${name}-note`} className={`mt-1 block font-normal ${wrong ? "text-red-700" : "opacity-60"}`}>{wrong || hint}</span>}
+            {(wrong || hint) && <span id={`${name}-note`} className={`mt-1 block font-normal ${wrong ? "text-red-700" : "opacity-75"}`}>{wrong || hint}</span>}
           </label>
         );
       })}

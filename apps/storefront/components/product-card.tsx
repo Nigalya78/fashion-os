@@ -45,15 +45,15 @@ export function ProductCard({ product: p, saved, rating }: { product: Product; s
         {stock > 0 && stock <= 3 && <span className="absolute left-3 top-3 rounded-full bg-[var(--shop-primary)] px-2.5 py-1 text-[11px] font-semibold text-white">Only {stock} left</span>}
       </Link>
       <div className="shop-product-info flex flex-1 flex-col pt-3">
-        {p.category && <p className="text-[11px] font-medium uppercase tracking-[0.12em] opacity-55">{p.category.name}</p>}
+        {p.category && <p className="text-[11px] font-medium uppercase tracking-[0.12em] opacity-75">{p.category.name}</p>}
         <Link href={href} className="mt-1 line-clamp-2 text-sm font-semibold leading-snug hover:text-[var(--shop-primary)] sm:text-base">{p.title}</Link>
         {rating && <Stars value={rating.average} count={rating.count} className="mt-1 text-sm" />}
         <p className="shop-product-price mb-3 mt-1.5 flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums">
-          {several && <span className="-mr-1 text-sm font-normal opacity-60">From</span>}
+          {several && <span className="-mr-1 text-sm font-normal opacity-75">From</span>}
           {p.variants[0] && formatPaise(p.variants[0].pricePaise)}
           {off > 0 && (
             <>
-              <s className="text-sm font-normal opacity-50">{formatPaise(p.variants[0]!.mrpPaise!)}</s>
+              <s className="text-sm font-normal opacity-75">{formatPaise(p.variants[0]!.mrpPaise!)}</s>
               <span className="whitespace-nowrap text-xs font-semibold text-emerald-700">{off}% off</span>
             </>
           )}

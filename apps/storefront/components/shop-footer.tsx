@@ -68,7 +68,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, categ
             <span className="min-w-0 text-sm">
               <span className="block font-semibold">{title}</span>
               {title === "Returns and exchange"
-                ? <Link href="/policies/returns" className="opacity-70 hover:underline">{text}</Link>
+                ? <Link href="/policies/returns" className="inline-block py-0.5 opacity-70 hover:underline">{text}</Link>
                 : <span className="block opacity-70">{text}</span>}
             </span>
           </li>
@@ -112,7 +112,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, categ
       </div>
       {/* Kept to the left: the WhatsApp button floats over the right corner. */}
       <div className="shop-container flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-current/15 py-5 text-xs">
-        <p className="opacity-60">© {year} {storeName}. All rights reserved.</p>
+        <p className="opacity-75">© {year} {storeName}. All rights reserved.</p>
         <a href="#top" className="py-1 font-semibold hover:underline">Back to top ↑</a>
       </div>
     </footer>

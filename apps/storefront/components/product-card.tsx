@@ -5,12 +5,13 @@ import { Garment } from "./garment";
 import { HeartButton } from "./heart-button";
 import { Photo } from "./photo";
 import { QuickAdd } from "./quick-add";
+import { Stars } from "./stars";
 
 type Product = Awaited<ReturnType<typeof listProducts>>["products"][number];
 
 const action = "flex w-full items-center justify-center gap-2 rounded-[var(--shop-button-radius)] px-3 py-2.5 text-xs font-semibold sm:text-sm";
 
-export function ProductCard({ product: p, saved }: { product: Product; saved: boolean }) {
+export function ProductCard({ product: p, saved, rating }: { product: Product; saved: boolean; rating?: { average: number; count: number } }) {
   const available = p.variants.filter((v) => v.stock > 0);
   const stock = available.reduce((sum, v) => sum + v.stock, 0);
   const several = new Set(p.variants.map((v) => v.pricePaise)).size > 1;
@@ -46,6 +47,7 @@ export function ProductCard({ product: p, saved }: { product: Product; saved: bo
       <div className="shop-product-info flex flex-1 flex-col pt-3">
         {p.category && <p className="text-[11px] font-medium uppercase tracking-[0.12em] opacity-55">{p.category.name}</p>}
         <Link href={href} className="mt-1 line-clamp-2 text-sm font-semibold leading-snug hover:text-[var(--shop-primary)] sm:text-base">{p.title}</Link>
+        {rating && <Stars value={rating.average} count={rating.count} className="mt-1 text-sm" />}
         <p className="shop-product-price mb-3 mt-1.5 flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums">
           {several && <span className="-mr-1 text-sm font-normal opacity-60">From</span>}
           {p.variants[0] && formatPaise(p.variants[0].pricePaise)}

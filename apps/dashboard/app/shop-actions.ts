@@ -2,7 +2,7 @@
 
 import {
   acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
-  deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
+  deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, setMessageDone, setReviewStatus, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
@@ -132,4 +132,12 @@ export async function acceptInviteAction(token: string) {
     throw error;
   }
   redirect(`/${slug}`);
+}
+
+export async function setReviewAction(storeSlug: string, reviewId: string, status: "PUBLISHED" | "HIDDEN") {
+  return run(`/${storeSlug}`, (userId) => setReviewStatus(userId, storeSlug, reviewId, status));
+}
+
+export async function setMessageAction(storeSlug: string, messageId: string, isDone: boolean) {
+  return run(`/${storeSlug}`, (userId) => setMessageDone(userId, storeSlug, messageId, isDone));
 }

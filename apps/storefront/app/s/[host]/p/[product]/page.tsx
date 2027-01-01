@@ -1,4 +1,4 @@
-import { MAX_QUANTITY, mediaUrl, parseProfile, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
 import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,8 +6,11 @@ import { notFound } from "next/navigation";
 import { Gallery } from "@/components/gallery";
 import { Garment } from "@/components/garment";
 import { HeartButton } from "@/components/heart-button";
+import { PincodeCheck } from "@/components/pincode-check";
 import { ProductList } from "@/components/product-grid";
+import { Reviews } from "@/components/reviews";
 import { ShareButtons } from "@/components/share-buttons";
+import { Stars } from "@/components/stars";
 import { VariantPicker } from "@/components/variant-picker";
 import { getProductBySlug, getProductPage } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
@@ -35,9 +38,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { store, product } = await load(params);
   const profile = parseProfile(store.profile);
-  const [saved, similar] = await Promise.all([
+  const [saved, similar, rated] = await Promise.all([
     readWishlist(),
     getProductPage(store.id, product.category?.isVisible ? product.category.slug : undefined),
+    productReviews(store.id, product.id),
   ]);
   const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
   const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
@@ -71,9 +75,10 @@ export default async function ProductPage({ params }: Props) {
             <HeartButton productId={product.id} saved={saved.includes(product.id)} large className="flex-none" />
           </div>
           {product.code && <p className="mt-1 text-sm opacity-60">Product code: <span className="font-semibold">{product.code}</span></p>}
+          {rated.count > 0 && <a href="#reviews" className="mt-2 inline-block hover:underline"><Stars value={rated.average} count={rated.count} /></a>}
           <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName} sizeGuide={hasGuide}
             options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3">
               {profile.whatsapp && (
                 <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}" (${product.code}).`)} target="_blank" rel="noreferrer"
                   className="flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
@@ -82,11 +87,12 @@ export default async function ProductPage({ params }: Props) {
               )}
             </div>
           </VariantPicker>
+          <PincodeCheck shipping={parseShipping(store.shipping)} terms={deliveryLine(store.shipping)} />
 
           <ul className="mt-6 space-y-2 rounded-xl bg-[var(--shop-primary)]/5 p-4 text-sm">
             <li className="flex items-center gap-3"><DeliveryIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {deliveryLine(store.shipping)}</li>
             <li className="flex items-center gap-3"><CashIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> Cash on delivery</li>
-            {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/about#returns" className="underline">Returns and exchange</Link></li>}
+            {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/policies/returns" className="underline">Returns and exchange</Link></li>}
           </ul>
           <div className="mt-4"><ShareButtons title={product.title} /></div>
 
@@ -133,6 +139,7 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
       )}
+      <Reviews {...rated} />
       {related.length > 0 && (
         <section className="mt-16">
           <p className="shop-eyebrow">You may also like</p>

@@ -9,10 +9,12 @@ export interface FormField {
 }
 
 /** A short form that shows mistakes beside the field they belong to and keeps what was typed. */
-export function PostForm({ action, submit, fields = [], hidden = {}, confirm, plain, children, className = "grid gap-4" }: {
+export function PostForm({ action, submit, fields = [], hidden = {}, confirm, plain, onSaved, children, className = "grid gap-4" }: {
   action: string; submit: string; fields?: FormField[]; hidden?: Record<string, string>; confirm?: string;
   /** A quiet button, for actions that are not the main one on the page. */
-  plain?: boolean; children?: React.ReactNode; className?: string;
+  plain?: boolean;
+  /** Takes over after saving, with what was sent. */
+  onSaved?: (form: FormData) => void; children?: React.ReactNode; className?: string;
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -30,11 +32,13 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
     setError("");
     setErrors({});
     setMessage("");
-    const response = await fetch(action, { method: "POST", body: new FormData(form) }).catch(() => null);
+    const sent = new FormData(form);
+    const response = await fetch(action, { method: "POST", body: sent }).catch(() => null);
     const answer = await response?.json().catch(() => null);
     // A full page load, so everything on it is fresh.
     if (response?.ok && answer?.next) return window.location.assign(answer.next);
     setBusy(false);
+    if (response?.ok && onSaved) return onSaved(sent);
     if (response?.ok) {
       setMessage(answer?.message ?? "Saved.");
       if (!plain) form.reset();
@@ -58,7 +62,7 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
           className: `shop-input ${wrong ? "!border-red-600" : ""}`, onChange: () => wrong && setErrors(({ [name]: _, ...others }) => others),
         };
         return (
-          <label key={name} className={`block text-sm font-medium ${wide ? "sm:col-span-2" : ""}`}>
+          <label key={name} className={`block text-sm font-medium ${wide ? "col-span-full" : ""}`}>
             {label}{optional && <span className="font-normal opacity-60"> (optional)</span>}
             {rows ? <textarea rows={rows} maxLength={rest.maxLength} {...shared} /> : <input {...rest} {...shared} />}
             {(wrong || hint) && <span id={`${name}-note`} className={`mt-1 block font-normal ${wrong ? "text-red-700" : "opacity-60"}`}>{wrong || hint}</span>}
@@ -66,11 +70,11 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
         );
       })}
       {children}
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
-      {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 sm:col-span-2">{message}</p>}
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 col-span-full">{error}</p>}
+      {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 col-span-full">{message}</p>}
       <button disabled={!ready || busy} className={plain
         ? "rounded-[var(--shop-button-radius)] border border-stone-300 px-4 py-2.5 text-sm font-semibold hover:border-[var(--shop-primary)] disabled:opacity-50"
-        : "shop-button w-full sm:col-span-2"}>{busy ? "Please wait…" : submit}</button>
+        : "shop-button w-full col-span-full"}>{busy ? "Please wait…" : submit}</button>
     </form>
   );
 }

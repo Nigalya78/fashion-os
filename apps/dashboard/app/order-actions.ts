@@ -34,6 +34,8 @@ export async function answerReturnAction(storeSlug: string, orderId: string, ans
 
 export async function setShippingAction(storeSlug: string, _: FormState, form: FormData) {
   return run(storeSlug, (userId) =>
-    setShipping(userId, storeSlug, String(form.get("flat") ?? ""), String(form.get("freeAbove") ?? "")),
+    setShipping(userId, storeSlug, String(form.get("flat") ?? ""), String(form.get("freeAbove") ?? ""), {
+      minDays: String(form.get("minDays") ?? ""), maxDays: String(form.get("maxDays") ?? ""), areas: String(form.get("areas") ?? ""),
+    }),
   );
 }

@@ -91,7 +91,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
     };
   }, [open]);
 
-  const currentCategory = section === "c" && slug;
+  const currentCategory = (section === "c" && slug) || section === "categories";
   const current = (active: boolean) => (active ? ("page" as const) : undefined);
   const link = (active: boolean) => {
     const base = "flex items-center gap-1 whitespace-nowrap";
@@ -121,7 +121,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
       <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
         Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
       </button>
-      <Link href="/about#contact" onClick={close} className={link(section === "about")} aria-current={current(section === "about")}>Contact</Link>
+      <Link href="/contact" onClick={close} className={link(section === "contact")} aria-current={current(section === "contact")}>Contact</Link>
     </nav>
   );
 
@@ -187,8 +187,8 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
                     </li>
                   ))}
                 </ul>
-                <Link href="/shop" onClick={close} className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--shop-primary)] hover:underline">
-                  View all products <ArrowIcon className="h-4 w-4" />
+                <Link href="/categories" onClick={close} className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--shop-primary)] hover:underline">
+                  See all categories <ArrowIcon className="h-4 w-4" />
                 </Link>
               </div>
             </div>
@@ -225,7 +225,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
             </>
           )}
           <ul className="mt-4 border-t border-stone-100 pt-2 text-sm text-stone-600">
-            {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/account", "Your account"], ["/about#contact", "Contact"]].map(([href, label]) => (
+            {[["/wishlist", `Wishlist${saved ? ` (${saved})` : ""}`], ["/account", "Your account"], ["/contact", "Contact"], ["/about", "About us"]].map(([href, label]) => (
               <li key={href}><Link href={href!} onClick={close} className="block py-3">{label}</Link></li>
             ))}
             {whatsapp && <li><a href={whatsapp} target="_blank" rel="noreferrer" className="block py-3 font-semibold text-emerald-700">Chat on WhatsApp</a></li>}

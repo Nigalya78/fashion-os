@@ -26,7 +26,7 @@ export function AccountForms({ joining, next, whatsapp }: { joining: boolean; ne
           <p className="mt-4 text-center text-sm text-stone-500">
             Forgot your password? {whatsapp
               ? <a href={whatsapp} target="_blank" rel="noreferrer" className="font-semibold text-[var(--shop-primary)] underline">Ask the shop for a new link</a>
-              : <Link href="/about#contact" className="font-semibold text-[var(--shop-primary)] underline">Contact the shop for a new link</Link>}
+              : <Link href="/contact" className="font-semibold text-[var(--shop-primary)] underline">Contact the shop for a new link</Link>}
           </p>
         </>
       )}

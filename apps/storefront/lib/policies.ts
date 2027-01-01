@@ -1,0 +1,45 @@
+import { deliveryDays, parseProfile, parseShipping } from "@fashionos/core";
+import { deliveryLine } from "./delivery";
+
+type Section = { title: string; text: string };
+interface Shop { name: string; shipping: unknown; profile: unknown }
+
+export const policyNames = { shipping: "Delivery and payment", returns: "Returns and exchange", privacy: "Privacy", terms: "Terms" } as const;
+export type PolicyName = keyof typeof policyNames;
+
+/** Plain statements of what this website does and what the seller has set. Nothing the seller has not said is promised for them. */
+export function policy(name: PolicyName, shop: Shop): Section[] {
+  const shipping = parseShipping(shop.shipping);
+  const { returns } = parseProfile(shop.profile);
+  const days = deliveryDays(shipping);
+  if (name === "shipping") {
+    return [
+      { title: "Delivery charge", text: `${deliveryLine(shop.shipping)}. The exact charge is shown in your cart before you order.` },
+      ...(days ? [{ title: "How long it takes", text: `Orders usually arrive in ${days}.` }] : []),
+      { title: "Where we deliver", text: shipping.areas.length ? "We deliver to selected pincodes. Check yours on any product page." : "We deliver to pincodes across India." },
+      { title: "Following your order", text: "Use Track order with your order number and mobile number. Courier details appear there once the order is sent." },
+      { title: "Payment", text: "Pay in cash when your order arrives." },
+    ];
+  }
+  if (name === "returns") {
+    return [
+      { title: "Our policy", text: returns || "Please contact us before ordering if you need to know about returns or exchange." },
+      ...(returns ? [{ title: "How to ask", text: "Open your order after it is delivered and choose Return or exchange. We will answer on the same page." }] : []),
+      { title: "Changed your mind?", text: "You can cancel from your order page until we pack the order." },
+    ];
+  }
+  if (name === "privacy") {
+    return [
+      { title: "What we keep", text: "Your name, mobile number and delivery address when you order; your name, number and message when you write to us; your stars and words when you review something you bought; and, if you create an account, your saved address and orders. Passwords are stored scrambled, so nobody can read them." },
+      { title: "What it is for", text: "Only to deliver your order, answer you, show reviews and keep the records a shop needs. A review we approve is shown to everyone on this website with your first name. Your details are seen by the shop, by the service that runs this website, and by the courier who delivers to you." },
+      { title: "Cookies", text: "This website uses cookies only to make it work: your cart, wishlist, discount code, last order, sign-in, and your delivery details if you ask us to remember them. There are no advertising or tracking cookies." },
+      { title: "Your choices", text: "You can remove details saved on your device from the account page. To see, correct or delete what the shop holds about you, contact us." },
+    ];
+  }
+  return [
+    { title: "Ordering", text: `When you place an order you agree to buy the items from ${shop.name} at the price shown at checkout. We may cancel an order we cannot fulfil, and will tell you if we do.` },
+    { title: "Prices and stock", text: "Prices and stock can change until you place your order. After that, your price stays the same." },
+    { title: "Colours and sizes", text: "Photos can look a little different on each screen. Check the size guide where there is one, or ask us before ordering." },
+    { title: "Cancelling and returns", text: "You can cancel until the order is packed. After that, our returns and exchange policy applies." },
+  ];
+}

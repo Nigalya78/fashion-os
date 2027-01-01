@@ -38,16 +38,31 @@ export function setCartLine(lines: CartLine[], variantId: string, quantity: numb
 const shippingSchema = z.object({
   flatPaise: z.number().int().min(0).default(0),
   freeAbovePaise: z.number().int().min(0).nullable().default(null),
+  /** Working days until it arrives, when the seller has said. */
+  minDays: z.number().int().min(1).max(60).nullable().default(null),
+  maxDays: z.number().int().min(1).max(60).nullable().default(null),
+  /** Pincodes, or how they start. Empty means everywhere. */
+  areas: z.array(z.string().regex(/^[1-9]\d{0,5}$/)).max(200).default([]),
 });
 
 export type Shipping = z.infer<typeof shippingSchema>;
 
 export function parseShipping(value: unknown): Shipping {
   const result = shippingSchema.safeParse(value ?? {});
-  return result.success ? result.data : { flatPaise: 0, freeAbovePaise: null };
+  return result.success ? result.data : shippingSchema.parse({});
 }
 
-export function shippingFor(shipping: Shipping, subtotalPaise: number): number {
+/** Whether the shop delivers to a pincode. */
+export const deliversTo = (shipping: Shipping, pincode: string) => !shipping.areas.length || shipping.areas.some((area) => pincode.startsWith(area));
+
+/** "3 to 5 working days", or blank when the seller has not said. */
+export function deliveryDays({ minDays, maxDays }: Shipping): string {
+  const [from, to] = [minDays ?? maxDays, maxDays ?? minDays];
+  if (!from || !to) return "";
+  return from === to ? `${to} working ${to === 1 ? "day" : "days"}` : `${from} to ${to} working days`;
+}
+
+export function shippingFor(shipping: Pick<Shipping, "flatPaise" | "freeAbovePaise">, subtotalPaise: number): number {
   return shipping.freeAbovePaise !== null && subtotalPaise >= shipping.freeAbovePaise ? 0 : shipping.flatPaise;
 }
 

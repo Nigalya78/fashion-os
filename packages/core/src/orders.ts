@@ -1,7 +1,7 @@
 import { getDb, withStore, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { MAX_LINES, MAX_QUANTITY, parseShipping, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
+import { deliversTo, MAX_LINES, MAX_QUANTITY, parseShipping, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
@@ -115,6 +115,11 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
     await lockOrders(tx, storeId);
     const existing = await tx.order.findFirst({ where: { checkoutKey } });
     if (existing) return existing;
+    // After the line above: an order already placed stands, even if the shop has since stopped delivering there.
+    if (!deliversTo(parseShipping(store.shipping), parsed.data.pincode)) {
+      const message = "This shop does not deliver to that pincode";
+      throw new OrderError(message, undefined, { pincode: message });
+    }
 
     const hourAgo = new Date(Date.now() - 3_600_000);
     const known = await tx.customer.findUnique({ where: { storeId_phone: { storeId, phone } }, select: { id: true } });
@@ -320,8 +325,10 @@ export function answerReturn(userId: string, storeSlug: string, orderId: string,
 
 // ---------- delivery charges ----------
 
-/** Rupee strings from the dashboard. Blank "free above" means never free. */
-export async function setShipping(userId: string, storeSlug: string, flat: string, freeAbove: string) {
+interface DeliveryTerms { minDays?: string; maxDays?: string; areas?: string }
+
+/** Rupee strings from the dashboard. Blank "free above" means never free; blank areas means everywhere. */
+export async function setShipping(userId: string, storeSlug: string, flat: string, freeAbove: string, { minDays = "", maxDays = "", areas = "" }: DeliveryTerms = {}) {
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.role === "STAFF" || membership.store.status !== "ACTIVE") {
     throw new OrderError("You cannot change this shop");
@@ -333,7 +340,22 @@ export async function setShipping(userId: string, storeSlug: string, flat: strin
       throw error instanceof CatalogueError ? new OrderError(error.message, field) : error;
     }
   };
+  const days = (value: string, field: string) => {
+    if (!value.trim()) return null;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 1 || number > 60) throw new OrderError("Enter a number of days from 1 to 60", field);
+    return number;
+  };
+  const places = [...new Set(areas.split(/[\s,]+/).filter(Boolean))];
+  if (places.length > 200) throw new OrderError("Use at most 200 pincodes. The first digits are enough: 625 covers all of 625001 to 625999.", "areas");
+  const odd = places.find((area) => !/^[1-9]\d{0,5}$/.test(area));
+  if (odd) throw new OrderError(`"${odd.slice(0, 20)}" is not a pincode or the start of one`, "areas");
+  const [from, to] = [days(minDays, "minDays"), days(maxDays, "maxDays")];
+  if (from && to && from > to) throw new OrderError("This is less than the shortest time", "maxDays");
   const shipping = {
+    minDays: from,
+    maxDays: to,
+    areas: places,
     flatPaise: amount(flat.trim() || "0", "flat"),
     freeAbovePaise: freeAbove.trim() ? amount(freeAbove, "freeAbove") : null,
   };

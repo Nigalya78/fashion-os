@@ -12,7 +12,7 @@ import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Your account" };
 
-type Props = { params: Promise<{ host: string }>; searchParams: Promise<{ new?: string; next?: string }> };
+type Props = { params: Promise<{ host: string }>; searchParams: Promise<{ new?: string; next?: string; before?: string }> };
 
 const things = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const date = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
@@ -68,7 +68,8 @@ export default async function Account({ params, searchParams }: Props) {
     );
   }
 
-  const orders = await listShopperOrders(store.id, shopper.id);
+  const before = /^\d{1,9}$/.test(String(query.before)) ? Number(query.before) : undefined;
+  const { orders, older } = await listShopperOrders(store.id, shopper.id, before);
   const address = shopper.address as Record<string, string>;
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -102,6 +103,12 @@ export default async function Account({ params, searchParams }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {(older || before) && (
+          <p className="mt-4 flex gap-6 text-sm font-semibold">
+            {before && <Link href="/account#orders" className="py-2 underline underline-offset-4">Newest orders</Link>}
+            {older && <Link href={`/account?before=${older}#orders`} className="py-2 underline underline-offset-4">Older orders</Link>}
+          </p>
         )}
       </section>
       <section aria-labelledby="address" className="shop-panel text-stone-900">

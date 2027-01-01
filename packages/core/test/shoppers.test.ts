@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { answerReturn, cancelOwnOrder, getOrder, placeCodOrder, requestReturn, setTracking, updateOrderStatus } from "../src/orders";
 import { claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
+import { listNewAccounts } from "../src/customers";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -51,11 +52,14 @@ describe("shopper accounts", () => {
   it("never shows orders just because the phone number matches", async () => {
     const guest = await order();
     const account = (await findShopper(shop.id, await shopperSignIn(shop.id, who.phone, who.password)))!;
-    expect(await listShopperOrders(shop.id, account.id)).toEqual([]);
+    expect(await listShopperOrders(shop.id, account.id)).toEqual({ orders: [], older: null });
     expect(await ownsOrder(shop.id, account.id, guest.id)).toBe(false);
     await claimOrder(shop.id, account.id, guest.id);
     const mine = await order(account.id);
-    expect((await listShopperOrders(shop.id, account.id)).map((o) => o.id)).toEqual([mine.id, guest.id]);
+    expect((await listShopperOrders(shop.id, account.id)).orders.map((o) => o.id)).toEqual([mine.id, guest.id]);
+    const first = await listShopperOrders(shop.id, account.id, undefined, 1);
+    expect(first).toMatchObject({ orders: [{ id: mine.id }], older: mine.number });
+    expect(await listShopperOrders(shop.id, account.id, first.older!, 1)).toMatchObject({ orders: [{ id: guest.id }], older: null });
     // Someone else's order cannot be claimed.
     const thief = (await findShopper(shop.id, await shopperSignUp(shop.id, { ...who, phone: "9876500002" })))!;
     await claimOrder(shop.id, thief.id, mine.id);
@@ -75,6 +79,28 @@ describe("shopper accounts", () => {
     expect(await findShopper(shop.id, before)).toBeNull();
     await expect(resetShopperPassword(shop.id, link, "a-third-one")).rejects.toThrow("expired");
     await expect(shopperSignIn(shop.id, who.phone, who.password)).rejects.toThrow("not right");
+  });
+});
+
+describe("accounts without an order", () => {
+  it("are listed for the seller until they order", async () => {
+    await shopperSignUp(shop.id, { name: "Kala", phone: "9876500003", password: "long-enough" });
+    expect((await listNewAccounts(shop.id)).map((a) => a.phone)).toContain("9876500003");
+    expect((await listNewAccounts(shop.id)).map((a) => a.phone)).not.toContain(who.phone);
+    expect(await listNewAccounts(shop.id, "500003")).toHaveLength(1);
+    expect(await listNewAccounts(shop.id, "%")).toEqual([]);
+    expect(await listNewAccounts(other.id)).toEqual([]);
+  });
+
+  it("cannot be signed in with a password that a reset is replacing", async () => {
+    const phone = "9876500003";
+    for (let i = 0; i < 4; i++) {
+      const [old, next] = [i ? `password-${i - 1}` : "long-enough", `password-${i}`];
+      const link = await createShopperReset(slug, slug, phone);
+      const [signIn] = await Promise.allSettled([shopperSignIn(shop.id, phone, old), resetShopperPassword(shop.id, link, next)]);
+      if (signIn.status === "fulfilled") expect(await findShopper(shop.id, signIn.value)).toBeNull();
+      else expect(String(signIn.reason)).toContain("not right");
+    }
   });
 });
 

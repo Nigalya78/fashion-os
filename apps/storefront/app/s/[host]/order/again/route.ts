@@ -10,8 +10,9 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
   const [form, store] = await Promise.all([readForm(request), storeForRequest(request)]);
   const orderId = String(form?.get("orderId") ?? "");
-  if (!store || !(await canSeeOrder(store.id, orderId))) return seeOther("/account");
+  if (!store) return seeOther("/account");
   if (!allow(`${store.id}:${clientIp(request)}`)) return new Response("Too many tries. Wait a minute.", { status: 429 });
+  if (!(await canSeeOrder(store.id, orderId))) return seeOther("/account");
   const order = await getOrder(store.id, orderId);
   let lines = await readCart();
   let problem: CartNotice | undefined;

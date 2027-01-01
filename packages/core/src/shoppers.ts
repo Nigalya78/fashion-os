@@ -15,6 +15,8 @@ export class ShopperError extends Error {
 const SESSION_DAYS = 60;
 const RESET_HOURS = 24;
 const MAX_SESSIONS = 10;
+const ORDER_PAGE_SIZE = 20;
+const NOT_RIGHT = "The mobile number or password is not right";
 
 const derive = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -34,9 +36,13 @@ async function matches(password: string, stored: string) {
 // Compared when the number is unknown, so a wrong number takes as long as a wrong password.
 const nobody = `${"0".repeat(32)}:${"0".repeat(128)}`;
 
-async function startSession(storeId: string, accountId: string) {
+/** The password hash is the one just checked. If a reset changed it meanwhile, nobody is signed in. */
+async function startSession(storeId: string, accountId: string, passwordHash: string) {
   const token = randomBytes(32).toString("base64url");
   await withStore(storeId, async (tx) => {
+    // Locked until the session exists, so a reset either comes first and is seen here, or comes after and removes it.
+    const [account] = await tx.$queryRaw<{ passwordHash: string }[]>`SELECT "passwordHash" FROM "ShopperAccount" WHERE "storeId" = ${storeId} AND id = ${accountId} FOR UPDATE`;
+    if (account?.passwordHash !== passwordHash) throw new ShopperError(NOT_RIGHT);
     await tx.shopperSession.deleteMany({ where: { accountId, expiresAt: { lte: new Date() } } });
     const old = await tx.shopperSession.findMany({ where: { accountId }, orderBy: { expiresAt: "desc" }, skip: MAX_SESSIONS - 1, select: { tokenHash: true } });
     if (old.length) await tx.shopperSession.deleteMany({ where: { tokenHash: { in: old.map((s) => s.tokenHash) } } });
@@ -57,7 +63,7 @@ export async function shopperSignUp(storeId: string, input: unknown): Promise<st
     throw new ShopperError(message, { phone: message });
   }
   const account = await withStore(storeId, (tx) => tx.shopperAccount.findUniqueOrThrow({ where: { storeId_phone: { storeId, phone } }, select: { id: true } }));
-  return startSession(storeId, account.id);
+  return startSession(storeId, account.id, passwordHash);
 }
 
 export async function shopperSignIn(storeId: string, phone: string, password: string): Promise<string> {
@@ -66,8 +72,8 @@ export async function shopperSignIn(storeId: string, phone: string, password: st
     ? await withStore(storeId, (tx) => tx.shopperAccount.findUnique({ where: { storeId_phone: { storeId, phone: mobile.data } } }))
     : null;
   const right = await matches(password.slice(0, PASSWORD_MAX), account?.passwordHash ?? nobody);
-  if (!account || !right) throw new ShopperError("The mobile number or password is not right");
-  return startSession(storeId, account.id);
+  if (!account || !right) throw new ShopperError(NOT_RIGHT);
+  return startSession(storeId, account.id, account.passwordHash);
 }
 
 export async function findShopper(storeId: string, token: string | undefined) {
@@ -95,9 +101,12 @@ export async function claimOrder(storeId: string, accountId: string, orderId: st
   if (isId(orderId)) await withStore(storeId, (tx) => tx.order.updateMany({ where: { id: orderId, accountId: null }, data: { accountId } }));
 }
 
-export function listShopperOrders(storeId: string, accountId: string) {
-  return withStore(storeId, (tx) =>
-    tx.order.findMany({ where: { accountId }, orderBy: { number: "desc" }, take: 50, include: { items: { select: { title: true, quantity: true } } } }));
+/** A page of their orders, newest first. `older` is the number to pass as `before` for the next page. */
+export async function listShopperOrders(storeId: string, accountId: string, before?: number, take = ORDER_PAGE_SIZE) {
+  const rows = await withStore(storeId, (tx) =>
+    tx.order.findMany({ where: { accountId, ...(before && { number: { lt: before } }) }, orderBy: { number: "desc" }, take: take + 1, include: { items: { select: { title: true, quantity: true } } } }));
+  const orders = rows.slice(0, take);
+  return { orders, older: rows.length > take ? orders.at(-1)!.number : null };
 }
 
 export async function ownsOrder(storeId: string, accountId: string, orderId: string) {
@@ -130,5 +139,5 @@ export async function resetShopperPassword(storeId: string, token: string, passw
     await tx.shopperSession.deleteMany({ where: { accountId: account.id } });
     return account.id;
   });
-  return startSession(storeId, accountId);
+  return startSession(storeId, accountId, passwordHash);
 }

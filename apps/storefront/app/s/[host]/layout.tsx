@@ -11,13 +11,23 @@ import { readCart } from "@/lib/cart";
 import { getCategories, hasOffers } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { readWishlist } from "@/lib/shopper";
+import { siteUrl } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
 type Props = { params: Promise<{ host: string }>; children: ReactNode };
 
 export async function generateMetadata({ params }: Omit<Props, "children">): Promise<Metadata> {
   const store = await getStore((await params).host);
-  return { title: { default: store.name, template: `%s | ${store.name}` } };
+  const { tagline, about, logoKey, bannerKey } = parseProfile(store.profile);
+  const description = tagline || about.slice(0, 160) || undefined;
+  const picture = bannerKey || logoKey;
+  return {
+    metadataBase: await siteUrl(),
+    title: { default: store.name, template: `%s | ${store.name}` },
+    description,
+    // What WhatsApp, Instagram and others show when the link is shared.
+    openGraph: { type: "website", siteName: store.name, title: store.name, description, locale: "en_IN", ...(picture && { images: [mediaUrl(picture)] }) },
+  };
 }
 
 // What surrounds every page, in each template's manner.

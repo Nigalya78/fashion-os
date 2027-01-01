@@ -726,3 +726,23 @@ export function getActiveProduct(storeId: string, slug: string) {
     }),
   );
 }
+
+/** A few products for the search box, while someone types. */
+export function suggestProducts(storeId: string, search: string, take = 6) {
+  const words = search.trim().slice(0, 60).split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) return Promise.resolve([]);
+  const onSale = { isActive: true };
+  return withStore(storeId, (tx) =>
+    tx.product.findMany({
+      where: { status: "ACTIVE", AND: [...words.map((word) => matching(word, onSale)), { variants: { some: onSale } }] },
+      select: { slug: true, title: true, code: true, minPricePaise: true, images: { orderBy: byPosition, take: 1, select: { key: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take,
+    }));
+}
+
+/** Every page a search engine should know about. */
+export function listProductLinks(storeId: string) {
+  return withStore(storeId, (tx) =>
+    tx.product.findMany({ where: { status: "ACTIVE", variants: { some: { isActive: true } } }, select: { slug: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 5000 }));
+}

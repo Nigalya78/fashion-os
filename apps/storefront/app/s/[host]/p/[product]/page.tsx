@@ -1,4 +1,4 @@
-import { listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { formatPaise, listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
 import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { VariantPicker } from "@/components/variant-picker";
 import { getProductBySlug, getProductPage } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
 import { readSeen, readWishlist } from "@/lib/shopper";
+import { siteUrl } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
 const LABELS: Record<string, string> = { washCare: "Wash care" };
@@ -32,8 +33,18 @@ async function load(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { product } = await load(params);
-  return { title: product.title, description: product.description.slice(0, 160) || undefined };
+  const { store, product } = await load(params);
+  const price = formatPaise(Math.min(...product.variants.map((v) => v.pricePaise)));
+  const description = [price, product.description.replace(/\s+/g, " ").slice(0, 150)].filter(Boolean).join(" · ");
+  return {
+    title: product.title,
+    description,
+    alternates: { canonical: `/p/${product.slug}` },
+    openGraph: {
+      type: "website", siteName: store.name, title: product.title, description, url: `/p/${product.slug}`, locale: "en_IN",
+      ...(product.images[0] && { images: [{ url: mediaUrl(product.images[0].key), alt: product.title }] }),
+    },
+  };
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -53,11 +64,24 @@ export default async function ProductPage({ params }: Props) {
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));
   const hasGuide = chart.length > 0 && measures.length > 0;
+  const site = await siteUrl();
+  // Lets search engines show the price, stock and stars.
+  const facts = {
+    "@context": "https://schema.org", "@type": "Product", name: product.title, description: product.description || undefined, sku: product.code || undefined,
+    image: product.images.map((i) => new URL(mediaUrl(i.key), site).href),
+    offers: product.variants.map((v) => ({
+      "@type": "Offer", url: new URL(`/p/${product.slug}`, site).href, priceCurrency: "INR", price: (v.pricePaise / 100).toFixed(2),
+      availability: `https://schema.org/${v.stock > 0 ? "InStock" : "OutOfStock"}`,
+    })),
+    ...(rated.count > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: rated.average, reviewCount: rated.count } }),
+  };
   const section = "border-t border-current/10 py-4";
   const summary = "cursor-pointer text-sm font-semibold";
 
   return (
     <>
+      {/* The escape keeps a seller's text from closing the tag. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replace(/</g, "\\u003c") }} />
       <nav aria-label="Breadcrumb" className="mb-6 flex gap-2 text-sm opacity-70">
         <Link href="/" className="hover:underline">Home</Link>
         {product.category?.isVisible && <><span aria-hidden>/</span><Link href={`/c/${product.category.slug}`} className="hover:underline">{product.category.name}</Link></>}
@@ -82,6 +106,7 @@ export default async function ProductPage({ params }: Props) {
           {product.code && <p className="mt-1 text-sm opacity-75">Product code: <span className="font-semibold">{product.code}</span></p>}
           {rated.count > 0 && <a href="#reviews" className="mt-2 inline-block hover:underline"><Stars value={rated.average} count={rated.count} /></a>}
           <VariantPicker maxQuantity={MAX_QUANTITY} optionName={product.optionName} sizeGuide={hasGuide}
+            ask={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello, please tell me when "${product.title}" (${product.code}) is back in stock.`)}
             options={product.variants.map(({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }) => ({ id, colour, colourHex, size, extra, pricePaise, mrpPaise, stock }))}>
             <div className="mt-3">
               {profile.whatsapp && (

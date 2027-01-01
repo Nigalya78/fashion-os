@@ -6,6 +6,7 @@ import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CartDrawer } from "./cart-drawer";
 import { Garment } from "./garment";
+import { SearchBox } from "./search-box";
 
 interface Category { id: string; slug: string; name: string; count: number; image: string }
 
@@ -18,24 +19,6 @@ interface Props {
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const iconButton = "relative flex h-10 w-10 flex-none items-center justify-center rounded-[var(--shop-button-radius)] hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
-
-function SearchForm({ template, autoFocus = false }: { template: Template; autoFocus?: boolean }) {
-  const look = {
-    modern: "rounded-full border-stone-200 bg-stone-50 focus-within:border-[var(--shop-primary)] focus-within:bg-white",
-    classic: "border-stone-300 bg-white focus-within:border-[var(--shop-primary)]",
-    soft: "rounded-full border-[var(--shop-primary)]/20 bg-[var(--shop-primary)]/5 focus-within:border-[var(--shop-primary)]",
-  }[template];
-  return (
-    // A plain form, so search works before the page's script has loaded.
-    <form action="/shop" role="search" className={`flex w-full items-center gap-2 border py-1 pl-4 pr-1 text-stone-900 ${look}`}>
-      <input type="search" name="q" required maxLength={60} autoFocus={autoFocus} aria-label="Search products" placeholder="Search name or code"
-        className="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none" />
-      <button aria-label="Search" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-stone-500 hover:text-[var(--shop-primary)]">
-        <SearchIcon className="h-5 w-5" />
-      </button>
-    </form>
-  );
-}
 
 const Count = ({ value }: { value: number }) => value > 0 && (
   <span aria-hidden className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--shop-primary)] px-1 text-[10px] font-bold text-white">
@@ -133,7 +116,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
       </button>
       {brand}
       <div className="hidden lg:block xl:ml-4">{links}</div>
-      <div className="ml-auto hidden w-56 flex-none xl:block 2xl:w-72"><SearchForm template={template} /></div>
+      <div className="ml-auto hidden w-56 flex-none xl:block 2xl:w-72"><SearchBox template={template} /></div>
       <div className="ml-auto flex items-center gap-1 xl:ml-0">
         <button type="button" onClick={() => toggle("search")} aria-label="Search" aria-expanded={open === "search"} className={`${iconButton} xl:hidden`}>
           <SearchIcon />
@@ -157,13 +140,13 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
 
       {/* The search buttons need a script, so without one the box is simply shown. */}
       <noscript>
-        <div className="shop-container pb-2"><SearchForm template={template} /></div>
+        <div className="shop-container pb-2"><SearchBox template={template} /></div>
       </noscript>
 
       {open === "search" && (
         <div className="absolute inset-x-0 top-full z-10">
           <div className="shop-container pt-2">
-            <div className={`bg-white p-3 text-stone-900 shadow-xl ${template === "soft" ? "rounded-full" : ""}`}><SearchForm template={template} autoFocus /></div>
+            <div className={`bg-white p-3 text-stone-900 shadow-xl ${template === "soft" ? "rounded-full" : ""}`}><SearchBox template={template} autoFocus onLeave={close} /></div>
           </div>
         </div>
       )}

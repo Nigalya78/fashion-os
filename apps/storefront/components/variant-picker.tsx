@@ -18,8 +18,10 @@ type Kind = "colour" | "size" | "extra";
  * Colour, then size, then the seller's own type: a few buttons instead of a long list.
  * Choices that do not exist or are sold out are crossed out.
  */
-export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = false, children }: {
-  options: Option[]; optionName: string; maxQuantity: number; sizeGuide?: boolean; children?: React.ReactNode;
+export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = false, ask = "", children }: {
+  options: Option[]; optionName: string; maxQuantity: number; sizeGuide?: boolean;
+  /** A WhatsApp link asking the shop to say when it is back. The choice is added to it. */
+  ask?: string; children?: React.ReactNode;
 }) {
   const [chosen, setChosen] = useState<Option>(() => options.find((o) => o.stock > 0) ?? options[0]!);
   const [quantity, setQuantity] = useState(1);
@@ -144,7 +146,15 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
               <button disabled={!ready || busy} name="next" value="checkout" className="shop-button">Buy now</button>
             </div>
           </>
-        ) : <p className="rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-700">This choice is sold out.</p>}
+        ) : (
+          <div className="rounded-lg bg-stone-100 px-4 py-3 text-sm text-stone-700">
+            <p className="font-semibold">{options.some((o) => o.stock > 0) ? "This choice is sold out." : "This is sold out."}</p>
+            {ask && (
+              <a href={`${ask}${encodeURIComponent([chosen.colour, chosen.size, chosen.extra].filter(Boolean).length ? ` I want: ${[chosen.colour, chosen.size, chosen.extra].filter(Boolean).join(", ")}.` : "")}`}
+                target="_blank" rel="noreferrer" className="shop-button mt-3 !bg-emerald-700">Tell me when it is back</a>
+            )}
+          </div>
+        )}
         <p role="status" className={said ? `rounded-lg px-4 py-3 text-sm font-medium ${said.added ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}` : "sr-only"}>
           {said?.text} {said?.added && <Link href="/cart" className="ml-2 font-bold underline">View cart</Link>}
         </p>

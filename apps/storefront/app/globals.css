@@ -130,3 +130,9 @@
 /* Shown after a link is pressed. Waits a moment, so quick pages do not flicker. */
 .shop-progress { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; transform-origin: left; background: var(--shop-primary); animation: shop-progress 8s 120ms cubic-bezier(0.1, 0.7, 0.2, 1) both; }
 @keyframes shop-progress { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
+
+/* On paper only the page itself, such as an order's bill. */
+@media print {
+  [data-template] > :not(main), .buy-bar { display: none !important; }
+  [data-template] { min-height: 0; background: #fff; color: #000; }
+}

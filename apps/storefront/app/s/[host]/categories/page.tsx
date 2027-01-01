@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Garment } from "@/components/garment";
 import { getCategories } from "@/lib/catalogue";
+import { pieces } from "@/lib/pieces";
 import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Categories" };
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Categories" };
 export default async function Categories({ params }: { params: Promise<{ host: string }> }) {
   const store = await getStore((await params).host);
   if (store.status === "PAUSED") return null;
-  const categories = (await getCategories(store.id)).filter((c) => c._count.products > 0);
+  const categories = await getCategories(store.id);
   const shape = { modern: "rounded-md", classic: "rounded-t-full", soft: "rounded-[2rem]" }[parseTheme(store.theme).style];
   return (
     <>
@@ -32,7 +33,7 @@ export default async function Categories({ params }: { params: Promise<{ host: s
                     : <Garment names={[c.name]} seed={c.id} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105" />}
                 </span>
                 <span className="shop-heading mt-3 block break-words text-lg font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
-                <span className="block text-sm opacity-75">{c._count.products} {c._count.products === 1 ? "piece" : "pieces"}</span>
+                <span className="block text-sm opacity-75">{pieces(c._count.products)}</span>
               </Link>
             </li>
           ))}

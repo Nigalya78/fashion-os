@@ -36,7 +36,7 @@ export async function ProductListing({ storeId, categorySlug, filters, path }: {
 
   return (
     <>
-      <FilterPanel filters={filters} path={path} sizes={sizes} colours={colours} />
+      {(narrowed || products.length > 0) && <FilterPanel filters={filters} path={path} sizes={sizes} colours={colours} />}
 
       {products.length === 0 ? (
         <div className="py-20 text-center">

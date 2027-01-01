@@ -27,7 +27,7 @@ export default async function Shop({ params, searchParams }: Props) {
     const exact = await findProductByCode(store.id, filters.search);
     if (exact) redirect(`/p/${encodeURIComponent(exact.slug)}`);
   }
-  const categories = (await getCategories(store.id)).filter((c) => c._count.products > 0);
+  const categories = await getCategories(store.id);
   const offers = filters.onOffer && !filters.search;
 
   return (

@@ -4,6 +4,7 @@ import { ArrowIcon, CloseIcon, MenuIcon, SearchIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { pieces } from "@/lib/pieces";
 import { CartDrawer } from "./cart-drawer";
 import { Garment } from "./garment";
 import { SearchBox } from "./search-box";
@@ -17,7 +18,6 @@ interface Props {
   tagline: string; phone: string; whatsapp: string;
 }
 
-const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 const iconButton = "relative flex h-10 w-10 flex-none items-center justify-center rounded-[var(--shop-button-radius)] hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
 
 const Count = ({ value }: { value: number }) => value > 0 && (

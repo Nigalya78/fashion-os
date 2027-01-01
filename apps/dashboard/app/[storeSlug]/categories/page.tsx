@@ -1,69 +1,53 @@
-import { getLimits, listCategories, mediaUrl } from "@fashionos/core";
-import { Badge, Card, CategoryIcon, EmptyState, Field, PageHeader, TextArea } from "@fashionos/ui";
-import { createCategoryAction, deleteCategoryAction, moveCategoryAction, updateCategoryAction } from "@/app/catalogue-actions";
+import { getLimits, listCategories, listProductChoices, mediaUrl } from "@fashionos/core";
+import { Badge, Card, CategoryIcon, EmptyState, PageHeader } from "@fashionos/ui";
+import { deleteCategoryAction, moveCategoryAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
-import { CategoryPhoto } from "@/components/photos";
-import { requireShopPage } from "@/lib/shop";
-
-function CategoryFields({ category }: { category?: { name: string; description: string; isVisible: boolean } }) {
-  return (
-    <>
-      <Field label="Category name" name="name" required minLength={2} maxLength={60} placeholder="Sarees" defaultValue={category?.name} />
-      <TextArea label="Description" name="description" rows={2} maxLength={300} defaultValue={category?.description} />
-      <label className="flex items-center gap-2 text-sm font-medium text-stone-700">
-        <input type="checkbox" name="isVisible" defaultChecked={category?.isVisible ?? true} className="h-4 w-4 accent-brand-600" />
-        Show in the shop menu
-      </label>
-    </>
-  );
-}
+import { CategoryEditor } from "@/components/category-form";
+import { requireShopPage, shopUrl } from "@/lib/shop";
 
 export default async function Categories({ params }: { params: Promise<{ storeSlug: string }> }) {
   const store = await requireShopPage(params);
-  const categories = await listCategories(store.id);
+  const [categories, choices] = await Promise.all([listCategories(store.id), listProductChoices(store.id)]);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const products = choices.map((p) => ({
+    id: p.id, title: p.title, code: p.code, categoryId: p.categoryId, categoryName: names.get(p.categoryId ?? "") ?? "", photo: p.images[0] ? mediaUrl(p.images[0].key, true) : "",
+  }));
   return (
     <>
       <PageHeader title="Categories" description={`Group products so shoppers can browse, such as Sarees or Kurtis. ${categories.length} of ${getLimits(store).categories} used.`} />
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-        <Card flush>
-          {categories.length === 0 ? (
-            <EmptyState icon={<CategoryIcon />} title="No categories yet">Add one and it appears in your shop&apos;s menu.</EmptyState>
-          ) : (
-            <ul className="divide-y divide-stone-100">
-              {categories.map((c, index) => (
-                <li key={c.id} className="px-5 py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    {c.imageKey && <img src={mediaUrl(c.imageKey, true)} alt="" className="h-16 w-14 flex-none rounded-lg object-cover" />}
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{c.name} {!c.isVisible && <Badge>Hidden</Badge>}</p>
-                      <p className="text-sm text-stone-500">/c/{c.slug} · {c._count.products} {c._count.products === 1 ? "product" : "products"}</p>
-                      {c.description && <p className="mt-1 text-sm text-stone-600">{c.description}</p>}
-                    </div>
-                    <div className="flex gap-1">
-                      {index > 0 && <ActionForm action={moveCategoryAction.bind(null, store.slug, c.id, "up")} submit="↑ Up" variant="ghost" quiet />}
-                      {index < categories.length - 1 && <ActionForm action={moveCategoryAction.bind(null, store.slug, c.id, "down")} submit="↓ Down" variant="ghost" quiet />}
-                    </div>
+      <div className="space-y-3"><CategoryEditor storeSlug={store.slug} products={products} startOpen={categories.length === 0} /></div>
+      <Card flush>
+        {categories.length === 0 ? (
+          <EmptyState icon={<CategoryIcon />} title="No categories yet">Add one above and it appears in your shop.</EmptyState>
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {categories.map((c, index) => (
+              <li key={c.id} className="flex flex-wrap items-start gap-x-1 gap-y-3 px-5 py-4">
+                <div className="flex min-w-0 flex-1 basis-60 items-start gap-4">
+                  {c.imageKey
+                    ? <img src={mediaUrl(c.imageKey, true)} alt="" className="h-20 w-16 flex-none rounded-lg object-cover" />
+                    : <span aria-hidden className="flex h-20 w-16 flex-none items-center justify-center rounded-lg bg-stone-100 text-stone-400"><CategoryIcon /></span>}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{c.name} {!c.isVisible && <Badge>Hidden</Badge>}</p>
+                    {c._count.products > 0
+                      ? <p className="text-sm text-stone-500">{c._count.products} {c._count.products === 1 ? "product" : "products"}</p>
+                      : <p className="text-sm text-amber-800">No products yet. Press Edit to choose some.</p>}
+                    {c.description && <p className="mt-1 text-sm text-stone-600">{c.description}</p>}
+                    {c.isVisible && <a href={`${shopUrl(store.slug)}/c/${encodeURIComponent(c.slug)}`} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline">See it in your shop</a>}
                   </div>
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-sm font-medium text-brand-700">Edit</summary>
-                    <div className="mt-3"><CategoryPhoto storeSlug={store.slug} categoryId={c.id} hasPhoto={!!c.imageKey} /></div>
-                    <ActionForm action={updateCategoryAction.bind(null, store.slug, c.id)} submit="Save" variant="secondary" className="mt-3 max-w-md space-y-3">
-                      <CategoryFields category={c} />
-                    </ActionForm>
-                    <ActionForm action={deleteCategoryAction.bind(null, store.slug, c.id)} submit="Delete category" variant="danger"
-                      confirm={`Delete "${c.name}"? Its products are kept.`} className="mt-2" />
-                  </details>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title="New category">
-          <ActionForm action={createCategoryAction.bind(null, store.slug)} submit="Add category" resetOnSave>
-            <CategoryFields />
-          </ActionForm>
-        </Card>
-      </div>
+                </div>
+                <CategoryEditor storeSlug={store.slug} products={products}
+                  category={{ id: c.id, name: c.name, description: c.description, isVisible: c.isVisible, image: c.imageKey && mediaUrl(c.imageKey, true) }} />
+                <div className="flex flex-wrap gap-1">
+                    {index > 0 && <ActionForm action={moveCategoryAction.bind(null, store.slug, c.id, "up")} submit="↑ Up" variant="ghost" quiet />}
+                    {index < categories.length - 1 && <ActionForm action={moveCategoryAction.bind(null, store.slug, c.id, "down")} submit="↓ Down" variant="ghost" quiet />}
+                    <ActionForm action={deleteCategoryAction.bind(null, store.slug, c.id)} submit="Delete" variant="danger" confirm={`Delete "${c.name}"? Its products are kept.`} quiet />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

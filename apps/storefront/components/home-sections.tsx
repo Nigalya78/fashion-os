@@ -1,6 +1,7 @@
 import type { HomeWords } from "@fashionos/core";
 import { ArrowIcon, CashIcon, DeliveryIcon, SizeIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
+import { pieces } from "@/lib/pieces";
 import { Garment } from "./garment";
 import { Photo } from "./photo";
 import type { Template } from "./shop-nav";
@@ -14,7 +15,6 @@ interface Category {
   _count: { products: number };
 }
 
-const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
 /** A small label, a large title and an optional "view all" link. The template arranges them. */
 export function Heading({ eyebrow, title, href, link = "View all" }: { eyebrow: string; title: string; href?: string; link?: string }) {

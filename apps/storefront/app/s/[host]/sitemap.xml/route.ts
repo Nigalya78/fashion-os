@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const [products, categories, site] = await Promise.all([links(store.id, () => listProductLinks(store.id)), getCategories(store.id), siteUrl()]);
   const pages: [string, Date?][] = [
     ["/"], ["/shop"], ["/categories"], ["/about"], ["/contact"], ...Object.keys(policyNames).map((name): [string] => [`/policies/${name}`]),
-    ...categories.filter((c) => c._count.products > 0).map((c): [string] => [`/c/${encodeURIComponent(c.slug)}`]),
+    ...categories.map((c): [string] => [`/c/${encodeURIComponent(c.slug)}`]),
     ...products.map((p): [string, Date] => [`/p/${encodeURIComponent(p.slug)}`, p.updatedAt]),
   ];
   const urls = pages.map(([path, changed]) => `<url><loc>${escape(new URL(path, site).href)}</loc>${changed ? `<lastmod>${changed.toISOString()}</lastmod>` : ""}</url>`);

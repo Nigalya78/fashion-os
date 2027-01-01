@@ -60,7 +60,7 @@ export default async function Account({ params, searchParams }: Props) {
               {details.name}<br />{details.address}<br />{[details.city, details.state, details.pincode].filter(Boolean).join(", ")}<br />{details.phone}
             </p>
             <form action="/account/forget" method="post" className="mt-4">
-              <button className="rounded-[var(--shop-button-radius)] border border-stone-300 px-4 py-2 text-sm font-semibold hover:border-red-600 hover:text-red-700">Forget these details</button>
+              <button className="rounded-[var(--shop-button-radius)] border border-stone-300 px-4 py-2 text-sm font-semibold hover:border-red-600 hover:text-red-700">Forget these details and my last order</button>
             </form>
           </section>
         )}

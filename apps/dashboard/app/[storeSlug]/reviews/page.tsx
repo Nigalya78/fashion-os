@@ -3,17 +3,20 @@ import { Card, EmptyState, PageHeader, StoreIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { setReviewAction } from "@/app/shop-actions";
 import { ActionForm } from "@/components/action-form";
+import { Pages } from "@/components/pages";
 import { formatDate } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
 const tabs = [["", "To check"], ["published", "Shown in shop"], ["hidden", "Hidden"]] as const;
 const statuses = { "": "PENDING", published: "PUBLISHED", hidden: "HIDDEN" } as const;
 
-export default async function Reviews({ params, searchParams }: { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ show?: string }> }) {
+export default async function Reviews({ params, searchParams }: { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ show?: string; cursor?: string }> }) {
   const store = await requireShopPage(params);
-  const asked = (await searchParams).show ?? "";
+  const query = await searchParams;
+  const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
+  const asked = query.show ?? "";
   const show = asked === "published" || asked === "hidden" ? asked : "";
-  const reviews = await listReviews(store.id, statuses[show]);
+  const { rows: reviews, next } = await listReviews(store.id, statuses[show], cursor);
   return (
     <>
       <PageHeader title="Reviews" description="Only people who received an order can write one. Shoppers see it after you approve it." />
@@ -43,6 +46,7 @@ export default async function Reviews({ params, searchParams }: { params: Promis
           </ul>
         )}
       </Card>
+      <Pages show={show} cursor={cursor} next={next} />
     </>
   );
 }

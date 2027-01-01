@@ -3,7 +3,7 @@ import { CheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { PostForm } from "./post-form";
 import { PrintBill } from "./print-bill";
-import { ReviewForm } from "./review-form";
+import { ReviewForms } from "./review-form";
 import { Totals } from "./totals";
 
 type Order = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
@@ -91,12 +91,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
           <PostForm plain action="/order/cancel" submit="Cancel order" className="grid gap-3" hidden={{ orderId: order.id, back }} confirm="Cancel this order? This cannot be undone." />
         )}
       </div>
-      {toReview.length > 0 && (
-        <section id="review" className="print:hidden shop-panel mt-6 text-left text-stone-900">
-          <h2 className="mb-4 font-semibold">How was it?</h2>
-          <ul className="space-y-6">{toReview.map((p) => <li key={p.productId}><ReviewForm orderId={order.id} {...p} /></li>)}</ul>
-        </section>
-      )}
+      <ReviewForms orderId={order.id} products={toReview} />
       {order.status === "DELIVERED" && !order.returnStatus && policy && (
         <details className="print:hidden shop-panel mt-6 text-left text-stone-900">
           <summary className="cursor-pointer font-semibold">Return or exchange</summary>

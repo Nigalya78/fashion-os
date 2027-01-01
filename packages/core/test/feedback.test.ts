@@ -14,7 +14,7 @@ let other: Shop;
 let productId: string;
 let variantId: string;
 const address = { name: "Meena Rajan", phone: "9876511111", address: "12 Main Road", city: "Madurai", state: "Tamil Nadu", pincode: "625001" };
-const order = (pincode = "625001") => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, pincode }, checkoutKey: randomUUID(), expectedTotalPaise: 50000 });
+const order = (pincode = "625001", checkoutKey: string = randomUUID(), name = address.name) => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, name, pincode }, checkoutKey, expectedTotalPaise: 50000 });
 
 beforeAll(async () => {
   for (const id of [slug, `${slug}-b`]) {
@@ -33,7 +33,8 @@ afterAll(async () => {
 
 describe("reviews", () => {
   it("come only from delivered orders, once, and show after approval", async () => {
-    const { id } = await order();
+    // A no-break space, as some keyboards type: the surname must still stay private.
+    const { id } = await order(undefined, undefined, "Meena\u00a0Rajan");
     await expect(addReview(shop.id, id, productId, { rating: 5 })).rejects.toThrow();
     for (const status of ["PACKED", "SHIPPED", "DELIVERED"] as const) await updateOrderStatus(slug, slug, id, status);
     expect(await reviewableProducts(shop.id, id)).toEqual([{ productId, title: "Saree" }]);
@@ -42,7 +43,7 @@ describe("reviews", () => {
     await addReview(shop.id, id, productId, { rating: "4", text: " Lovely " });
     await expect(addReview(shop.id, id, productId, { rating: 1 })).rejects.toThrow("already");
     expect((await productReviews(shop.id, productId)).count).toBe(0);
-    const [review] = await listReviews(shop.id, "PENDING");
+    const { rows: [review] } = await listReviews(shop.id, "PENDING");
     expect(review).toMatchObject({ name: "Meena", rating: 4, text: "Lovely" });
     expect(await countWaiting(shop.id)).toEqual({ reviews: 1, messages: 0 });
     await expect(setReviewStatus(`${slug}-b`, slug, review!.id, "PUBLISHED")).rejects.toThrow();
@@ -59,13 +60,23 @@ describe("messages", () => {
   it("reach only that shop and can be marked answered", async () => {
     await expect(sendMessage(shop.id, { name: "M", phone: "1", message: "" })).rejects.toMatchObject({ fields: { phone: expect.any(String), message: expect.any(String) } });
     await sendMessage(shop.id, { name: "Meena", phone: "98765 11111", message: "Do you have this in green?" });
-    expect(await listMessages(other.id, false)).toEqual([]);
-    const [message] = await listMessages(shop.id, false);
+    expect((await listMessages(other.id, false)).rows).toEqual([]);
+    const { rows: [message] } = await listMessages(shop.id, false);
     expect(message).toMatchObject({ phone: "9876511111" });
     await expect(setMessageDone(`${slug}-b`, slug, message!.id, true)).rejects.toThrow();
     await setMessageDone(slug, slug, message!.id, true);
-    expect(await listMessages(shop.id, false)).toEqual([]);
-    expect(await listMessages(shop.id, true)).toHaveLength(1);
+    expect((await listMessages(shop.id, false)).rows).toEqual([]);
+    expect((await listMessages(shop.id, true)).rows).toHaveLength(1);
+  });
+
+  it("can all be reached, even when some are answered between pages", async () => {
+    await admin.contactMessage.createMany({ data: Array.from({ length: 32 }, (_, i) => ({ storeId: other.id, name: `N${i}`, phone: "9876511111", message: "Hello there", createdAt: new Date(2026, 0, 1, 0, i) })) });
+    const first = await listMessages(other.id, false);
+    expect([first.rows.length, first.rows[0]!.name]).toEqual([30, "N31"]);
+    await setMessageDone(`${slug}-b`, `${slug}-b`, first.rows[29]!.id, true);
+    const second = await listMessages(other.id, false, first.next!);
+    expect([second.rows.map((m) => m.name), second.next]).toEqual([["N1", "N0"], null]);
+    expect((await listMessages(other.id, false, "not an id!")).rows).toHaveLength(30);
   });
 });
 
@@ -84,6 +95,12 @@ describe("delivery areas", () => {
     await expect(order("110001")).rejects.toMatchObject({ fields: { pincode: expect.stringContaining("does not deliver") } });
     await order("625020");
     await order("626001");
+    // A retry after a lost answer gets its order back, even if the area has been dropped since.
+    const key = randomUUID();
+    const placed = await order("626001", key);
+    await setShipping(slug, slug, "0", "", { areas: "625" });
+    expect((await order("626001", key)).id).toBe(placed.id);
+    await expect(order("626001")).rejects.toThrow("does not deliver");
     await setShipping(slug, slug, "0", "");
     await order("110001");
   });

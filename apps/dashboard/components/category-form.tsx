@@ -32,8 +32,9 @@ function CategoryForm({ storeSlug, category, onDone }: {
         const result: { error?: string; id?: string } = category ? await updateCategoryAction(storeSlug, category.id, form) : await createCategoryAction(storeSlug, form);
         if (result.error) return setError(result.error);
         const id = category?.id ?? result.id!;
-        const picture = file ? await send([file], (data) => uploadCategoryImageAction(storeSlug, id, data))
-          : category?.image && !preview ? await removeCategoryImageAction(storeSlug, id) : undefined;
+        // Caught here: trying the whole form again would say the category already exists.
+        const picture = await (file ? send([file], (data) => uploadCategoryImageAction(storeSlug, id, data))
+          : category?.image && !preview ? removeCategoryImageAction(storeSlug, id) : Promise.resolve(undefined)).catch(() => ({ error: "Edit it to try the picture again." }));
         // The category itself is safe by now, so the form closes either way.
         onDone(picture?.error ? `Category saved, but not its picture. ${picture.error}` : category ? "Category saved" : form.get("isVisible") ? "Category added. It is in your shop now." : "Category added. It stays hidden until you choose to show it.");
       } catch {

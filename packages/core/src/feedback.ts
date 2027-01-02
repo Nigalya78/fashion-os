@@ -30,11 +30,11 @@ export async function reviewableProducts(storeId: string, orderId: string) {
   return withStore(storeId, async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: orderId, status: "DELIVERED" },
-      select: { items: { select: { title: true, variant: { select: { productId: true } } } }, reviews: { select: { productId: true } } },
+      select: { items: { select: { title: true, productId: true } }, reviews: { select: { productId: true } } },
     });
     const done = new Set(order?.reviews.map((r) => r.productId));
     const open = new Map<string, string>();
-    for (const { title, variant } of order?.items ?? []) if (variant && !done.has(variant.productId)) open.set(variant.productId, title);
+    for (const { title, productId } of order?.items ?? []) if (productId && !done.has(productId)) open.set(productId, title);
     return [...open].map(([productId, title]) => ({ productId, title }));
   });
 }

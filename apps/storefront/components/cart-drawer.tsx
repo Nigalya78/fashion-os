@@ -9,7 +9,7 @@ import { postInTurn } from "@/lib/queue";
 import { Garment } from "./garment";
 
 interface Item { id: string; title: string; href: string; choice: string; quantity: number; total: string; photo: string; stock: number; available: boolean }
-interface Cart { items: Item[]; subtotal: string; discount: string; delivery: string; total: string; short: string; canCheckout: boolean }
+interface Cart { gone: string[]; items: Item[]; subtotal: string; discount: string; delivery: string; total: string; short: string; canCheckout: boolean }
 
 /** Opens the panel from anywhere, for example after adding something. */
 export const openCart = () => window.dispatchEvent(new Event("opencart"));
@@ -26,15 +26,30 @@ export function CartDrawer({ count, className }: { count: number; className: str
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [tidied, setTidied] = useState(false);
+  const turn = useRef(0);
+
+  /** False when the cart could not be read. An older answer never replaces a newer one. */
   const load = useCallback(async () => {
-    const answer = await fetch("/cart/summary").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    setFailed(!answer);
-    if (answer) setCart(answer);
+    const mine = ++turn.current;
+    const answer: Cart | null = await fetch("/cart/summary").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (mine === turn.current) {
+      setFailed(!answer);
+      if (answer) setCart(answer);
+    }
+    return answer;
   }, []);
-  const show = useCallback(() => {
+  const show = useCallback(async () => {
     setOpen(true);
-    void load();
-  }, [load]);
+    setTidied(false);
+    const gone = (await load())?.gone ?? [];
+    if (!gone.length) return;
+    // Take out what is no longer sold, as the cart page does, so it cannot fill the cart unseen.
+    const answers = await Promise.all(gone.map((variantId) => postInTurn("/cart/update", new URLSearchParams({ variantId, quantity: "0" }))));
+    if (!answers.every((r) => r?.ok)) return; // tried again the next time it opens
+    setTidied(true);
+    router.refresh();
+  }, [load, router]);
 
   useEffect(() => {
     window.addEventListener("opencart", show);
@@ -49,18 +64,18 @@ export function CartDrawer({ count, className }: { count: number; className: str
   async function change(item: Item, quantity: number) {
     setBusy(true);
     const response = await postInTurn("/cart/update", new URLSearchParams({ variantId: item.id, quantity: String(quantity) }));
-    if (response?.ok) await load();
-    else setFailed(true);
+    const fresh = response?.ok ? await load() : null;
+    if (!response?.ok) setFailed(true);
     setBusy(false);
-    // Offline, a refresh would reload the page and lose what is on it.
-    if (response) router.refresh(); // the count in the header
+    // Offline, a refresh would reload the page and lose what is on it. The count in the header then waits for the next one.
+    if (fresh) router.refresh();
   }
 
   const press = (event: MouseEvent<HTMLAnchorElement>) => {
     // Opening in a new tab still works, and the cart page itself needs no panel.
     if (event.metaKey || event.ctrlKey || event.shiftKey || pathname === "/cart" || pathname === "/checkout") return;
     event.preventDefault();
-    show();
+    void show();
   };
 
   return (
@@ -76,6 +91,7 @@ export function CartDrawer({ count, className }: { count: number; className: str
           <button type="button" onClick={() => setOpen(false)} aria-label="Close cart" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-stone-100"><CloseIcon /></button>
         </div>
         {failed && <p role="alert" className="m-5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Could not load your cart. Check your connection, or <a href="/cart" className="font-semibold underline">open the cart page</a>.</p>}
+        {tidied && <p role="status" className="mx-5 mt-5 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Something in your cart is no longer sold, so we took it out.</p>}
         {!cart && !failed && <p role="status" className="p-8 text-center text-sm text-stone-500">Loading…</p>}
         {cart && cart.items.length === 0 && (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">

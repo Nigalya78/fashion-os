@@ -61,8 +61,8 @@ export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved, 
     setBusy(false);
     if (body?.fields) return showErrors(form, body.fields);
     setError(body?.error ?? "Could not place the order. Check your connection and try again.");
-    // Offline, a refresh would reload the page and lose the address.
-    if (response) router.refresh(); // show current prices and stock
+    // Without a whole answer we may be offline, where a refresh would reload the page and lose the address.
+    if (body) router.refresh(); // show current prices and stock
   }
 
   return (

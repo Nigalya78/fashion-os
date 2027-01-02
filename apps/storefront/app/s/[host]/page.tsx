@@ -7,7 +7,7 @@ import { Garment } from "@/components/garment";
 import { Assurances, CategoryTiles, Heading, HelpBand, Hero, PriceTiles } from "@/components/home-sections";
 import { Photo } from "@/components/photo";
 import { ProductList } from "@/components/product-grid";
-import { getBestsellers, getCategories, getProductPage } from "@/lib/catalogue";
+import { getBestsellers, getCategories, getPhotographed, getProductPage } from "@/lib/catalogue";
 import { readFilters } from "@/lib/filters";
 import { deliveryLine } from "@/lib/delivery";
 import { getStore } from "@/lib/store";
@@ -32,11 +32,13 @@ export default async function ShopHome({ params }: Props) {
     show.prices ? getProductPage(store.id, undefined, { sort: "price-high" }) : { products: [] },
     show.bestsellers ? getBestsellers(store.id) : [],
   ]);
-  const slides = home.banners.filter((b) => bannerState(b) === "live")
-    .map((b, index) => {
+  const slides = await Promise.all(home.banners.filter((b) => bannerState(b) === "live")
+    .map(async (b, index) => {
       // Without a picture of its own, a banner borrows one from what it opens.
       const category = categories.find((c) => b.link === `/c/${c.slug}`);
-      const pictured = (b.link === "/shop?offer=1" ? onOffer.products : products).filter((p) => p.images[0] && (!category || p.categoryId === category.id));
+      const offer = b.link === "/shop?offer=1";
+      const near = (offer ? onOffer.products : products).filter((p) => p.images[0] && (!category || p.categoryId === category.id));
+      const pictured = near.length || b.imageKey || category?.imageKey ? near : (await getPhotographed(store.id, category?.slug, offer)).products;
       const key = b.imageKey || category?.imageKey || pictured[index % pictured.length]?.images[0]?.key;
       return {
         id: b.id, heading: b.heading, text: b.text, button: b.button, link: b.link,
@@ -44,7 +46,7 @@ export default async function ShopHome({ params }: Props) {
         picture: key ? <Photo photoKey={key} eager={!index} sizes="(min-width: 768px) 50vw, 100vw" className={`h-full w-full ${b.imageKey ? "" : "object-top"}`} />
           : <Garment names={[category?.name, products[0]?.title, "dress"]} seed={b.id} className="h-full w-full" />,
       };
-    });
+    }));
   const profile = parseProfile(store.profile);
   // Full rows of four once there are enough to choose from.
   const latest = products.slice(0, products.length > 4 ? Math.min(8, products.length - (products.length % 4)) : 4);

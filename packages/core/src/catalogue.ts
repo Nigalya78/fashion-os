@@ -623,6 +623,8 @@ interface ListOptions {
   onOffer?: boolean;
   /** Products with a size or colour that is running low, or is sold out. */
   stock?: string;
+  /** Only products with a photo. */
+  withPhoto?: boolean;
 }
 
 export const SORTS = { new: "Newest first", "price-low": "Price: low to high", "price-high": "Price: high to low" } as const;
@@ -654,7 +656,7 @@ export function findProductByCode(storeId: string, code: string) {
 
 /** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
 export async function listProducts(storeId: string, options: ListOptions = {}) {
-  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, stock } = options;
+  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, stock, withPhoto } = options;
   const term = search?.trim().slice(0, 60);
   const onSale = activeOnly ? { isActive: true } : {};
   // Size, colour and stock must be true of one and the same combination.
@@ -668,6 +670,7 @@ export async function listProducts(storeId: string, options: ListOptions = {}) {
       where: {
         ...(onOffer && { variants: { some: { ...wanted, ...onSale, mrpPaise: { gt: tx.variant.fields.pricePaise } } } }),
         ...(activeOnly && { status: "ACTIVE" }),
+        ...(withPhoto && { images: { some: {} } }),
         ...(categorySlug && { category: { slug: categorySlug } }),
         ...(isId(categoryId) && { categoryId }),
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),

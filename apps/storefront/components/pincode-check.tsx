@@ -14,7 +14,7 @@ export function PincodeCheck({ shipping, pincode = "", inCart = false }: { shipp
     if (!isPincode(typed)) return setAnswer({ good: false, text: "Enter a 6-digit pincode" });
     document.cookie = `pincode=${typed}; path=/; max-age=${60 * 60 * 24 * 180}; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     const rate = rateFor(shipping, typed);
-    const days = rate && deliveryDays(rate);
+    const days = deliveryDays(shipping);
     setAnswer(rate ? { good: true, text: `Yes, delivered to ${typed}${days && ` in ${days}`}. Delivery: ${rateText(rate)}.` } : { good: false, text: `Sorry, no delivery to ${typed} yet.` });
     if (inCart) router.refresh(); // the charge beside it
   }

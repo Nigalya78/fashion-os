@@ -41,18 +41,18 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
         actions={<a href={at("/shops/file")} download className={buttonClasses("secondary")}>Download for Excel</a>} />
       <Card flush>
         <SearchBar q={q} placeholder="Shop, web address, or owner">
-          <label>
+          <label className="max-sm:min-w-0 max-sm:flex-1">
             <span className="sr-only">Status</span>
-            <select name="status" defaultValue={waiting ? "WAITING" : status ?? ""} className={`${controlClasses} !mt-0 !w-auto`}>
-              <option value="">All statuses</option>
+            <select name="status" defaultValue={waiting ? "WAITING" : status ?? ""} className={`${controlClasses} !mt-0 sm:!w-auto`}>
+              <option value="">Status</option>
               {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               <option value="WAITING">Waiting to pay</option>
             </select>
           </label>
-          <label>
+          <label className="max-sm:min-w-0 max-sm:flex-1">
             <span className="sr-only">Monthly fee</span>
-            <select name="fee" defaultValue={fee ?? ""} className={`${controlClasses} !mt-0 !w-auto`}>
-              <option value="">Any fee</option>
+            <select name="fee" defaultValue={fee ?? ""} className={`${controlClasses} !mt-0 sm:!w-auto`}>
+              <option value="">Fee</option>
               {Object.entries(feeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>

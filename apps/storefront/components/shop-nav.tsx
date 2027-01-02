@@ -88,14 +88,14 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
   const [first, ...rest] = storeName.split(" ");
 
   const brand = (
-    <Link href="/" className="flex min-w-0 items-center gap-3 lg:max-w-[12rem] lg:flex-none xl:max-w-[16rem]">
+    <Link href="/" className="flex min-h-11 min-w-0 items-center gap-3 lg:max-w-[12rem] lg:flex-none xl:max-w-[16rem]">
       {logo && <img src={logo} alt="" className={`h-10 w-10 flex-none object-cover sm:h-12 sm:w-12 ${template === "modern" ? "rounded-md" : "rounded-full"}`} />}
       <span className="min-w-0">
         {/* The first word takes the shop's colour. */}
-        <span className={`shop-heading block truncate text-xl leading-tight sm:text-2xl ${template === "soft" ? "font-extrabold" : "font-bold"}`}>
+        <span className={`shop-heading line-clamp-2 break-words text-lg leading-tight sm:line-clamp-1 sm:text-2xl ${template === "soft" ? "font-extrabold" : "font-bold"}`}>
           <span className="text-[var(--shop-primary)]">{first}</span>{rest.length > 0 && ` ${rest.join(" ")}`}
         </span>
-        {tagline && <span className="hidden truncate text-[10px] uppercase tracking-[0.18em] opacity-75 sm:block">{tagline}</span>}
+        {tagline && <span className="hidden truncate text-[10px] uppercase tracking-[0.18em] opacity-75 sm:block lg:max-xl:hidden">{tagline}</span>}
       </span>
     </Link>
   );
@@ -171,7 +171,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
                         className={`group flex gap-3 p-2 hover:bg-[var(--shop-primary)]/5 ${template === "modern" ? "items-center rounded-lg" : "flex-col items-center text-center"}`}>
                         <Thumb c={c} className={{ modern: "h-16 w-14 rounded-md", classic: "h-32 w-24 rounded-t-full", soft: "h-24 w-24 rounded-full" }[template]} />
                         <span className="min-w-0 max-w-full">
-                          <span className="shop-heading block truncate text-base font-bold group-hover:text-[var(--shop-primary)]">{c.name}</span>
+                          <span className="shop-heading line-clamp-2 text-base font-bold group-hover:text-[var(--shop-primary)]">{c.name}</span>
                           <span className="block text-xs text-stone-500">{pieces(c.count)}</span>
                         </span>
                       </Link>
@@ -208,7 +208,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
                   <li key={c.id}>
                     <Link href={`/c/${c.slug}`} onClick={close} className="flex items-center gap-3 py-1.5">
                       <Thumb c={c} className={`h-12 w-12 ${{ modern: "rounded-md", classic: "rounded-t-full", soft: "rounded-full" }[template]}`} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.name}</span>
+                      <span className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold">{c.name}</span>
                       <span className="text-xs text-stone-500">{c.count}</span>
                     </Link>
                   </li>

@@ -145,7 +145,7 @@ function Mosaic({ categories }: { categories: Category[] }) {
                       className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${large ? "aspect-[4/5] md:aspect-auto" : "aspect-[3/4]"}`} />
                   : <Garment names={[c.name]} seed={c.id} className={`h-full w-full transition-transform duration-700 group-hover:scale-105 ${large ? "aspect-[4/5] md:aspect-auto" : "aspect-[3/4]"}`} />}
                 <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] bg-white px-3 py-2 text-stone-900 sm:bottom-4 sm:left-4 sm:px-5 sm:py-3">
-                  <span className={`shop-heading block truncate font-medium uppercase tracking-wide ${large ? "text-base sm:text-2xl" : "text-sm sm:text-base"}`}>{c.name}</span>
+                  <span className={`shop-heading line-clamp-2 font-medium uppercase tracking-wide ${large ? "text-base sm:text-2xl" : "text-sm sm:text-base"}`}>{c.name}</span>
                   <span className="block text-xs text-stone-500">{pieces(c._count.products)}</span>
                 </span>
               </Link>
@@ -179,7 +179,7 @@ export function CategoryTiles({ template, categories, label, title }: {
           <span className="block overflow-hidden rounded-t-full border border-[var(--shop-primary)]/40 p-1.5">
             <span className="block overflow-hidden rounded-t-full"><Picture c={c} sizes="224px" className="aspect-[3/4] w-full" /></span>
           </span>
-          <span className="shop-heading mt-3 block truncate text-xl font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
+          <span className="shop-heading mt-3 line-clamp-2 text-xl font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
           <span className="block text-[11px] uppercase tracking-[0.2em] opacity-75">{pieces(c._count.products)}</span>
         </Link>
       )}
@@ -188,7 +188,7 @@ export function CategoryTiles({ template, categories, label, title }: {
           <span className="block overflow-hidden rounded-full border-4 border-white shadow-md group-hover:border-[var(--shop-primary)]/50">
             <span className="block overflow-hidden rounded-full"><Picture c={c} sizes="160px" className="aspect-square w-full" /></span>
           </span>
-          <span className="shop-heading mt-2.5 block truncate text-sm font-extrabold sm:text-base">{c.name}</span>
+          <span className="shop-heading mt-2.5 line-clamp-2 text-sm font-extrabold sm:text-base">{c.name}</span>
           <span className="block text-xs opacity-75">{pieces(c._count.products)}</span>
         </Link>
       )}

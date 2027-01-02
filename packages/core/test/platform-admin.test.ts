@@ -5,7 +5,7 @@ import { correctPerson, setPlatformAdmin, signOutPerson, turnOffTwoStep } from "
 import { createProduct, duplicateProduct, updateProduct } from "../src/catalogue";
 import { addShopNote, createPlan, giveShopTo, holdProduct, savePlan, setShopIdentity } from "../src/platform";
 import { createStore, findMembership } from "../src/stores";
-import { answerHelp, askForHelp, countOpenHelp, getPlatformSettings, listShopHelp, saveNotice, saveSupportContact } from "../src/support";
+import { answerHelp, askForHelp, countOpenHelp, getPlatformSettings, listShopHelp, saveSupportContact } from "../src/support";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
 const run = `pa${Date.now().toString(36)}`;
@@ -90,12 +90,11 @@ describe("platform admin", () => {
     expect(await listShopHelp(rival)).toEqual([]);
   });
 
-  it("keeps the support contact and the notice apart", async () => {
-    await saveNotice(staff, { notice: "Closed for Pongal" });
+  it("saves the support contact", async () => {
     await expect(saveSupportContact(staff, { supportPhone: "123" })).rejects.toThrow("10-digit");
     await saveSupportContact(staff, { supportPhone: "+91 98765 43210", supportEmail: "Help@Example.test" });
-    expect(await getPlatformSettings()).toEqual({ supportPhone: "9876543210", supportEmail: "help@example.test", notice: "Closed for Pongal" });
-    await expect(saveNotice(seller, { notice: "x" })).rejects.toThrow("Only FashionOS staff");
+    expect(await getPlatformSettings()).toEqual({ supportPhone: "9876543210", supportEmail: "help@example.test" });
+    await expect(saveSupportContact(seller, {})).rejects.toThrow("Only FashionOS staff");
   });
 
   it("adds up what came in, by month in India", async () => {

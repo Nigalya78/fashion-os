@@ -4,7 +4,7 @@ import { ArrowIcon, BackIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export interface Slide {
+interface Slide {
   id: string;
   /** A few words above the heading, such as how long the offer lasts. */
   label: string;

@@ -1,8 +1,9 @@
-import { formatPaise, listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, paymentWords, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { expireUnpaid, formatPaise, listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, paymentWords, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
 import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { Gallery } from "@/components/gallery";
 import { Garment } from "@/components/garment";
 import { HeartButton } from "@/components/heart-button";
@@ -52,6 +53,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { store, product } = await load(params);
+  // What is kept aside for somebody whose time to pay is over goes back on sale for the next visitor.
+  if (product.variants.some((v) => !v.stock)) after(() => expireUnpaid(store.id));
   const profile = parseProfile(store.profile);
   const [saved, similar, rated, pincode, viewed] = await Promise.all([
     readWishlist(store.id),
@@ -115,7 +118,7 @@ export default async function ProductPage({ params }: Props) {
             <div className="mt-3">
               {profile.whatsapp && (
                 <a href={whatsappUrl(profile.whatsapp, `Hello, I have a question about "${product.title}" (${product.code}).`)} target="_blank" rel="noreferrer"
-                  className="flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
+                  className="ask-shop flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current/20 px-4 py-2.5 text-sm font-semibold hover:border-emerald-600 hover:text-emerald-700">
                   Ask on WhatsApp
                 </a>
               )}

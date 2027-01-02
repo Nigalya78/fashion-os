@@ -6,41 +6,33 @@ import { PlatformError, requireStaff } from "./platform";
 import { ShopperError } from "./shoppers";
 import { findMembership } from "./stores";
 
-// How sellers and FashionOS reach each other: support details, one notice for everybody, and questions with answers.
+// How sellers and FashionOS reach each other: support details, and questions with answers.
 
-export interface PlatformSettings { supportPhone: string; supportEmail: string; notice: string }
+export interface PlatformSettings { supportPhone: string; supportEmail: string }
 
 /** What staff saved. Until they do, the support details come from the server's settings. */
 export async function getPlatformSettings(): Promise<PlatformSettings> {
-  const saved = await getDb().platformSettings.findUnique({ where: { id: "main" }, select: { supportPhone: true, supportEmail: true, notice: true } });
+  const saved = await getDb().platformSettings.findUnique({ where: { id: "main" }, select: { supportPhone: true, supportEmail: true } });
   if (saved) return saved;
   const phone = process.env.SUPPORT_WHATSAPP ?? "";
-  return { supportPhone: /^[6-9]\d{9}$/.test(phone) ? phone : "", supportEmail: process.env.SUPPORT_EMAIL ?? "", notice: "" };
+  return { supportPhone: /^[6-9]\d{9}$/.test(phone) ? phone : "", supportEmail: process.env.SUPPORT_EMAIL ?? "" };
 }
 
-const text = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).default("");
 const contactSchema = z.object({
   supportPhone: z.string().trim().default("").transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+91|0)(?=\d{10}$)/, "")).refine((v) => !v || /^[6-9]\d{9}$/.test(v), "Enter a 10-digit mobile number"),
   supportEmail: z.union([z.literal(""), z.string().trim().toLowerCase().max(254).pipe(z.email("Enter an email address"))]).default(""),
 });
-const noticeSchema = z.object({ notice: text(300) });
 
-async function save(actorId: string, action: string, data: Partial<PlatformSettings>) {
-  const before = await getPlatformSettings();
+export async function saveSupportContact(actorId: string, input: unknown) {
+  const parsed = contactSchema.safeParse(input);
+  if (!parsed.success) throw new PlatformError(parsed.error.issues[0]!.message);
   await getDb().$transaction(async (tx) => {
     await requireStaff(tx, actorId);
-    await tx.platformSettings.upsert({ where: { id: "main" }, create: { ...before, ...data }, update: data });
-    await tx.auditLog.create({ data: { actorId, action, data } });
+    await tx.platformSettings.upsert({ where: { id: "main" }, create: parsed.data, update: parsed.data });
+    await tx.auditLog.create({ data: { actorId, action: "settings.support", data: parsed.data } });
   });
 }
 
-function read<T>(schema: z.ZodType<T>, input: unknown): T {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) throw new PlatformError(parsed.error.issues[0]!.message);
-  return parsed.data;
-}
-export const saveSupportContact = async (actorId: string, input: unknown) => save(actorId, "settings.support", read(contactSchema, input));
-export const saveNotice = async (actorId: string, input: unknown) => save(actorId, "settings.notice", read(noticeSchema, input));
 
 // ---------- questions ----------
 

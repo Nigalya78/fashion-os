@@ -80,7 +80,7 @@ describe("room for photos", () => {
   });
 
   it("gives plans saved before this their room, and shows it in words", () => {
-    expect(getLimits({ plan: { limits: { products: 1, staffLogins: 1, themes: 1, allPages: false, versionHistory: false, whatsapp: false, fullReports: false } }, planOverrides: {} }).photoMb).toBe(1024);
+    expect(getLimits({ plan: { limits: { products: 1, staffLogins: 1, fullReports: false } }, planOverrides: {} }).photoMb).toBe(1024);
     expect([0, 0.2, 850, 1024, 1536, 20480].map(showMb)).toEqual(["0 MB", "1 MB", "850 MB", "1 GB", "1.5 GB", "20 GB"]);
   });
 });

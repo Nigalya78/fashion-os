@@ -63,7 +63,7 @@ describe("sales report", () => {
   });
 
   it("keeps long periods for plans that have them", () => {
-    const plan = (fullReports: boolean) => ({ plan: { limits: { products: 1, staffLogins: 1, themes: 1, allPages: false, versionHistory: false, whatsapp: false, fullReports } }, planOverrides: {} });
+    const plan = (fullReports: boolean) => ({ plan: { limits: { products: 1, staffLogins: 1, fullReports } }, planOverrides: {} });
     expect(allowedRanges(plan(false))).toEqual([7, 30]);
     expect(readRange(plan(false), "365")).toBe(30);
     expect(readRange(plan(true), "365")).toBe(365);

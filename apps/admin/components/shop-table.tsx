@@ -18,7 +18,7 @@ export function FeeBadge({ state }: { state: FeeState }) {
   return <Badge tone={fees[state][0]}>{fees[state][1]}</Badge>;
 }
 
-export interface ShopRow {
+interface ShopRow {
   id: string;
   name: string;
   slug: string;

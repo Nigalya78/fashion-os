@@ -62,7 +62,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
                 <td><Link href={`/shops/${p.store.id}?tab=billing`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{p.store.name}</Link></td>
                 <td className="whitespace-nowrap text-stone-500">{date(p.paidAt ?? p.createdAt)}</td>
                 <td>{paidFor(p)}</td>
-                <td className="break-all">{open ? <Badge tone="amber">Not finished</Badge> : back ? <><Badge tone={p.status === "FAILED" ? "red" : "neutral"}>{p.status === "FAILED" ? "Money to send back" : "Sent back"}</Badge><span className="my-1 block text-xs text-stone-500">{p.note}</span>{p.status === "FAILED" && <Refund again action={refundPaymentAction.bind(null, p.id)} label="" confirm="" />}</> : p.note || <span className="text-stone-500">Razorpay {p.providerPaymentId}</span>}</td>
+                <td className="[overflow-wrap:anywhere]">{open ? <Badge tone="amber">Not finished</Badge> : back ? <><Badge tone={p.status === "FAILED" ? "red" : "neutral"}>{p.status === "FAILED" ? "Money to send back" : "Sent back"}</Badge><span className="my-1 block text-xs text-stone-500">{p.note}</span>{p.status === "FAILED" && <Refund again action={refundPaymentAction.bind(null, p.id)} label="" confirm="" />}</> : p.note || <span className="text-stone-500">Razorpay <span className="inline-block whitespace-nowrap">{p.providerPaymentId}</span></span>}</td>
                 <td className="text-right font-semibold tabular-nums">{p.amountPaise ? formatPaise(p.amountPaise) : "Free"}</td>
               </tr>
             ))}

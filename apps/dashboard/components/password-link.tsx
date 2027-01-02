@@ -17,7 +17,7 @@ export function PasswordLink({ storeSlug, phone, name, shopName }: { storeSlug: 
   if (href) return <a href={href} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:underline">Send link on WhatsApp</a>;
   return (
     <>
-      <Button type="button" variant="ghost" onClick={make} disabled={busy}>New password link</Button>
+      <Button type="button" variant="secondary" onClick={make} disabled={busy}>New password link</Button>
       {error && <span role="alert" className="block text-xs text-red-700">{error}</span>}
     </>
   );

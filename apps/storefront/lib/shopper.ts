@@ -72,6 +72,21 @@ export async function writeDetails(form: FormData) {
   jar.set("details", JSON.stringify(details), { ...cookieOptions, maxAge: YEAR });
 }
 
+// ---------- orders of this browser ----------
+
+const LAST = "last_order";
+
+/** The orders this browser placed or tracked within the hour, newest first. More than one: people order in two tabs. */
+export const readLastOrders = async () => ((await cookies()).get(LAST)?.value ?? "").split(".").filter(isId).slice(0, 5);
+
+export async function rememberOrder(orderId: string) {
+  const others = (await readLastOrders()).filter((id) => id !== orderId);
+  (await cookies()).set(LAST, [orderId, ...others].slice(0, 5).join("."), { ...cookieOptions, maxAge: 60 * 60 });
+}
+
+/** Where a form on an order page leads back to. */
+export const backToOrder = (form: FormData, orderId: string) => (String(form.get("back")).startsWith("/order/placed") ? `/order/placed?order=${orderId}` : `/account/orders/${orderId}`);
+
 // ---------- signed-in shopper ----------
 
 const SESSION = "shopper";
@@ -92,7 +107,7 @@ export async function enterAccount(storeId: string, token: string) {
     const [joined] = await Promise.all([
       // If this fails the list stays in the browser, where it still counts, and the next page tries again.
       here.length ? changeShopperWishlist(storeId, shopper.id, here).then(() => true, () => false) : true,
-      claimOrder(storeId, shopper.id, jar.get("last_order")?.value),
+      ...(await readLastOrders()).map((id) => claimOrder(storeId, shopper.id, id)),
     ]);
     if (joined) jar.delete("wishlist");
   }
@@ -111,7 +126,7 @@ export async function takeSession() {
 /** Theirs if this browser placed or tracked it, or if it is on their account. */
 export async function canSeeOrder(storeId: string, orderId: string): Promise<boolean> {
   if (!isId(orderId)) return false;
-  if ((await cookies()).get("last_order")?.value === orderId) return true;
+  if ((await readLastOrders()).includes(orderId)) return true;
   const shopper = await getShopper(storeId);
   return !!shopper && ownsOrder(storeId, shopper.id, orderId);
 }

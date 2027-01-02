@@ -535,8 +535,10 @@ async function assertRoomForPhoto(tx: Tx, productId: string) {
   }
 }
 
-export async function addProductImage(shop: Shop, productId: string, bytes: Uint8Array, variants: unknown = []) {
+/** Photos sent side by side can finish in any order, so the browser may say which place each one takes. Without a place it goes last. */
+export async function addProductImage(shop: Shop, productId: string, bytes: Uint8Array, variants: unknown = [], place?: number) {
   assertId(productId);
+  if (place !== undefined && !(Number.isInteger(place) && Math.abs(place) <= 1_000_000)) throw new CatalogueError("Reload the page and try again");
   const ticked = parse(photoVariants, variants);
   // Checked before the slow work, and again under the lock.
   await withStore(shop.id, (tx) => assertRoomForPhoto(tx, productId));
@@ -545,8 +547,8 @@ export async function addProductImage(shop: Shop, productId: string, bytes: Uint
     await withStore(shop.id, async (tx) => {
       await lockCatalogue(tx, shop.id);
       await assertRoomForPhoto(tx, productId);
-      const last = await tx.productImage.aggregate({ where: { productId }, _max: { position: true } });
-      await tx.productImage.create({ data: { storeId: shop.id, productId, key, variants: ticked, position: (last._max.position ?? -1) + 1 } });
+      const position = place ?? ((await tx.productImage.aggregate({ where: { productId }, _max: { position: true } }))._max.position ?? -1) + 1;
+      await tx.productImage.create({ data: { storeId: shop.id, productId, key, variants: ticked, position } });
     });
   } catch (error) {
     await deletePhoto(shop.id, key);

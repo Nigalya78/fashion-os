@@ -88,7 +88,7 @@ export function Sidebar({ name, email, requests }: { name: string; email: string
             <CloseIcon />
           </button>
         </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="scroll-dark flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {groups.map((group) => (
             <div key={group.label}>
               <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-stone-500 ${wide}`}>{group.label}</p>

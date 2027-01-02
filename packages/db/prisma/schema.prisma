@@ -52,7 +52,7 @@ enum OrderStatus {
 enum PaymentMethod {
   COD
   RAZORPAY
-  /// To the seller's own UPI ID; the seller confirms it arrived.
+  /// No longer offered. Kept for orders from when it was.
   UPI
 }
 
@@ -98,7 +98,7 @@ model Store {
   theme         Json        @default("{}")
   themeDraft    Json        @default("{}")
   shipping      Json        @default("{}")
-  /// Cash on delivery on or off, the UPI ID shoppers pay to, and the Razorpay key ID when connected.
+  /// Cash on delivery on or off, and the Razorpay key ID when connected.
   payment       Json        @default("{}")
   profile       Json        @default("{}")
   /// Banners, announcement and sections of the shop's home page.
@@ -112,14 +112,9 @@ model Store {
   invites        Invite[]
   auditLogs      AuditLog[]
   categories     Category[]
-  collections    Collection[]
   products       Product[]
   variants       Variant[]
   images         ProductImage[]
-  collectionRows CollectionProduct[]
-  pages          Page[]
-  pageVersions   PageVersion[]
-  menus          Menu[]
   customers      Customer[]
   coupons        Coupon[]
   orders         Order[]
@@ -174,12 +169,19 @@ model PlanPayment {
 }
 
 /// One row, for the whole platform.
+/// Sign-in tries, counted for all servers together. The key is a fingerprint.
+model Try {
+  key    String   @id
+  count  Int
+  endsAt DateTime
+
+  @@index([endsAt])
+}
+
 model PlatformSettings {
   id           String   @id @default("main")
   supportPhone String   @default("")
   supportEmail String   @default("")
-  /// Shown to every seller at the top of the dashboard.
-  notice       String   @default("")
   /// What FashionOS adds to Hostinger's price for a domain, each year.
   domainFeePaise Int    @default(25000)
   /// The endings on sale, such as "com,in". Blank when none are.
@@ -311,17 +313,6 @@ model Invite {
   @@index([storeId])
 }
 
-model WebhookEvent {
-  id          String    @id @default(cuid())
-  provider    String
-  eventId     String
-  payload     Json
-  receivedAt  DateTime  @default(now())
-  processedAt DateTime?
-
-  @@unique([provider, eventId])
-}
-
 model AuditLog {
   id        String   @id @default(cuid())
   actorId   String?
@@ -398,19 +389,6 @@ model Category {
   @@unique([storeId, slug])
 }
 
-model Collection {
-  id          String              @id @default(cuid())
-  storeId     String
-  title       String
-  slug        String
-  description String              @default("")
-  store       Store               @relation(fields: [storeId], references: [id])
-  products    CollectionProduct[]
-
-  @@unique([storeId, id])
-  @@unique([storeId, slug])
-}
-
 model Product {
   id          String              @id @default(cuid())
   storeId     String
@@ -434,7 +412,6 @@ model Product {
   category    Category?           @relation(fields: [storeId, categoryId], references: [storeId, id], onDelete: NoAction)
   variants    Variant[]
   images      ProductImage[]
-  collections CollectionProduct[]
   reviews     Review[]
   orderItems  OrderItem[]
 
@@ -444,19 +421,6 @@ model Product {
   @@index([storeId, createdAt, id])
   @@index([storeId, status, minPricePaise, id])
   @@index([storeId, categoryId, status, createdAt])
-}
-
-model CollectionProduct {
-  storeId      String
-  collectionId String
-  productId    String
-  position     Int        @default(0)
-  store        Store      @relation(fields: [storeId], references: [id])
-  collection   Collection @relation(fields: [storeId, collectionId], references: [storeId, id], onDelete: Cascade)
-  product      Product    @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Cascade)
-
-  @@id([collectionId, productId])
-  @@index([storeId, productId])
 }
 
 model Variant {
@@ -497,44 +461,6 @@ model ProductImage {
 }
 
 // ---------- Store editor ----------
-
-model Page {
-  id        String        @id @default(cuid())
-  storeId   String
-  slug      String
-  title     String
-  draft     Json          @default("[]")
-  published Json          @default("[]")
-  updatedAt DateTime      @updatedAt
-  store     Store         @relation(fields: [storeId], references: [id])
-  versions  PageVersion[]
-
-  @@unique([storeId, id])
-  @@unique([storeId, slug])
-}
-
-model PageVersion {
-  id        String   @id @default(cuid())
-  storeId   String
-  pageId    String
-  sections  Json
-  createdBy String?
-  createdAt DateTime @default(now())
-  store     Store    @relation(fields: [storeId], references: [id])
-  page      Page     @relation(fields: [storeId, pageId], references: [storeId, id], onDelete: Cascade)
-
-  @@index([storeId, pageId, createdAt])
-}
-
-model Menu {
-  id      String @id @default(cuid())
-  storeId String
-  handle  String
-  items   Json   @default("[]")
-  store   Store  @relation(fields: [storeId], references: [id])
-
-  @@unique([storeId, handle])
-}
 
 // ---------- Selling ----------
 
@@ -586,13 +512,13 @@ model Order {
   taxPaise        Int           @default(0)
   totalPaise      Int
   shippingAddress Json
-  /// The UPI reference number the shopper gave after paying.
-  paymentRef      String        @default("")
-  /// When the money arrived: from Razorpay, or from the seller for UPI. Never set for cash on delivery.
+  /// When the money arrived: from Razorpay. Never set for cash on delivery.
   paidAt          DateTime?
   /// Sent back through Razorpay. The reference is there once it is done.
   refundPaise     Int           @default(0)
   refundRef       String        @default("")
+  /// What Razorpay last said about it: pending, processed or failed. Blank before the first try.
+  refundStatus    String        @default("")
   /// Set only when the order was placed or claimed while signed in.
   accountId       String?
   courier         String        @default("")
@@ -647,6 +573,8 @@ model Payment {
   amountPaise       Int
   providerOrderId   String?       @unique
   providerPaymentId String?       @unique
+  /// Set once an order is long over and still unpaid, so it is not asked about for ever.
+  closedAt          DateTime?
   createdAt         DateTime      @default(now())
   store             Store         @relation(fields: [storeId], references: [id])
   order             Order         @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)

@@ -4,7 +4,7 @@ import { statusLabels } from "@/components/shop-table";
 import { date } from "./format";
 
 /** An audit entry in words. */
-export function describe(action: string, data: unknown): string {
+function describe(action: string, data: unknown): string {
   const d = (data ?? {}) as Record<string, string | number | boolean>;
   const status = (value: unknown) => statusLabels[value as keyof typeof statusLabels] ?? String(value);
   if (action === "store.created") return `Shop opened on the ${d.plan} plan`;

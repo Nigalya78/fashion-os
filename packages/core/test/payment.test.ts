@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { createClient, disconnectDb } from "@fashionos/db";
+import { createClient, disconnectDb, withStore } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, deleteProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
-import { parsePayment, paymentChoices, paymentWords, upiLink } from "../src/checkout-rules";
-import { bestsellerIds, cancelOwnOrder, getOrder, givePaymentRef, placeOrder, setPayment, updateOrderStatus } from "../src/orders";
+import { paymentChoices, paymentWords } from "../src/checkout-rules";
+import { bestsellerIds, cancelOwnOrder, changePayment, getOrder, placeOrder, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -33,84 +33,74 @@ afterAll(async () => {
   await disconnectDb();
 });
 
+const razorpay = "rzp_test_abcdefgh1234";
+const choose = (change: { cod?: boolean; razorpay?: string }) => withStore(shop.id, (tx) => changePayment(tx, shop.id, change));
+const saved = async () => (await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).payment;
+
 describe("what a shop takes", () => {
   it("is cash until the owner chooses, and never nothing", () => {
-    for (const odd of [undefined, null, {}, "x", { cod: false }, { cod: false, upiId: "not one" }]) expect(paymentChoices(odd)).toEqual(["COD"]);
-    expect(paymentChoices({ cod: true, upiId: "shop@okaxis" })).toEqual(["COD", "UPI"]);
-    expect(paymentWords({ cod: false, upiId: "shop@okaxis" }).title).toBe("Pay by UPI");
+    // The last one is how a shop's own UPI ID was saved, which is no longer offered.
+    for (const odd of [undefined, null, {}, "x", { cod: false }, { cod: false, upiId: "shop@okaxis" }]) expect(paymentChoices(odd)).toEqual(["COD"]);
+    expect(paymentChoices({ cod: true, razorpay })).toEqual(["COD", "RAZORPAY"]);
+    expect(paymentWords({ cod: false, razorpay }).title).toBe("Pay online");
   });
 
-  it("fills in the payment app", () => {
-    const link = upiLink(parsePayment({ upiId: "shop@okaxis", upiName: "Asha & Co" }), "Pay", 109950, 1001);
-    expect(link).toBe("upi://pay?pa=shop@okaxis&pn=Asha%20%26%20Co&am=1099.50&cu=INR&tn=Order%201001");
+  it("is set with the delivery charge, by the owner alone", async () => {
+    await expect(setShipping(`${slug}-staff`, slug, { flat: "0", cod: false })).rejects.toThrow("Only the owner");
+    await expect(setShipping(slug, slug, { flat: "70", cod: false })).rejects.toThrow("Connect Razorpay");
+    // Refused as a whole: the charge has not changed either.
+    expect((await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).shipping).toEqual({});
+    await setShipping(`${slug}-staff`, slug, { flat: "0" });
+    await choose({ razorpay });
+    await setShipping(slug, slug, { flat: "0", cod: false });
+    expect(await saved()).toEqual({ cod: false, razorpay });
   });
 
-  it("is set by the owner alone, with something to pay by", async () => {
-    await expect(setPayment(`${slug}-staff`, slug, { cod: false, upiId: "mine@okaxis" })).rejects.toThrow("Only the owner");
-    await expect(setPayment(slug, slug, { cod: false })).rejects.toThrow("so people can order");
-    await expect(setPayment(slug, slug, { cod: true, upiId: "9876543210" })).rejects.toThrow("not a UPI ID");
+  it("keeps both when cash and Razorpay are changed at the same moment", async () => {
+    await choose({ cod: true, razorpay: "" });
+    await Promise.all([choose({ razorpay }), choose({ cod: false })]);
+    expect(await saved()).toEqual({ cod: false, razorpay });
   });
 });
 
-describe("paying by UPI", () => {
-  it("is refused until the shop offers it, and cash once it does not", async () => {
-    await expect(buy("UPI")).rejects.toThrow("Choose again");
-    await setPayment(slug, slug, { cod: false, upiId: "shop@okaxis" });
+describe("paying online", () => {
+  it("is refused for what the shop does not offer", async () => {
     const before = await stock();
-    await expect(buy("COD")).rejects.toThrow("Choose again");
+    for (const not of ["COD", "UPI", ""]) await expect(buy(not)).rejects.toThrow("Choose again");
+    await choose({ cod: true, razorpay: "" });
     await expect(buy("RAZORPAY")).rejects.toThrow("Choose again");
+    await choose({ cod: false, razorpay });
     expect(await stock()).toBe(before);
   });
 
-  it("keeps the items aside and cannot be packed until the seller has the money", async () => {
+  it("keeps the items aside, and no seller can say that it is paid", async () => {
     const before = await stock();
-    const { id } = await buy("UPI");
+    const { id } = await buy("RAZORPAY");
     expect(await stock()).toBe(before - 1);
-    await expect(updateOrderStatus(slug, slug, id, "PACKED")).rejects.toThrow("already changed");
+    for (const next of ["CONFIRMED", "PACKED"] as const) await expect(updateOrderStatus(slug, slug, id, next)).rejects.toThrow("already changed");
     expect(await bestsellerIds(shop.id)).toEqual([]);
-    await givePaymentRef(shop.id, id, " 4123 4567 8901 ");
-    expect(await getOrder(shop.id, id)).toMatchObject({ status: "PENDING_PAYMENT", paymentRef: "412345678901", paidAt: null });
-    await updateOrderStatus(slug, slug, id, "CONFIRMED");
-    expect((await getOrder(shop.id, id))!.paidAt).toBeInstanceOf(Date);
-    await expect(givePaymentRef(shop.id, id, "412345678902")).rejects.toThrow("not waiting");
-    await expect(cancelOwnOrder(shop.id, id)).rejects.toThrow("already changed");
-    await updateOrderStatus(slug, slug, id, "PACKED");
-    expect(await bestsellerIds(shop.id)).toEqual([item.productId]);
-  });
-
-  it("takes a reference once, and only a real-looking one", async () => {
-    const [a, b] = [await buy("UPI"), await buy("UPI")];
-    for (const bad of ["", "123", "pay me!!!!"]) await expect(givePaymentRef(shop.id, a.id, bad)).rejects.toThrow("reference number");
-    await givePaymentRef(shop.id, a.id, "500000000001");
-    await givePaymentRef(shop.id, a.id, "500000000001");
-    await expect(givePaymentRef(shop.id, b.id, "500000000001")).rejects.toThrow("another order");
+    await cancelOwnOrder(shop.id, id);
+    expect(await stock()).toBe(before);
   });
 
   it("asks for nothing when a discount covers it all", async () => {
     await admin.coupon.create({ data: { storeId: shop.id, code: "ALLFREE", type: "FLAT", value: 50000 } });
     const before = await stock();
-    const { id } = await buy("UPI", randomUUID(), { couponCode: "ALLFREE", expectedTotalPaise: 0 });
+    const { id } = await buy("RAZORPAY", randomUUID(), { couponCode: "ALLFREE", expectedTotalPaise: 0 });
     expect(await getOrder(shop.id, id)).toMatchObject({ status: "CONFIRMED", totalPaise: 0, paidAt: null });
     await cancelOwnOrder(shop.id, id);
     expect(await stock()).toBe(before);
   });
+});
 
-  it("can be cancelled by the shopper only before they say they paid", async () => {
-    const before = await stock();
-    const [a, b] = [await buy("UPI"), await buy("UPI")];
-    await cancelOwnOrder(shop.id, a.id);
-    await givePaymentRef(shop.id, b.id, "600000000001");
-    await expect(cancelOwnOrder(shop.id, b.id)).rejects.toThrow("already changed");
-    await updateOrderStatus(slug, slug, b.id, "CANCELLED");
-    expect(await stock()).toBe(before);
-  });
-
-  it("keeps an order whose product is deleted, and it can still be cancelled", async () => {
-    const { id } = await buy("UPI");
-    await deleteProduct(shop, item.productId);
-    const kept = (await getOrder(shop.id, id))!;
-    expect(kept.items[0]).toMatchObject({ title: "Saree", unitPricePaise: 50000, productId: null, variantId: null });
-    await updateOrderStatus(slug, slug, id, "CANCELLED");
-    expect((await getOrder(shop.id, id))!.status).toBe("CANCELLED");
-  });
+it("keeps an order whose product is deleted, and it can still be cancelled", async () => {
+  await choose({ cod: true });
+  const { id } = await buy("COD");
+  await updateOrderStatus(slug, slug, id, "PACKED");
+  expect(await bestsellerIds(shop.id)).toEqual([item.productId]);
+  await deleteProduct(shop, item.productId);
+  const kept = (await getOrder(shop.id, id))!;
+  expect(kept.items[0]).toMatchObject({ title: "Saree", unitPricePaise: 50000, productId: null, variantId: null });
+  await updateOrderStatus(slug, slug, id, "CANCELLED");
+  expect((await getOrder(shop.id, id))!.status).toBe("CANCELLED");
 });

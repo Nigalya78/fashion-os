@@ -55,7 +55,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice} <Link href={`/${store.slug}/products/new`} className="underline">Add another product</Link></p>}
       <Card title="Photos" description={`Up to ${MAX_PHOTOS}, the main one first.`}>
         <PhotoManager storeSlug={store.slug} productId={product.id} values={values} max={MAX_PHOTOS}
-          photos={product.images.map((i) => ({ id: i.id, url: mediaUrl(i.key, true), variants: i.variants }))} />
+          photos={product.images.map((i) => ({ id: i.id, url: mediaUrl(i.key, true), variants: i.variants }))} nextPlace={(product.images.at(-1)?.position ?? -1) + 1} />
       </Card>
       <Card title="Price and stock" description="Untick Sell to hide one from shoppers." flush>
         <VariantTable storeSlug={store.slug} productId={product.id}

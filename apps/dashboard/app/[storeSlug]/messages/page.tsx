@@ -18,7 +18,7 @@ export default async function Messages({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader title="Messages" description="Questions sent from your shop's contact page." />
-      <nav aria-label="Messages" className="flex gap-1 overflow-x-auto">
+      <nav aria-label="Messages" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {tabs.map(([value, label]) => (
           <Link key={label} href={value ? `?show=${value}` : "?"} aria-current={show === value ? "page" : undefined}
             className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${show === value ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>{label}</Link>

@@ -112,7 +112,7 @@ function Shop({ name, style }: { name: string; style: StyleId }) {
         {pieces.map(([piece, price]) => (
           <div key={piece} className={`min-w-0 ${style === "soft" ? "rounded-3xl bg-white p-2 shadow" : ""} ${style === "classic" ? "text-center" : ""}`}>
             {art(piece, `aspect-[3/4] w-full ${shape}`)}
-            <p className="mt-2 truncate text-xs font-medium">{piece}</p>
+            <p className="mt-2 break-words text-xs font-medium">{piece}</p>
             <p className="text-xs font-bold text-[var(--shop-primary)]">{price}</p>
           </div>
         ))}

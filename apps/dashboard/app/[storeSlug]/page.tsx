@@ -1,9 +1,8 @@
-import { monthlyPrice, formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, planUsage, variantLabel } from "@fashionos/core";
+import { formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, variantLabel } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
 import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat, Stats } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { UsageBars } from "@/components/usage";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { OrdersTable } from "@/components/orders-table";
 import { requireUser } from "@/lib/auth";
@@ -15,7 +14,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
   if (!membership) notFound();
   const { store } = membership;
 
-  const [[products, newOrders, sales], { orders }, low, usage] = await Promise.all([
+  const [[products, newOrders, sales], { orders }, low] = await Promise.all([
     withStore(store.id, async (tx) => [
       await tx.product.count({ where: { status: { not: "ARCHIVED" } } }),
       await tx.order.count({ where: { status: "CONFIRMED" } }),
@@ -31,7 +30,6 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     ] as const),
     listOrders(store.id, undefined, 5),
     lowStock(store.id),
-    planUsage(store),
   ]);
   const limits = getLimits(store);
   const url = shopUrl(store.slug, store.domain);
@@ -39,11 +37,10 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
   const steps = [
     { done: products > 0, label: "Add your first product", path: "/products/new" },
     { done: !!(profile.whatsapp || profile.phone), label: "Add your WhatsApp or phone number", path: "/settings" },
-    { done: (store.shipping as { flatPaise?: number } | null)?.flatPaise !== undefined, label: "Set your delivery charge", path: "/delivery" },
-    { done: (store.payment as { cod?: boolean } | null)?.cod !== undefined, label: "Choose how shoppers pay", path: "/payment", owner: true },
+    { done: (store.shipping as { flatPaise?: number } | null)?.flatPaise !== undefined, label: "Set delivery charge and cash on delivery", path: "/delivery" },
     { done: !!(profile.logoKey || profile.bannerKey), label: "Add a logo or home page picture", path: "/settings" },
     { done: parseHome(store.home).banners.length > 0, label: "Put a sale banner on your home page", path: "/home-page" },
-  ].filter((s) => ("owner" in s ? membership.role === "OWNER" : membership.role !== "STAFF" || s.path === "/products/new"));
+  ].filter((s) => membership.role !== "STAFF" || s.path === "/products/new");
   const left = steps.filter((s) => !s.done).length;
 
   return (
@@ -107,14 +104,6 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
         </Card>
       )}
 
-      <Card title="Your plan">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-semibold">{store.plan.name}</p>
-          <p className="text-sm text-stone-500">{formatPaise(monthlyPrice(store))} a month · {limits.staffLogins === -1 ? "Unlimited staff logins" : `${limits.staffLogins} staff ${limits.staffLogins === 1 ? "login" : "logins"}`}</p>
-        </div>
-        <div className="mt-4"><UsageBars usage={usage} /></div>
-        <p className="mt-3 text-sm text-stone-500">Up to {limits.categories} categories, and {limits.variantsPerProduct} sizes and colours per product.</p>
-      </Card>
     </>
   );
 }

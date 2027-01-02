@@ -3,8 +3,8 @@
 import { Button, Card } from "@fashionos/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
-import { createProductAction, uploadProductImageAction } from "@/app/catalogue-actions";
-import { Picker, PhotoVariants, send } from "./photos";
+import { createProductAction } from "@/app/catalogue-actions";
+import { Picker, PhotoVariants, savingPhoto, sendProductPhotos } from "./photos";
 import { ProductFields } from "./product-fields";
 import { VariantBuilder } from "./variant-builder";
 
@@ -19,6 +19,7 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
   const tagged = (file: File) => (tags.get(file) ?? []).filter((v) => values.includes(v));
   const [previews, setPreviews] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
   const [busy, start] = useTransition();
 
   useEffect(() => {
@@ -36,7 +37,9 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
       const result = await createProductAction(storeSlug, data).catch(() => ({ id: undefined, error: undefined }));
       if (!result.id) return setError(result.error ?? "Could not save. Try again.");
       const id = result.id;
-      const problem = await send(files, (form) => uploadProductImageAction(storeSlug, id, form), tagged).catch(() => ({ error: "upload" }));
+      const show = (saved: number) => files.length && setProgress(savingPhoto(saved, files.length));
+      show(0);
+      const problem = await sendProductPhotos({ storeSlug, productId: id, files, place: 0, variants: tagged, onSaved: show });
       router.push(`/${storeSlug}/products/${id}?${problem?.error ? "photoFailed=1" : "created=1"}`);
     });
   }
@@ -71,7 +74,7 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
         </Card>
       </ProductFields>
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Add product"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? progress || "Saving…" : "Add product"}</Button>
         {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
       </div>
     </form>

@@ -1,4 +1,4 @@
-import { getDb, Prisma, setStoreContext } from "@fashionos/db";
+import { getDb, Prisma } from "@fashionos/db";
 import { z } from "zod";
 import { parseHost } from "./host";
 import { storeSlugSchema } from "./slug";
@@ -22,7 +22,7 @@ export class SlugTakenError extends Error {
   }
 }
 
-/** Creates a shop with its owner and empty home page, all or nothing. With `payFirst` it stays closed until the first payment. */
+/** Creates a shop with its owner, all or nothing. With `payFirst` it stays closed until the first payment. */
 export async function createStore(userId: string, input: z.input<typeof newStoreSchema>, { payFirst = false } = {}) {
   const { name, slug } = newStoreSchema.parse(input);
   try {
@@ -52,8 +52,6 @@ export async function createStore(userId: string, input: z.input<typeof newStore
           data: { plan: plan.code },
         },
       });
-      await setStoreContext(tx, store.id);
-      await tx.page.create({ data: { storeId: store.id, slug: "home", title: "Home" } });
       return store;
     });
   } catch (error) {

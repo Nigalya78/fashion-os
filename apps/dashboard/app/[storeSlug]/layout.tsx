@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
-import { PlatformNotice } from "@/components/platform-notice";
 import { UsageNotice } from "@/components/usage";
 import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
@@ -73,7 +72,6 @@ export default async function StoreLayout({ params, children }: Props) {
       </aside>
       <main className="min-w-0 px-4 pb-24 pt-6 sm:px-8 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-5xl space-y-6">
-          <Suspense><PlatformNotice /></Suspense>
           {store.status !== "ACTIVE" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {store.status === "PAUSED" ? "This shop is paused. Shoppers cannot see it." : "This shop is read-only at the moment."}

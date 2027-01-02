@@ -1,14 +1,13 @@
 import { formatPaise, getOrder, listShopperOrders, parseProfile, whatsappUrl } from "@fashionos/core";
 import { ArrowIcon, BagIcon, DeliveryIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { AccountForms } from "@/components/account-forms";
 import { orderState } from "@/components/order-view";
 import { PostForm } from "@/components/post-form";
 import { SavedAddress } from "@/components/saved-address";
 import { readCart } from "@/lib/cart";
-import { getShopper, readDetails, readWishlist } from "@/lib/shopper";
+import { getShopper, readDetails, readLastOrders, readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Your account" };
@@ -21,7 +20,7 @@ const date = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkat
 export default async function Account({ params, searchParams }: Props) {
   const store = await getStore((await params).host);
   if (store.status === "PAUSED") return null;
-  const [shopper, details, saved, cart, jar, query] = await Promise.all([getShopper(store.id), readDetails(), readWishlist(store.id), readCart(), cookies(), searchParams]);
+  const [shopper, details, saved, cart, query] = await Promise.all([getShopper(store.id), readDetails(), readWishlist(store.id), readCart(), searchParams]);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const { whatsapp } = parseProfile(store.profile);
   const tiles = [
@@ -43,7 +42,7 @@ export default async function Account({ params, searchParams }: Props) {
   );
 
   if (!shopper) {
-    const id = jar.get("last_order")?.value;
+    const [id] = await readLastOrders();
     const order = id ? await getOrder(store.id, id) : null;
     return (
       <div className="mx-auto max-w-2xl space-y-6">
@@ -52,7 +51,7 @@ export default async function Account({ params, searchParams }: Props) {
           <p className="mt-2 opacity-70">Sign in to see all your orders and order faster. You can also shop without an account.</p>
         </header>
         <AccountForms joining={query.new === "1"} next={query.next === "/checkout" ? "/checkout" : "/account"} whatsapp={whatsapp && whatsappUrl(whatsapp, `Hello ${store.name}, I forgot my password. Please send me a new link.`)} />
-        {tileList([{ href: order ? "/order/placed" : "/track", icon: <DeliveryIcon className="h-6 w-6" />, title: order ? `Order #${order.number}` : "Track an order",
+        {tileList([{ href: order ? `/order/placed?order=${order.id}` : "/track", icon: <DeliveryIcon className="h-6 w-6" />, title: order ? `Order #${order.number}` : "Track an order",
           text: order ? `${formatPaise(order.totalPaise)} · see where it is` : "With your order number and mobile" }, ...tiles])}
         {details.name && (
           <section aria-labelledby="details" className="shop-panel text-stone-900">
@@ -96,7 +95,7 @@ export default async function Account({ params, searchParams }: Props) {
                 <Link href={`/account/orders/${o.id}`} className="shop-panel flex items-center gap-4 !py-4 text-stone-900 hover:shadow-md">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><strong>#{o.number}</strong><span className="rounded-full bg-[var(--shop-primary)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--shop-primary)]">{orderState(o)}</span></span>
-                    <span className="mt-1 block truncate text-sm text-stone-500">{o.items.map((i) => `${i.title}${i.quantity > 1 ? ` × ${i.quantity}` : ""}`).join(", ")}</span>
+                    <span className="mt-1 line-clamp-2 text-sm text-stone-500">{o.items.map((i) => `${i.title}${i.quantity > 1 ? ` × ${i.quantity}` : ""}`).join(", ")}</span>
                     <span className="mt-1 block text-sm tabular-nums">{date(o.createdAt)} · {formatPaise(o.totalPaise)}</span>
                   </span>
                   <ArrowIcon className="h-4 w-4 flex-none" />

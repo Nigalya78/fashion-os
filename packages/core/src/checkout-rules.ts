@@ -128,16 +128,11 @@ export const variantCount = (variants: { colour: string; extra: string }[]) =>
 
 // ---------- payment ----------
 
-export const paymentMethods = ["COD", "RAZORPAY", "UPI"] as const;
+export const paymentMethods = ["COD", "RAZORPAY"] as const;
 export type PaymentChoice = (typeof paymentMethods)[number];
-
-/** A UPI ID, like name@bank. */
-export const upiPattern = /^[\w.-]{2,200}@[a-z][a-z0-9.]{1,60}$/i;
 
 const paymentSchema = z.object({
   cod: z.boolean().catch(true),
-  upiId: z.string().regex(upiPattern).catch(""),
-  upiName: z.string().max(60).catch(""),
   /** The public key ID, when the shop has connected Razorpay. */
   razorpay: z.string().regex(/^rzp_(test|live)_\w+$/).catch(""),
 });
@@ -146,27 +141,18 @@ export type PaymentSettings = z.infer<typeof paymentSchema>;
 /** A shop that has not chosen takes cash on delivery. */
 export function parsePayment(value: unknown): PaymentSettings {
   const settings = paymentSchema.parse(value && typeof value === "object" ? value : {});
-  return settings.cod || settings.upiId || settings.razorpay ? settings : { ...settings, cod: true };
+  return settings.cod || settings.razorpay ? settings : { ...settings, cod: true };
 }
 
 /** What a shopper can choose, the usual one first. */
 export function paymentChoices(value: unknown): PaymentChoice[] {
-  const { cod, upiId, razorpay } = parsePayment(value);
-  return [...(cod ? ["COD" as const] : []), ...(razorpay ? ["RAZORPAY" as const] : []), ...(upiId ? ["UPI" as const] : [])];
+  const { cod, razorpay } = parsePayment(value);
+  return [...(cod ? ["COD" as const] : []), ...(razorpay ? ["RAZORPAY" as const] : [])];
 }
 
 /** How the shop takes payment, as a short title and a line under it. */
 export function paymentWords(value: unknown) {
   const choices = paymentChoices(value);
-  const online = choices.includes("RAZORPAY");
-  if (choices.includes("COD") && choices.length > 1) return { title: `Cash on delivery or ${online ? "online" : "UPI"}`, text: "Pay the way you like" };
-  if (online) return { title: "Pay online", text: "UPI, cards and net banking" };
-  return choices[0] === "UPI" ? { title: "Pay by UPI", text: "With any UPI app" } : { title: "Cash on delivery", text: "Pay when it arrives" };
-}
-
-/** Opens a UPI app with the shop, the amount and the order filled in. Also what the QR code holds. */
-export function upiLink({ upiId, upiName }: PaymentSettings, shopName: string, amountPaise: number, orderNumber: number) {
-  const fields = { pa: upiId, pn: upiName || shopName, am: (amountPaise / 100).toFixed(2), cu: "INR", tn: `Order ${orderNumber}` };
-  // The @ stays as it is: some UPI apps do not read %40.
-  return `upi://pay?${Object.entries(fields).map(([k, v]) => `${k}=${encodeURIComponent(v).replace("%40", "@")}`).join("&")}`;
+  if (choices.length > 1) return { title: "Cash on delivery or online", text: "Pay the way you like" };
+  return choices[0] === "RAZORPAY" ? { title: "Pay online", text: "UPI, cards and net banking" } : { title: "Cash on delivery", text: "Pay when it arrives" };
 }

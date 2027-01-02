@@ -1,9 +1,8 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { getDb, withStore, type Tx } from "@fashionos/db";
-import { parsePayment } from "./checkout-rules";
 import { isId } from "./ids";
 import { mailOrder } from "./order-mail";
-import { getOrder, lockOrders, moveOrder, OrderError } from "./orders";
+import { changePayment, getOrder, lockOrders, moveOrder, OrderError } from "./orders";
 import { findMembership } from "./stores";
 
 // Razorpay with each shop's own keys. Whether an order is paid is always asked from Razorpay's
@@ -13,6 +12,8 @@ import { findMembership } from "./stores";
 export const PAY_MINUTES = 30;
 /** Razorpay takes nothing below one rupee. */
 export const MIN_ONLINE_PAISE = 100;
+/** After this many days a payment that was begun has arrived or never will. */
+const SETTLED_DAYS = 3;
 
 export class RazorpayError extends Error {
   /** No status means there was no answer. */
@@ -86,11 +87,19 @@ export async function connectRazorpay(userId: string, storeSlug: string, input: 
     if (error.status === 401) throw new OrderError("Razorpay does not accept these keys. Copy both again.", "keySecret");
     throw new OrderError("Could not reach Razorpay. Try again in a minute.");
   }
+  // Somebody may be paying with the keys in use now. New keys of the same account can see that payment; another account's cannot.
+  const paying = await withStore(store.id, (tx) => tx.payment.findFirst({ where: { status: "CREATED", providerOrderId: { not: null }, order: { status: "PENDING_PAYMENT" } }, orderBy: { createdAt: "desc" } }));
+  if (paying) {
+    await askRazorpay({ keyId, keySecret }, `/orders/${encodeURIComponent(paying.providerOrderId!)}`).catch((error) => {
+      if (!(error instanceof RazorpayError)) throw error;
+      throw new OrderError(`These keys are from another Razorpay account, and somebody is paying with the old one. Try again in ${PAY_MINUTES} minutes, or cancel the orders waiting for payment first.`, "keyId");
+    });
+  }
   await withStore(store.id, async (tx) => {
     const before = await readAccount(tx, store.id).catch(() => null);
     const encryptedSecret = sealSecrets(store.id, { keySecret, webhookSecret: before?.webhookSecret ?? randomBytes(24).toString("base64url") });
     await tx.paymentAccount.upsert({ where: { storeId: store.id }, create: { storeId: store.id, publicKeyId: keyId, encryptedSecret }, update: { publicKeyId: keyId, encryptedSecret } });
-    await tx.store.update({ where: { id: store.id }, data: { payment: { ...parsePayment(store.payment), razorpay: keyId } } });
+    await changePayment(tx, store.id, { razorpay: keyId });
   });
 }
 
@@ -102,7 +111,7 @@ export async function disconnectRazorpay(userId: string, storeSlug: string) {
       throw new OrderError(`Somebody is paying right now. Try again in ${PAY_MINUTES} minutes.`);
     }
     await tx.paymentAccount.deleteMany({ where: { storeId: store.id } });
-    await tx.store.update({ where: { id: store.id }, data: { payment: { ...parsePayment(store.payment), razorpay: "" } } });
+    await changePayment(tx, store.id, { razorpay: "" });
   });
 }
 
@@ -171,11 +180,19 @@ export async function settleOnlineOrder(storeId: string, orderId: string): Promi
   const payment = order?.payments[0];
   if (!order || !payment?.providerOrderId) return "unpaid";
   if (payment.status === "PAID") return "paid";
+  if (payment.closedAt) return "unpaid";
   if (!account) throw new RazorpayError("This shop has no Razorpay keys", 401);
 
   // For a cancelled order a held payment is left alone, and Razorpay sends it back.
   const { paid, trying } = await findPaid(account, payment.providerOrderId, payment.amountPaise, order.status !== "CANCELLED");
-  if (!paid) return trying ? "trying" : "unpaid";
+  if (!paid) {
+    if (trying) return "trying";
+    // Nothing can arrive any more, so this was the last time to ask.
+    if (order.status === "CANCELLED" && Date.now() - order.createdAt.getTime() > SETTLED_DAYS * 86_400_000) {
+      await withStore(storeId, (tx) => tx.payment.updateMany({ where: { id: payment.id, status: "CREATED" }, data: { closedAt: new Date() } }));
+    }
+    return "unpaid";
+  }
 
   const providerPaymentId = paid.id;
   await withStore(storeId, async (tx) => {
@@ -193,34 +210,49 @@ export async function settleOnlineOrder(storeId: string, orderId: string): Promi
 
 /** Puts back what nobody paid for in time. An order Razorpay cannot be asked about is kept for the next round. */
 export async function expireUnpaid(storeId: string, now = Date.now()): Promise<number> {
-  const late = await withStore(storeId, (tx) => tx.order.findMany({
-    where: { status: "PENDING_PAYMENT", paymentMethod: "RAZORPAY", createdAt: { lt: new Date(now - PAY_MINUTES * 60_000) } },
-    select: { id: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 20,
-  }));
+  const seen: string[] = [];
   let cancelled = 0;
-  for (const { id, createdAt } of late) {
-    try {
-      const state = await settleOnlineOrder(storeId, id);
-      // A UPI request can stay open a while after the window has closed.
-      if (state === "paid" || (state === "trying" && now - payBy(createdAt) < 60 * 60_000)) continue;
-      await withStore(storeId, async (tx) => {
-        await lockOrders(tx, storeId);
-        await moveOrder(tx, id, "CANCELLED", (from) => from === "PENDING_PAYMENT");
-      });
-      cancelled++;
-    } catch (error) {
-      if (!(error instanceof RazorpayError || error instanceof OrderError)) throw error;
-      console.error(`Could not close unpaid order ${id}:`, error.message);
+  let silent = 0;
+  // Page by page, so orders that cannot be checked do not hold up the ones behind them.
+  for (let page = 0; page < 5; page++) {
+    const late = await withStore(storeId, (tx) => tx.order.findMany({
+      where: { status: "PENDING_PAYMENT", paymentMethod: "RAZORPAY", createdAt: { lt: new Date(now - PAY_MINUTES * 60_000) }, id: { notIn: seen } },
+      select: { id: true, createdAt: true, payments: { select: { id: true }, take: 1 } }, orderBy: { createdAt: "asc" }, take: 20,
+    }));
+    for (const { id, createdAt, payments } of late) {
+      seen.push(id);
+      // Razorpay is not answering: only what was never begun there can still be closed.
+      if (silent >= 3 && payments.length) continue;
+      try {
+        const state = await settleOnlineOrder(storeId, id);
+        // A UPI request can stay open a while after the window has closed.
+        if (state === "paid" || (state === "trying" && now - payBy(createdAt) < 60 * 60_000)) continue;
+        await withStore(storeId, async (tx) => {
+          await lockOrders(tx, storeId);
+          await moveOrder(tx, id, "CANCELLED", (from) => from === "PENDING_PAYMENT");
+        });
+        cancelled++;
+      } catch (error) {
+        if (!(error instanceof RazorpayError || error instanceof OrderError)) throw error;
+        if (error instanceof RazorpayError && !error.status) silent++;
+        console.error(`Could not close unpaid order ${id}:`, error.message);
+      }
     }
+    if (late.length < 20) break;
   }
   return cancelled;
 }
 
-/** For a scheduled job: every shop that takes online payment. */
+/** For a scheduled job: every shop that takes online payment. One shop's trouble does not stop the others. */
 export async function expireAllUnpaid(): Promise<number> {
   const stores = await getDb().$queryRaw<{ id: string }[]>`SELECT id FROM "Store" WHERE payment->>'razorpay' <> ''`;
   let total = 0;
-  for (const { id } of stores) total += await expireUnpaid(id);
+  for (const { id } of stores) {
+    total += await expireUnpaid(id).catch((error) => {
+      console.error(`Could not close the unpaid orders of shop ${id}:`, error instanceof Error ? error.message : error);
+      return 0;
+    });
+  }
   return total;
 }
 
@@ -246,44 +278,63 @@ export async function readRazorpayWebhook(storeId: string, body: string, signatu
 
 // ---------- sending money back ----------
 
-/** Once per order, for a cancelled one that was paid online. */
+interface Refund { id: string; status?: string }
+const refundState = ({ status }: Refund) => (status === "processed" || status === "failed" ? status : "pending");
+
+/** Once per order, for a cancelled one that was paid online. Again only when Razorpay says the first one failed. */
 export async function refundOrder(userId: string, storeSlug: string, orderId: string, amountPaise: number) {
   if (!isId(orderId)) throw new OrderError("Reload the page and try again");
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.role === "STAFF" || membership.store.status === "PAUSED") throw new OrderError("Only the owner or a manager can send money back");
   const { storeId } = membership;
-  const [payment, account] = await withStore(storeId, async (tx) => {
+  const [payment, account, before] = await withStore(storeId, async (tx) => {
     await lockOrders(tx, storeId);
     const order = await tx.order.findFirst({ where: { id: orderId, status: "CANCELLED", paymentMethod: "RAZORPAY" }, include: { payments: { where: { status: "PAID" } } } });
     const paid = order?.payments[0];
     if (!order || !paid?.providerPaymentId) throw new OrderError("There is no online payment to send back for this order");
-    if (order.refundRef) throw new OrderError("The money for this order was already sent back");
+    if (order.refundRef && order.refundStatus !== "failed") throw new OrderError("The money for this order was already sent back");
     if (!Number.isInteger(amountPaise) || amountPaise < MIN_ONLINE_PAISE || amountPaise > paid.amountPaise) throw new OrderError("Enter an amount from ₹1 up to what was paid", "amount");
     // Written down before asking: if the answer is lost, a second try can only ask for the same amount.
     if (order.refundPaise && order.refundPaise !== amountPaise) throw new OrderError("The first try may have gone through. Try again with the same amount.", "amount");
     await tx.order.update({ where: { id: orderId }, data: { refundPaise: amountPaise } });
-    return [paid, await readAccount(tx, storeId)] as const;
+    return [paid, await readAccount(tx, storeId), order] as const;
   });
   if (!account) throw new OrderError("Connect Razorpay again first, or send the money from your Razorpay dashboard");
   try {
-    const refund = await askRazorpay<{ id: string }>(account, `/payments/${encodeURIComponent(payment.providerPaymentId!)}/refund`, { amount: amountPaise }, { "X-Refund-Idempotency": `refund-${payment.id}` });
-    await withStore(storeId, (tx) => tx.order.update({ where: { id: orderId }, data: { refundRef: refund.id } }));
+    const refund = await askRazorpay<Refund>(account, `/payments/${encodeURIComponent(payment.providerPaymentId!)}/refund`, { amount: amountPaise }, { "X-Refund-Idempotency": `refund-${payment.id}${before.refundRef && `-${before.refundRef}`}` });
+    await noteRefund(storeId, orderId, refund);
   } catch (error) {
     if (!(error instanceof RazorpayError)) throw error;
-    // A clear no: nothing was sent, so another amount is fine. 409 means the first try is still running.
+    // A clear no. 409 means the first try is still running.
     if (error.status >= 400 && error.status < 500 && error.status !== 409) {
-      await withStore(storeId, (tx) => tx.order.updateMany({ where: { id: orderId, refundRef: "" }, data: { refundPaise: 0 } }));
+      // Said to an earlier try without an answer, that one may still have gone through, so its amount is kept.
+      if (before.refundPaise) throw new OrderError(`Razorpay could not send it: ${error.message}. An earlier try may have gone through, so look in your Razorpay dashboard first.`);
+      await withStore(storeId, (tx) => tx.order.updateMany({ where: { id: orderId, refundRef: before.refundRef }, data: { refundPaise: 0 } }));
       throw new OrderError(`Razorpay could not send it: ${error.message}`);
     }
     throw new OrderError("Razorpay did not answer. Try again in a minute with the same amount.");
   }
 }
 
+/** A failed refund sent nothing, so the amount is free to choose again. */
+const noteRefund = (storeId: string, orderId: string, refund: Refund) => withStore(storeId, (tx) =>
+  tx.order.update({ where: { id: orderId }, data: { refundRef: refund.id, refundStatus: refundState(refund), ...(refundState(refund) === "failed" && { refundPaise: 0 }) } }));
+
+/** Asks how a refund that was on its way has ended. */
+async function checkRefund(storeId: string, orderId: string, refundRef: string) {
+  const [payment, account] = await withStore(storeId, async (tx) => [await tx.payment.findFirst({ where: { orderId, status: "PAID" } }), await readAccount(tx, storeId)] as const);
+  if (!account || !payment?.providerPaymentId) return;
+  const refund = await askRazorpay<Refund>(account, `/payments/${encodeURIComponent(payment.providerPaymentId)}/refunds/${encodeURIComponent(refundRef)}`);
+  if (refundState(refund) !== "pending") await noteRefund(storeId, orderId, { ...refund, id: refundRef });
+}
+
 /** An order with its payment checked first, so paying and coming back always shows the truth. */
 export async function getFreshOrder(storeId: string, orderId: string) {
   const order = await getOrder(storeId, orderId);
-  const open = order?.status === "PENDING_PAYMENT" || (order?.status === "CANCELLED" && Date.now() - order.createdAt.getTime() < 3 * 86_400_000);
-  if (!order || order.paymentMethod !== "RAZORPAY" || order.paidAt || !open) return order;
-  const state = await settleOnlineOrder(storeId, orderId).catch((error) => console.error(`Could not check the payment of order ${orderId}:`, error instanceof Error ? error.message : error));
-  return state === "paid" ? getOrder(storeId, orderId) : order;
+  if (!order || order.paymentMethod !== "RAZORPAY") return order;
+  const check = order.refundStatus === "pending" ? checkRefund(storeId, orderId, order.refundRef)
+    : !order.paidAt && (order.status === "PENDING_PAYMENT" || order.status === "CANCELLED") ? settleOnlineOrder(storeId, orderId) : null;
+  if (!check) return order;
+  await check.catch((error) => console.error(`Could not check the payment of order ${orderId}:`, error instanceof Error ? error.message : error));
+  return getOrder(storeId, orderId);
 }

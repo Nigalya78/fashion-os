@@ -1,20 +1,19 @@
 import { formatPaise, OrderError, RazorpayError, settleOnlineOrder, startOnlinePayment } from "@fashionos/core";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { PayOnline } from "@/components/pay-online";
-import { canSeeOrder } from "@/lib/shopper";
+import { canSeeOrder, readLastOrders } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Pay for your order" };
 
 /** The only page that may load Razorpay, see next.config.ts. Reached by a full page load. */
-export default async function OnlinePayment({ params, searchParams }: { params: Promise<{ host: string }>; searchParams: Promise<{ order?: string }> }) {
+export default async function OnlinePayment({ params, searchParams }: { params: Promise<{ host: string }>; searchParams: Promise<{ order?: string; kept?: string }> }) {
   const store = await getStore((await params).host);
-  const last = (await cookies()).get("last_order")?.value;
-  const id = String((await searchParams).order ?? last ?? "");
+  const [last, { order, kept }] = await Promise.all([readLastOrders(), searchParams]);
+  const id = String(order ?? last[0] ?? "");
   if (!(await canSeeOrder(store.id, id))) notFound();
-  const back = id === last ? "/order/placed" : `/account/orders/${id}`;
+  const back = last.includes(id) ? `/order/placed?order=${id}${kept ? "&kept=1" : ""}` : `/account/orders/${id}`;
 
   let start: Awaited<ReturnType<typeof startOnlinePayment>> | undefined;
   let problem = "";

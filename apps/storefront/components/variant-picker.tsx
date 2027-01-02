@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { postInTurn } from "@/lib/queue";
 import { openCart } from "./cart-drawer";
 
-export interface Option {
+interface Option {
   id: string; colour: string; colourHex: string; size: string; extra: string;
   pricePaise: number; mrpPaise: number | null; stock: number;
 }

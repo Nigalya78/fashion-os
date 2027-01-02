@@ -9,7 +9,6 @@
     "./bars": "./src/bars.tsx",
     "./confirm": "./src/confirm.tsx",
     "./pay-window": "./src/pay-window.tsx",
-    "./qr-code": "./src/qr-code.tsx",
     "./two-step": "./src/two-step.tsx",
     "./two-step-setup": "./src/two-step-setup.tsx"
   },

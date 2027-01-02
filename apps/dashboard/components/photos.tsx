@@ -2,10 +2,12 @@
 
 import { Button } from "@fashionos/ui";
 import { useConfirm } from "@fashionos/ui/confirm";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
-  mainProductImageAction, productImageVariantsAction, removeProductImageAction, uploadProductImageAction, type FormState,
+  mainProductImageAction, productImageVariantsAction, removeProductImageAction, type FormState,
 } from "@/app/catalogue-actions";
+import { at } from "@/lib/base-path";
 
 /** Shrinks a phone photo in the browser, so uploads are quick and within the limit. */
 async function shrink(file: File): Promise<Blob> {
@@ -38,32 +40,72 @@ function useWork() {
   return { busy, error, run };
 }
 
-/** Sends the chosen files one at a time, stopping at the first that is refused. */
-export async function send(files: File[], upload: (form: FormData) => Promise<FormState>, variants: (file: File) => string[] = () => []): Promise<FormState | void> {
+const shrunk = new WeakMap<File, Promise<Blob>>();
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Shrinks photos as soon as they are chosen, so saving only has to send them. One at a time, as each takes a lot of a phone's memory. */
+export function prepare(files: File[]) {
   for (const file of files) {
-    let photo: Blob;
-    try {
-      photo = await shrink(file);
-    } catch {
-      return { error: `${file.name} is not a photo we can read. Use a JPG, PNG or WebP.` };
-    }
-    const form = new FormData();
-    form.set("file", photo, "photo.jpg");
-    for (const value of variants(file)) form.append("variants", value);
-    const result = await upload(form);
-    if (result.error) return result;
+    if (shrunk.has(file)) continue;
+    const work = queue.then(() => shrink(file));
+    shrunk.set(file, work);
+    queue = work.catch(() => {});
   }
 }
 
-export function Picker({ label, multiple, busy, onPick }: { label: string; multiple?: boolean; busy: boolean; onPick: (files: File[]) => void }) {
+/** Sends the chosen files a few at a time, and starts no more once one is refused. */
+export async function send(files: File[], upload: (form: FormData, index: number) => Promise<FormState>, onSaved?: (count: number) => void): Promise<FormState | void> {
+  prepare(files);
+  let next = 0;
+  let saved = 0;
+  let problem: FormState | undefined;
+  const worker = async () => {
+    while (next < files.length && !problem) {
+      const index = next++;
+      const photo = await shrunk.get(files[index]!)!.catch(() => null);
+      if (!photo) {
+        problem ??= { error: `${files[index]!.name} is not a photo we can read. Use a JPG, PNG or WebP.` };
+        return;
+      }
+      const form = new FormData();
+      form.set("file", photo, "photo.jpg");
+      const result = await upload(form, index).catch(() => ({ error: "Could not send a photo. Check your connection and try again." }));
+      if (result.error) problem ??= result;
+      else onSaved?.(++saved);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  return problem;
+}
+
+/** Words for while photos are being sent. */
+export const savingPhoto = (saved: number, all: number) => `Saving photo ${Math.min(saved + 1, all)} of ${all}…`;
+
+/** Sends a product's photos. They keep the order they were chosen in, starting at the place given. */
+export function sendProductPhotos({ storeSlug, productId, files, place, variants, onSaved }: {
+  storeSlug: string; productId: string; files: File[]; place: number; variants?: (file: File) => string[]; onSaved?: (count: number) => void;
+}) {
+  return send(files, async (form, index) => {
+    form.set("shop", storeSlug);
+    form.set("product", productId);
+    form.set("place", String(place + index));
+    for (const value of variants?.(files[index]!) ?? []) form.append("variants", value);
+    const response = await fetch(at("/api/photos"), { method: "POST", body: form });
+    return response.json();
+  }, onSaved);
+}
+
+export function Picker({ label, multiple, busy, working = "Working…", onPick }: { label: string; multiple?: boolean; busy: boolean; /** Shown while busy. */ working?: string; onPick: (files: File[]) => void }) {
   return (
     <label className={`inline-flex cursor-pointer items-center rounded-lg border border-dashed border-stone-400 px-4 py-2 text-sm font-semibold text-stone-700 hover:border-brand-600 hover:text-brand-700 focus-within:ring-4 focus-within:ring-brand-100 ${busy ? "pointer-events-none opacity-60" : ""}`}>
-      {busy ? "Working…" : label}
+      {busy ? working : label}
       <input type="file" accept="image/jpeg,image/png,image/webp" multiple={multiple} disabled={busy} className="sr-only"
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = "";
-          if (files.length) onPick(files);
+          if (!files.length) return;
+          prepare(files);
+          onPick(files);
         }} />
     </label>
   );
@@ -93,11 +135,21 @@ export function PhotoVariants({ values, ticked, disabled, onChange }: {
 
 const Problem = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{text}</p> : null);
 
-export function PhotoManager({ storeSlug, productId, photos, values, max }: {
-  storeSlug: string; productId: string; photos: { id: string; url: string; variants: string[] }[]; values: string[]; max: number;
+export function PhotoManager({ storeSlug, productId, photos, values, max, nextPlace }: {
+  storeSlug: string; productId: string; photos: { id: string; url: string; variants: string[] }[]; values: string[]; max: number; /** Where the next photo goes. */ nextPlace: number;
 }) {
   const { busy, error, run } = useWork();
   const { ask, dialog } = useConfirm();
+  const router = useRouter();
+  const [progress, setProgress] = useState("");
+  const add = (files: File[]) => run(async () => {
+    const show = (saved: number) => setProgress(savingPhoto(saved, files.length));
+    show(0);
+    const problem = await sendProductPhotos({ storeSlug, productId, files, place: nextPlace, onSaved: show });
+    setProgress("");
+    router.refresh(); // Even after a problem: some of them may be saved.
+    return problem;
+  });
   return (
     <div className="space-y-3">
       {dialog}
@@ -114,10 +166,10 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
                   <PhotoVariants values={values} ticked={photo.variants} disabled={busy}
                     onChange={(next) => run(() => productImageVariantsAction(storeSlug, productId, photo.id, next))} />
                 )}
-                <div className="flex flex-wrap justify-between whitespace-nowrap">
-                  {index > 0 ? (
+                <div className="flex flex-wrap whitespace-nowrap">
+                  {index > 0 && (
                     <Button type="button" variant="ghost" disabled={busy} className="!px-2 !py-1" onClick={() => run(() => mainProductImageAction(storeSlug, productId, photo.id))}>Make main</Button>
-                  ) : <span />}
+                  )}
                   <Button type="button" variant="danger" disabled={busy} className="!px-2 !py-1"
                     onClick={async () => (await ask({ text: "Remove this photo?", yes: "Remove", danger: true })) && run(() => removeProductImageAction(storeSlug, productId, photo.id))}>Remove</Button>
                 </div>
@@ -128,8 +180,7 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
       )}
       <Problem text={error} />
       {photos.length < max && (
-        <Picker label={photos.length ? "Add more photos" : "Add photos"} multiple busy={busy}
-          onPick={(files) => run(() => send(files.slice(0, max - photos.length), (form) => uploadProductImageAction(storeSlug, productId, form)))} />
+        <Picker label={photos.length ? "Add more photos" : "Add photos"} multiple busy={busy} working={progress || undefined} onPick={(files) => add(files.slice(0, max - photos.length))} />
       )}
     </div>
   );

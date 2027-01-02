@@ -1,7 +1,6 @@
 import { canCancelOwn, formatPaise, parseProfile, whatsappUrl, type getOrder } from "@fashionos/core";
 import { CheckIcon } from "@fashionos/ui";
 import Link from "next/link";
-import { PayByUpi } from "./pay-by-upi";
 import { PostForm } from "./post-form";
 import { PrintBill } from "./print-bill";
 import { ReviewForms } from "./review-form";
@@ -25,8 +24,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, mayCance
   mayCancel?: boolean;
   toReview: { productId: string; title: string }[];
 }) {
-  const upi = order.paymentMethod === "UPI";
-  const online = order.paymentMethod === "RAZORPAY";
+  const online = order.paymentMethod !== "COD";
   const unpaid = order.status === "PENDING_PAYMENT";
   const reached = unpaid ? 0 : steps.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
@@ -50,20 +48,18 @@ export function OrderView({ order, store, back, kept = false, signedIn, mayCance
         <p className="text-xl font-bold">{store.name}</p>
         {address && <p>{address}</p>}
         {phone && <p>{phone}</p>}
-        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · {!order.totalPaise ? "Nothing to pay" : upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : online ? (order.paidAt ? "Paid online" : "To be paid online") : "Cash on delivery"}</p>
+        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · {!order.totalPaise ? "Nothing to pay" : online ? (order.paidAt ? "Paid online" : "To be paid online") : "Cash on delivery"}</p>
       </div>
       <h1 className="shop-heading mt-6 text-3xl font-semibold">Order #{order.number} {heading}</h1>
-      {!cancelled && !upi && !online && order.totalPaise > 0 && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
-      {unpaid && upi && !order.paymentRef && <p className="mt-3 opacity-80">Pay by UPI so the shop can pack it.</p>}
+      {!cancelled && !online && order.totalPaise > 0 && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
       {!cancelled && order.paidAt && <p className="mt-3 opacity-80">Your payment of {formatPaise(order.totalPaise)} has arrived.</p>}
       {cancelled && online && (
         <p className="mt-3 opacity-80">
-          {order.refundRef ? `${formatPaise(order.refundPaise)} is on its way back to you. Banks take 5 to 7 working days.`
+          {order.refundStatus === "pending" || order.refundStatus === "processed" ? `${formatPaise(order.refundPaise)} is on its way back to you. Banks take 5 to 7 working days.`
             : order.paidAt ? "The shop will send your money back the way you paid. Contact them if you have questions."
             : "It was not paid in time, or it was cancelled before payment. If money left your account, it comes back by itself or through the shop."}
         </p>
       )}
-      {cancelled && upi && (order.paidAt || order.paymentRef) && <p className="mt-3 opacity-80">If you have paid, contact the shop about your money.</p>}
       {kept && (
         <p role="status" className="mt-4 rounded-lg bg-amber-100 px-4 py-3 text-sm font-medium text-amber-900">
           This order was already placed with the delivery details you sent first. To change them, contact the shop.
@@ -78,7 +74,6 @@ export function OrderView({ order, store, back, kept = false, signedIn, mayCance
           <p className="mt-3 text-stone-600">Paid just now? Your bank may need a minute. <a href={back} className="font-semibold underline underline-offset-4">Check again</a></p>
         </div>
       )}
-      {unpaid && upi && <PayByUpi order={order} store={store} back={back} />}
       {!cancelled && (
         <ol aria-label="Progress" className="print:hidden mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">
           {steps.map(([status, label], i) => (

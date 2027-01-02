@@ -6,7 +6,7 @@ export function Refund({ action, label, confirm, again }: { action: (previous: F
   if (again) return <ActionForm action={action} submit="Send money back" variant="danger" quiet />;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer py-1 font-semibold text-stone-600">{label}</summary>
+      <summary className="cursor-pointer whitespace-nowrap py-1 font-semibold text-stone-600">{label}</summary>
       <ActionForm action={action} submit="Send money back" variant="danger" quiet className="mt-3 max-w-md space-y-3" confirm={confirm}>
         <Field label="Why" name="reason" required maxLength={200} />
       </ActionForm>

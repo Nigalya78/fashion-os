@@ -1,10 +1,10 @@
 import { countDomainOrders, countRefundsDue, expectedMonthly, formatPaise, incomeByMonth } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { ArrowIcon, buttonClasses, CashIcon, Card, ChartIcon, CheckIcon, ClockIcon, EmptyState, GlobeIcon, HelpIcon, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
+import { ArrowIcon, CashIcon, Card, ChartIcon, CheckIcon, ClockIcon, EmptyState, GlobeIcon, HelpIcon, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import { Bars } from "@fashionos/ui/bars";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { feeLabels, ShopTable, statusLabels } from "@/components/shop-table";
+import { ShopTable } from "@/components/shop-table";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { feeWhere } from "@/lib/fees";
 import { monthStart } from "@/lib/format";
@@ -22,7 +22,6 @@ function StatCard({ href, label, value, detail, icon }: { href: string; label: s
   );
 }
 
-const feeStates = ["late", "soon", "paid", "new"] as const;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default async function Dashboard() {
@@ -30,9 +29,11 @@ export default async function Dashboard() {
   const db = getDb();
   const since = monthStart();
   // Everything is counted and added up in the database.
-  const [groups, plans, newShops, users, newUsers, recent, monthly, income, waiting, domains, questions, toBuy, refunds, ...fees] = await Promise.all([
-    db.store.groupBy({ by: ["planId", "status"], _count: { _all: true } }),
-    db.plan.findMany({ orderBy: { pricePaise: "asc" } }),
+  const [shops, active, late, soon, newShops, users, newUsers, recent, monthly, income, waiting, domains, questions, toBuy, refunds] = await Promise.all([
+    db.store.count(),
+    db.store.count({ where: { status: "ACTIVE" } }),
+    db.store.count({ where: feeWhere("late") }),
+    db.store.count({ where: feeWhere("soon") }),
     db.store.count({ where: { createdAt: { gte: since } } }),
     db.user.count(),
     db.user.count({ where: { createdAt: { gte: since } } }),
@@ -44,15 +45,9 @@ export default async function Dashboard() {
     db.helpRequest.count({ where: { answeredAt: null } }),
     countDomainOrders(),
     countRefundsDue(),
-    ...feeStates.map((state) => db.store.count({ where: feeWhere(state) })),
   ]);
 
-  const sum = (match: (g: (typeof groups)[number]) => boolean) =>
-    groups.filter(match).reduce((total, g) => total + g._count._all, 0);
-  const shops = sum(() => true);
-  const active = sum((g) => g.status === "ACTIVE");
   const [before, now] = [income.at(-2)!, income.at(-1)!];
-  const [late = 0, soon = 0] = fees;
 
   const attention = [
     { n: questions, href: "/requests", Icon: HelpIcon, text: count(questions, "question to answer", "questions to answer"), why: "Sellers are waiting for a reply." },
@@ -66,8 +61,7 @@ export default async function Dashboard() {
 
   return (
     <>
-      <PageHeader title={`Hello, ${admin.name.split(" ")[0]}`} description="Here is how FashionOS is doing."
-        actions={<Link href="/payments" className={buttonClasses("secondary")}>See payments</Link>} />
+      <PageHeader title={`Hello, ${admin.name.split(" ")[0]}`} description="Here is how FashionOS is doing." />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard href="/payments" label="Received this month" value={formatPaise(now.paise)} detail={`${formatPaise(before.paise)} last month`} icon={<CashIcon />} />
         <StatCard href="/plans" label="Expected a month" value={formatPaise(monthly)} detail="From the shops open now" icon={<ChartIcon />} />
@@ -104,29 +98,6 @@ export default async function Dashboard() {
         {recent.length === 0 ? <EmptyState icon={<StoreIcon />} title="No shops yet" /> : <ShopTable shops={recent} />}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Counts title="Monthly fee" rows={feeStates.map((state, i) => [feeLabels[state], fees[i] ?? 0, `/shops?fee=${state}`])} />
-        <Counts title="Shops by status" rows={[
-          ...(Object.keys(statusLabels) as (keyof typeof statusLabels)[]).map((status) => [statusLabels[status], sum((g) => g.status === status) - (status === "PAUSED" ? waiting : 0), `/shops?status=${status}`] as const),
-          ["Waiting to pay", waiting, "/shops?status=WAITING"],
-        ]} />
-        <Counts title="Shops by plan" rows={plans.map((plan) => [plan.name, sum((g) => g.planId === plan.id), "/plans"] as const).filter(([, n], i) => n || plans[i]!.isPublic)} />
-      </div>
     </>
-  );
-}
-
-function Counts({ title, rows }: { title: string; rows: (readonly [label: string, count: number, href: string])[] }) {
-  return (
-    <Card title={title}>
-      <ul className="space-y-2 text-sm">
-        {rows.map(([label, n, href]) => (
-          <li key={label} className="flex items-center justify-between">
-            <Link href={href} className="inline-block py-1 hover:underline">{label}</Link>
-            <span className="font-semibold tabular-nums">{n}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }

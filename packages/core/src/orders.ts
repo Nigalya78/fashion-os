@@ -323,8 +323,8 @@ export function setTracking(userId: string, storeSlug: string, orderId: string, 
 // ---------- what a shopper can do to their own order ----------
 
 /** Only before it is packed, and only while no money has been sent: after that the shop has to return it. */
-export const canCancelOwn = (order: { status: string; paymentMethod: string; paymentRef: string }) =>
-  (order.status === "CONFIRMED" && order.paymentMethod === "COD") || (order.status === "PENDING_PAYMENT" && !order.paymentRef);
+export const canCancelOwn = (order: { status: string; paymentMethod: string; paymentRef: string; totalPaise: number }) =>
+  (order.status === "CONFIRMED" && (order.paymentMethod === "COD" || !order.totalPaise)) || (order.status === "PENDING_PAYMENT" && !order.paymentRef);
 
 /** The caller has checked that the order is theirs. */
 export async function cancelOwnOrder(storeId: string, orderId: string) {

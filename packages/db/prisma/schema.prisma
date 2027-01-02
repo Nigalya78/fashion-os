@@ -95,7 +95,7 @@ model Store {
   theme         Json        @default("{}")
   themeDraft    Json        @default("{}")
   shipping      Json        @default("{}")
-  /// Cash on delivery on or off, and the UPI ID shoppers pay to.
+  /// Cash on delivery on or off, the UPI ID shoppers pay to, and the Razorpay key ID when connected.
   payment       Json        @default("{}")
   profile       Json        @default("{}")
   /// Banners, announcement and sections of the shop's home page.
@@ -473,8 +473,11 @@ model Order {
   shippingAddress Json
   /// The UPI reference number the shopper gave after paying.
   paymentRef      String        @default("")
-  /// When the seller said the money arrived. Never set for cash on delivery.
+  /// When the money arrived: from Razorpay, or from the seller for UPI. Never set for cash on delivery.
   paidAt          DateTime?
+  /// Sent back through Razorpay. The reference is there once it is done.
+  refundPaise     Int           @default(0)
+  refundRef       String        @default("")
   /// Set only when the order was placed or claimed while signed in.
   accountId       String?
   courier         String        @default("")

@@ -35,7 +35,8 @@ export function CheckoutTotals() {
 
 const payWords: Record<PaymentChoice, { title: string; text: string }> = {
   COD: { title: "Cash on delivery", text: "Pay in cash when your order arrives." },
-  UPI: { title: "Pay by UPI", text: "Any UPI app. The shop's UPI ID is shown after you order, and it packs your order once the payment arrives." },
+  RAZORPAY: { title: "Pay online", text: "UPI, card or net banking. Your order is confirmed at once." },
+  UPI: { title: "Pay to the shop's UPI ID", text: "Any UPI app. The shop's UPI ID is shown after you order, and it packs your order once the payment arrives." },
 };
 
 const noDelivery = "This shop does not deliver to that pincode";
@@ -96,7 +97,7 @@ export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, sign
     const response = await fetch("/checkout/place", { method: "POST", body: data }).catch(() => null);
     // A full page load, so the cart count and confirmation are fresh.
     const body = await response?.json().catch(() => null);
-    if (response?.ok) return window.location.assign(body?.kept ? "/order/placed?kept=1" : "/order/placed");
+    if (response?.ok) return window.location.assign(body?.pay ? "/order/online" : body?.kept ? "/order/placed?kept=1" : "/order/placed");
     setBusy(false);
     if (body?.fields) {
       // The shop may have changed where it delivers since this page was opened.
@@ -136,7 +137,7 @@ export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, sign
       </fieldset>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="shop-button w-full sm:col-span-2">
-        {busy ? "Placing order…" : quote.paise === null ? "Place order" : `Place order, pay ${formatPaise(totalPaise)} ${payment === "UPI" ? "by UPI" : "on delivery"}`}
+        {busy ? "Placing order…" : quote.paise === null ? "Place order" : `Place order, pay ${formatPaise(totalPaise)} ${payment === "UPI" ? "by UPI" : payment === "RAZORPAY" ? "online" : "on delivery"}`}
       </button>
     </form>
   );

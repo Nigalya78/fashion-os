@@ -128,7 +128,7 @@ export const variantCount = (variants: { colour: string; extra: string }[]) =>
 
 // ---------- payment ----------
 
-export const paymentMethods = ["COD", "UPI"] as const;
+export const paymentMethods = ["COD", "RAZORPAY", "UPI"] as const;
 export type PaymentChoice = (typeof paymentMethods)[number];
 
 /** A UPI ID, like name@bank. */
@@ -138,25 +138,29 @@ const paymentSchema = z.object({
   cod: z.boolean().catch(true),
   upiId: z.string().regex(upiPattern).catch(""),
   upiName: z.string().max(60).catch(""),
+  /** The public key ID, when the shop has connected Razorpay. */
+  razorpay: z.string().regex(/^rzp_(test|live)_\w+$/).catch(""),
 });
 export type PaymentSettings = z.infer<typeof paymentSchema>;
 
 /** A shop that has not chosen takes cash on delivery. */
 export function parsePayment(value: unknown): PaymentSettings {
   const settings = paymentSchema.parse(value && typeof value === "object" ? value : {});
-  return settings.cod || settings.upiId ? settings : { ...settings, cod: true };
+  return settings.cod || settings.upiId || settings.razorpay ? settings : { ...settings, cod: true };
 }
 
 /** What a shopper can choose, the usual one first. */
 export function paymentChoices(value: unknown): PaymentChoice[] {
-  const { cod, upiId } = parsePayment(value);
-  return [...(cod ? ["COD" as const] : []), ...(upiId ? ["UPI" as const] : [])];
+  const { cod, upiId, razorpay } = parsePayment(value);
+  return [...(cod ? ["COD" as const] : []), ...(razorpay ? ["RAZORPAY" as const] : []), ...(upiId ? ["UPI" as const] : [])];
 }
 
 /** How the shop takes payment, as a short title and a line under it. */
 export function paymentWords(value: unknown) {
   const choices = paymentChoices(value);
-  if (choices.length > 1) return { title: "Cash on delivery or UPI", text: "Pay the way you like" };
+  const online = choices.includes("RAZORPAY");
+  if (choices.includes("COD") && choices.length > 1) return { title: `Cash on delivery or ${online ? "online" : "UPI"}`, text: "Pay the way you like" };
+  if (online) return { title: "Pay online", text: "UPI, cards and net banking" };
   return choices[0] === "UPI" ? { title: "Pay by UPI", text: "With any UPI app" } : { title: "Cash on delivery", text: "Pay when it arrives" };
 }
 

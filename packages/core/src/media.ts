@@ -16,9 +16,16 @@ function r2() {
   if (!account || !accessKeyId || !secretAccessKey || !bucket) return null;
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   return async (method: "PUT" | "DELETE", key: string, body?: Uint8Array<ArrayBuffer>, headers?: Record<string, string>) => {
-    const signed = await client.sign(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`, { method, body, headers });
-    // Sent as plain bytes, not as the signed request: inside Next.js that goes out as a stream with no length, which R2 refuses.
-    const response = await fetch(signed.url, { method, headers: signed.headers, body, cache: "no-store" });
+    let response: Response;
+    // A busy moment there should not fail a seller's upload, or leave a deleted photo behind.
+    for (let attempt = 1; ; attempt++) {
+      const signed = await client.sign(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`, { method, body, headers });
+      // Sent as plain bytes, not as the signed request: inside Next.js that goes out as a stream with no length, which R2 refuses.
+      response = await fetch(signed.url, { method, headers: signed.headers, body, cache: "no-store" });
+      if (attempt === 3 || !(response.status === 429 || response.status >= 500)) break;
+      await response.body?.cancel();
+      await new Promise((done) => setTimeout(done, 250 * 2 ** attempt));
+    }
     if (!response.ok) throw new Error(`Photo storage answered ${response.status}`);
   };
 }

@@ -1,9 +1,11 @@
-import { addMonths, billingReady, can, feeFor, feeState, formatPaise, getLimits, hasOpenPlanPayment, listPacks, listPlanPayments, monthlyPrice, PAY_MONTHS, showMb, upgradeFee, type PlanSource } from "@fashionos/core";
+import { addMonths, billingReady, can, feeFor, feeState, formatPaise, getLimits, hasOpenPlanPayment, listPacks, listPlanPayments, monthlyPrice, PAY_MONTHS, planUsage, showMb, type PlanSource } from "@fashionos/core";
 import { Badge, buttonClasses, Card, PageHeader, Table } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { date } from "@/lib/format";
 import { getAnyMembership } from "@/lib/shop";
+import { UpgradeCard } from "@/components/upgrade-card";
+import { UsageBars } from "@/components/usage";
 import { at } from "@/lib/base-path";
 
 const states = { new: ["neutral", "Not paid yet"], paid: ["green", "Paid"], soon: ["amber", "Ends soon"], late: ["red", "Payment due"] } as const;
@@ -13,7 +15,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
   const membership = await getAnyMembership(user.id, (await params).storeSlug);
   if (!membership || membership.role !== "OWNER") notFound();
   const { store } = membership;
-  const [payments, { paid }, open, packs] = await Promise.all([listPlanPayments(store.id), searchParams, hasOpenPlanPayment(store.id), listPacks(store)]);
+  const [payments, { paid }, open, packs, usage] = await Promise.all([listPlanPayments(store.id), searchParams, hasOpenPlanPayment(store.id), listPacks(store), planUsage(store)]);
   const [tone, label] = states[feeState(store.paidUntil)];
   const now = new Date();
   const start = store.paidUntil && store.paidUntil > now ? store.paidUntil : now;
@@ -35,23 +37,23 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
             <Badge tone={tone}>{label}</Badge>
           </div>
           {store.paidUntil && <p className="mt-2 text-sm">{running ? "Paid until" : "The time you paid for ended on"} <strong>{date(store.paidUntil)}</strong>.</p>}
-          <p className="mt-2 text-sm text-stone-500">{holds(store).join(" · ")}</p>
+          <div className="mt-5 border-t border-stone-100 pt-5"><UsageBars usage={usage} /></div>
         </Card>
       )}
+      <span id="packs" className="!my-0 block scroll-mt-20" />
+      {billingReady() && packs.map(({ plan, upgrade }) => upgrade && store.paidUntil && (
+        <UpgradeCard key={plan.id} from={store} to={plan} offer={upgrade} paidUntil={store.paidUntil} payHref={at(`/${store.slug}/plan/pay?choice=${plan.code}-0`)} />
+      ))}
       {billingReady() ? (
         <form action={at(`/${store.slug}/plan/pay`)} method="get" className="max-w-2xl space-y-4">
           <p className="text-sm text-stone-600">You pay ahead, and nothing is taken by itself. Pay for a year and two months are free.</p>
-          {packs.map(({ plan, upgrade, as }, at) => (
-            <Card key={plan.id} title={upgrade ? `Move up to ${plan.name}` : running ? `More time on ${plan.name}` : plan.name} description={upgrade || !running ? holds(as).join(" · ") : undefined}>
+          {packs.filter((p) => !p.upgrade).map(({ plan, as }, at) => (
+            <Card key={plan.id} title={running ? `More time on ${plan.name}` : plan.name} description={!running ? holds(as).join(" · ") : undefined}>
               <div className="grid gap-3 sm:grid-cols-2">
-                {(upgrade ? [0] : PAY_MONTHS).map((months, i) => (
+                {PAY_MONTHS.map((months, i) => (
                   <label key={months} className="flex cursor-pointer gap-3 rounded-lg border border-stone-300 p-4 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                     <input type="radio" name="choice" value={`${plan.code}-${months}`} defaultChecked={at === 0 && i === 0} className="mt-0.5 h-4 w-4 flex-none accent-brand-600" />
-                    {months === 0 ? (
-                      <span><span className="block font-semibold">{formatPaise(upgradeFee(store, plan, now))} now</span><span className="block text-stone-500">The difference until {date(start)}. Then {formatPaise(plan.pricePaise)} a month.</span></span>
-                    ) : (
-                      <span><span className="block font-semibold">{months === 1 ? "Monthly" : "Yearly"}, {formatPaise(feeFor(as, months, now))}</span><span className="block text-stone-500">Until {date(addMonths(start, months))}</span></span>
-                    )}
+                      <span><span className="block font-semibold">{months === 1 ? "Monthly" : "Yearly"}, {formatPaise(feeFor(as, months, now))}</span><span className="block text-stone-600">Until {date(addMonths(start, months))}</span></span>
                   </label>
                 ))}
               </div>

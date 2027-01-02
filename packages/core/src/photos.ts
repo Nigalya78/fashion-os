@@ -16,7 +16,7 @@ export async function photoMbUsed(storeId: string): Promise<number> {
 export async function savePhoto(shop: PlanSource & { id: string }, input: Uint8Array): Promise<string> {
   const { photoMb } = getLimits(shop);
   if (photoMb !== -1 && (await photoMbUsed(shop.id)) >= photoMb) {
-    throw new ImageError(`Your ${showMb(photoMb)} for photos is full. Remove photos you no longer need, or ask us for more room.`);
+    throw new ImageError(`Your ${showMb(photoMb)} for photos is full. Remove photos you no longer need, or move to a bigger pack under Your plan.`);
   }
   const { key, bytes } = await saveImage(shop.id, input);
   try {

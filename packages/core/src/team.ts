@@ -42,7 +42,7 @@ export async function createInvite(userId: string, storeSlug: string, role: unkn
     const used = (await tx.membership.count({ where: { storeId: store.id, role: { not: "OWNER" } } }))
       + (await tx.invite.count({ where: { storeId: store.id } }));
     if (limit !== -1 && used >= limit) {
-      throw new TeamError(`Your plan allows ${limit} staff ${limit === 1 ? "login" : "logins"}. Remove one first.`);
+      throw new TeamError(`Your plan allows ${limit} staff ${limit === 1 ? "login" : "logins"}. Remove one, or move to a bigger pack under Your plan.`);
     }
     await tx.invite.create({
       data: { storeId: store.id, role, tokenHash: hash(token), expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000) },

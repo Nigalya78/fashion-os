@@ -195,7 +195,7 @@ async function addCategory(tx: Tx, shop: Shop, name: string, details: z.infer<ty
   await assertNewName(tx, name);
   const count = await tx.category.count();
   if (!hasRoom(shop, "categories", count)) {
-    throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories`, "name");
+    throw new CatalogueError(`Your plan allows ${getLimits(shop).categories} categories. Remove one, or move to a bigger pack under Your plan.`, "name");
   }
   const slug = await freeSlug((where) => tx.category.findMany({ where, select: { slug: true } }), slugify(name));
   const last = await tx.category.aggregate({ _max: { position: true } });
@@ -276,7 +276,7 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
 async function assertRoomForProduct(tx: Tx, shop: Shop) {
   const max = getLimits(shop).products;
   if (max !== -1 && (await tx.product.count({ where: { status: { not: "ARCHIVED" } } })) >= max) {
-    throw new CatalogueError(`Your plan allows ${max} products. Archive one or upgrade.`);
+    throw new CatalogueError(`Your plan allows ${max} products. Archive one, or move to a bigger pack under Your plan.`);
   }
 }
 

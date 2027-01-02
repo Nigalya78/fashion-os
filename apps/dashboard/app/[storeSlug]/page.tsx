@@ -1,22 +1,13 @@
-import { monthlyPrice, formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, photoMbUsed, showMb, variantLabel } from "@fashionos/core";
+import { monthlyPrice, formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, planUsage, variantLabel } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
 import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { UsageBars } from "@/components/usage";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { OrdersTable } from "@/components/orders-table";
 import { requireUser } from "@/lib/auth";
 import { getMembership, shopUrl } from "@/lib/shop";
-
-/** How much of something the plan allows is taken. Amber when nearly full. */
-const Used = ({ part, text }: { part: number; text: string }) => (
-  <div>
-    <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-      <div className={`h-full rounded-full ${part >= 0.9 ? "bg-amber-500" : "bg-brand-500"}`} style={{ width: `${Math.min(100, part * 100)}%` }} />
-    </div>
-    <p className="mt-1.5 text-xs text-stone-500">{text}{part >= 0.9 && ". Nearly full."}</p>
-  </div>
-);
 
 export default async function StoreOverview({ params }: { params: Promise<{ storeSlug: string }> }) {
   const user = await requireUser();
@@ -24,7 +15,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
   if (!membership) notFound();
   const { store } = membership;
 
-  const [[products, newOrders, sales], { orders }, low, photoMb] = await Promise.all([
+  const [[products, newOrders, sales], { orders }, low, usage] = await Promise.all([
     withStore(store.id, async (tx) => [
       await tx.product.count({ where: { status: { not: "ARCHIVED" } } }),
       await tx.order.count({ where: { status: "CONFIRMED" } }),
@@ -40,7 +31,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     ] as const),
     listOrders(store.id, undefined, 5),
     lowStock(store.id),
-    photoMbUsed(store.id),
+    planUsage(store),
   ]);
   const limits = getLimits(store);
   const url = shopUrl(store.slug, store.domain);
@@ -121,10 +112,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
           <p className="font-semibold">{store.plan.name}</p>
           <p className="text-sm text-stone-500">{formatPaise(monthlyPrice(store))} a month · {limits.staffLogins === -1 ? "Unlimited staff logins" : `${limits.staffLogins} staff ${limits.staffLogins === 1 ? "login" : "logins"}`}</p>
         </div>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          {limits.products > 0 && <Used part={products / limits.products} text={`${products} of ${limits.products} products used`} />}
-          {limits.photoMb > 0 && <Used part={photoMb / limits.photoMb} text={`${showMb(photoMb)} of ${showMb(limits.photoMb)} for photos used`} />}
-        </div>
+        <div className="mt-4"><UsageBars usage={usage} /></div>
         <p className="mt-3 text-sm text-stone-500">Up to {limits.categories} categories, and {limits.variantsPerProduct} sizes and colours per product.</p>
       </Card>
     </>

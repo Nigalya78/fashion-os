@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addMonths, addPlanMonths, feeFor, feeState, listPlanPayments, remindAboutFees, settlePlanPayments, startPlanPayment, upgradeFee } from "../src/billing";
+import { addMonths, addPlanMonths, feeFor, feeState, listPlanPayments, remindAboutFees, settlePlanPayments, startPlanPayment, upgradeOffer } from "../src/billing";
 import { createStore } from "../src/stores";
 
 interface Pay { id: string; amount: number; currency: string; status: string }
@@ -151,36 +151,50 @@ describe("moving up", () => {
   const plan = { pricePaise: 499_00 };
   const growth = { pricePaise: 999_00 };
   const now = new Date("2027-01-10T00:00:00Z");
-  const left = (days: number) => upgradeFee({ plan, planOverrides: {}, paidUntil: new Date(now.getTime() + days * DAY) }, growth, now);
+  const left = (days: number) => upgradeOffer({ plan, planOverrides: {}, paidUntil: new Date(now.getTime() + days * DAY) }, growth, now);
+  const inDays = (days: number) => new Date(now.getTime() + days * DAY);
 
-  it("costs the difference for the time left, and no more than yearly buyers pay", () => {
-    expect(left(365 / 12)).toBe(500_00);
-    expect(left(365 / 24)).toBe(250_00);
-    expect(left(365)).toBe(5000_00);
-    expect(left(360)).toBe(5000_00);
-    expect(left(0.001)).toBe(100);
-    expect(left(-1)).toBe(0);
+  it("costs the difference in the last month, and starts a new one", () => {
+    const month = addMonths(now, 1);
+    for (const days of [0.001, 15, 31]) expect(left(days)).toEqual({ amountPaise: 500_00, until: month, newMonth: true });
+    expect(left(-1)).toBeNull();
+    // A locked price is what they really paid.
+    expect(upgradeOffer({ plan, planOverrides: { lockedPricePaise: 399_00, lockedUntil: "2028-01-01T00:00:00Z" }, paidUntil: inDays(5) }, growth, now)?.amountPaise).toBe(600_00);
   });
 
-  it("changes the pack at once and keeps the time", async () => {
+  it("costs the difference for more time than that, and keeps the date", () => {
+    expect(left(31.5)).toEqual({ amountPaise: 517_00, until: inDays(31.5), newMonth: false });
+    expect(left(365)?.amountPaise).toBe(5000_00);
+    expect(left(360)?.amountPaise).toBe(5000_00);
+  });
+
+  it("changes the pack at once, with a new month from that day", async () => {
     const code = async () => (await admin.store.findUniqueOrThrow({ where: { id: storeId }, include: { plan: true } })).plan.code;
     const end = new Date(Date.now() + 20 * DAY);
     await set(end);
     const older = await startPlanPayment(slug, slug, "starter", 1);
     const up = await startPlanPayment(slug, slug, "growth", 0);
-    expect(up.amountPaise).toBeLessThan(500_00);
+    expect(up.amountPaise).toBe(500_00);
     pay(up.providerOrderId);
     await settlePlanPayments(storeId);
-    expect([await code(), await until()]).toEqual(["growth", end]);
+    expect(await code()).toBe("growth");
+    const renewed = (await until())!;
+    expect(Math.abs(renewed.getTime() - addMonths(new Date(), 1).getTime())).toBeLessThan(60_000);
     // Begun before moving up, paid after: more time, same pack.
     pay(older.providerOrderId);
     await settlePlanPayments(storeId);
-    expect([await code(), await until()]).toEqual(["growth", addMonths(end, 1)]);
+    expect([await code(), await until()]).toEqual(["growth", addMonths(renewed, 1)]);
     // Smaller again only once the paid time is over.
     await expect(startPlanPayment(slug, slug, "starter", 1)).rejects.toThrow("Choose a pack");
     await set(new Date(Date.now() - DAY));
     pay((await startPlanPayment(slug, slug, "starter", 1)).providerOrderId);
     await settlePlanPayments(storeId);
     expect(await code()).toBe("starter");
+    // More than a month left: the date stays.
+    const far = new Date(Date.now() + 90 * DAY);
+    await set(far);
+    pay((await startPlanPayment(slug, slug, "growth", 0)).providerOrderId);
+    await settlePlanPayments(storeId);
+    expect([await code(), await until()]).toEqual(["growth", far]);
   });
 });

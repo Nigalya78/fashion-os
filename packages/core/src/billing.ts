@@ -52,13 +52,21 @@ export function feeFor(store: Priced, months: number, now = new Date()): number 
   return months === 12 ? forYear(total) : total;
 }
 
-/** Moving up now: the difference for the time already paid, with a year's discount for each whole year. */
-export function upgradeFee(store: Priced, to: { pricePaise: number }, now = new Date()): number {
+export interface Upgrade { amountPaise: number; until: Date; /** A new month starts on the day of moving up. */ newMonth: boolean }
+
+/**
+ * Moving up now. In the last paid month it costs the difference between the two packs, and a full new month starts at once.
+ * With more time left than that, it costs the difference for that time, with a year's discount for each whole year, and the date stays.
+ */
+export function upgradeOffer(store: Priced, to: { pricePaise: number }, now = new Date()): Upgrade | null {
   const more = to.pricePaise - monthlyPrice(store, now);
-  if (!store.paidUntil || store.paidUntil <= now || more <= 0) return 0;
+  if (!store.paidUntil || store.paidUntil <= now || more <= 0) return null;
+  const month = addMonths(now, 1);
+  if (store.paidUntil <= month) return { amountPaise: more, until: month, newMonth: true };
   const months = (store.paidUntil.getTime() - now.getTime()) / (DAY * 365) * 12;
   const paidFor = Math.floor(months / 12) * YEAR_COSTS + Math.min(YEAR_COSTS, months % 12);
-  return Math.max(100, Math.floor((more * paidFor) / 100) * 100);
+  // Never less than a month's difference, which is what somebody with less time left pays.
+  return { amountPaise: Math.max(more, Math.floor((more * paidFor) / 100) * 100), until: store.paidUntil, newMonth: false };
 }
 
 /** The packs a shop can choose from now, smallest first. While there is paid time left, only its own and bigger ones. */
@@ -70,7 +78,7 @@ export async function listPacks(store: Priced & PlanSource & { planId: string },
     // An old pack that is no longer offered can be left, but not chosen.
     .filter((p) => p.isPublic || (running && p.id === mine.id) || plans.every((x) => !x.isPublic))
     .filter((p) => !running || p.id === mine.id || p.pricePaise > mine.pricePaise)
-    .map((plan) => ({ plan, upgrade: running && plan.id !== mine.id, as: plan.id === mine.id ? store : { ...store, plan, planOverrides: {} } }));
+    .map((plan) => ({ plan, upgrade: running && plan.id !== mine.id ? upgradeOffer(store, plan, now) : null, as: plan.id === mine.id ? store : { ...store, plan, planOverrides: {} } }));
 }
 
 export type FeeState = "new" | "paid" | "soon" | "late";
@@ -96,7 +104,7 @@ export async function startPlanPayment(userId: string, storeSlug: string, code: 
   const months = pack?.upgrade ? [0].find((m) => m === wanted) : PAY_MONTHS.find((m) => m === wanted);
   if (!pack || months === undefined) throw new OrderError("Choose a pack, and monthly or yearly");
   const planId = pack.plan.id;
-  const amountPaise = pack.upgrade ? upgradeFee(store, pack.plan) : feeFor(pack.as, months);
+  const amountPaise = pack.upgrade ? pack.upgrade.amountPaise : feeFor(pack.as, months);
   if (!amountPaise) throw new OrderError("Your plan is free, so there is nothing to pay");
   const open = await getDb().planPayment.findFirst({
     where: { storeId: store.id, status: "CREATED", planId, months, amountPaise, providerOrderId: { not: null }, createdAt: { gt: new Date(Date.now() - DAY) } },
@@ -122,10 +130,11 @@ async function extend(tx: Prisma.TransactionClient, storeId: string, months: num
   // A locked price belonged to the old pack. Extra room given by staff stays.
   const { lockedPricePaise: _, lockedUntil: __, ...room } = (planOverrides ?? {}) as Record<string, Prisma.InputJsonValue>;
   const fromDate = startOf(paidUntil, now);
-  // Moving up changes the pack, not the time.
-  const untilDate = months ? addMonths(fromDate, months) : (paidUntil ?? now);
+  // Moving up starts a new month, unless more than that is paid already.
+  const month = addMonths(now, 1);
+  const untilDate = months ? addMonths(fromDate, months) : paidUntil && paidUntil > month ? paidUntil : month;
   await tx.store.update({ where: { id: storeId }, data: { paidUntil: untilDate, ...(moves && { planId: to.id, planOverrides: room }), ...(opensOnPayment && { status: "ACTIVE", opensOnPayment: false }) } });
-  return { fromDate, untilDate };
+  return { fromDate: months ? fromDate : now, untilDate };
 }
 
 /** Asks Razorpay about a shop's unfinished payments, or everybody's. Safe to repeat. Returns how many turned out paid. */

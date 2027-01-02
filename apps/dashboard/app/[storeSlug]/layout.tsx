@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
 import { PlatformNotice } from "@/components/platform-notice";
+import { UsageNotice } from "@/components/usage";
 import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
 import { date } from "@/lib/format";
@@ -84,6 +85,7 @@ export default async function StoreLayout({ params, children }: Props) {
               <Link href={`/${store.slug}/plan`} className="inline-block py-1 font-semibold underline underline-offset-4">Pay now</Link>
             </p>
           )}
+          {role === "OWNER" && <Suspense><UsageNotice store={store} /></Suspense>}
           {children}
         </div>
       </main>

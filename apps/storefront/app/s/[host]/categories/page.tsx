@@ -32,7 +32,7 @@ export default async function Categories({ params }: { params: Promise<{ host: s
                     : <Garment names={[c.name]} seed={c.id} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-105" />}
                 </span>
                 <span className="shop-heading mt-3 block break-words text-lg font-semibold group-hover:text-[var(--shop-primary)]">{c.name}</span>
-                <span className="block text-sm opacity-60">{c._count.products} {c._count.products === 1 ? "piece" : "pieces"}</span>
+                <span className="block text-sm opacity-75">{c._count.products} {c._count.products === 1 ? "piece" : "pieces"}</span>
               </Link>
             </li>
           ))}

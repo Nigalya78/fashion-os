@@ -49,7 +49,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
         <ol aria-label="Progress" className="mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">
           {steps.map(([status, label], i) => (
             <li key={status} aria-current={i === reached ? "step" : undefined}
-              className={`border-t-4 pt-2 ${i <= reached ? "border-[var(--shop-primary)]" : "border-current/15 opacity-50"}`}>{label}</li>
+              className={`border-t-4 pt-2 ${i <= reached ? "border-[var(--shop-primary)]" : "border-current/15 opacity-75"}`}>{label}</li>
           ))}
         </ol>
       )}

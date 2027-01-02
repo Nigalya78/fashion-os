@@ -43,7 +43,7 @@
 
   /* Modern: quiet and editorial, so the photos do the talking. */
   [data-template="modern"] .shop-head { padding-bottom: 0.875rem; border-bottom: 1px solid color-mix(in srgb, var(--shop-text) 14%, transparent); }
-  [data-template="modern"] .shop-head .shop-eyebrow { color: inherit; opacity: 0.55; font-weight: 500; }
+  [data-template="modern"] .shop-head .shop-eyebrow { color: inherit; opacity: 0.75; font-weight: 500; }
   [data-template="modern"] .shop-head .shop-eyebrow::before { display: none; }
   [data-template="modern"] .shop-head-link { color: inherit; text-decoration: underline; text-underline-offset: 6px; }
   [data-template="modern"] .shop-title { margin-top: 0.25rem; font-weight: 500; font-size: clamp(1.75rem, 4vw, 2.75rem); }

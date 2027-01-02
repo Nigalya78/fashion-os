@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { AccountForms } from "@/components/account-forms";
 import { orderState } from "@/components/order-view";
-import { PostForm } from "@/components/post-form";
+import { SavedAddress } from "@/components/saved-address";
 import { readCart } from "@/lib/cart";
 import { getShopper, readDetails, readWishlist } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
@@ -113,14 +113,7 @@ export default async function Account({ params, searchParams }: Props) {
       </section>
       <section aria-labelledby="address" className="shop-panel text-stone-900">
         <h2 id="address" className="mb-4 font-semibold">Delivery address</h2>
-        <PostForm key={JSON.stringify(address)} action="/account/address" submit="Save address" className="grid gap-4 sm:grid-cols-2" fields={[
-          { name: "name", label: "Full name", value: address.name ?? shopper.name, autoComplete: "name", maxLength: 80 },
-          { name: "phone", label: "Mobile number", type: "tel", value: address.phone ?? shopper.phone, inputMode: "numeric", autoComplete: "tel", maxLength: 16 },
-          { name: "address", label: "House, street and area", value: address.address, autoComplete: "street-address", maxLength: 300, wide: true },
-          { name: "city", label: "City or town", value: address.city, autoComplete: "address-level2", maxLength: 80 },
-          { name: "state", label: "State", value: address.state ?? "Tamil Nadu", autoComplete: "address-level1", maxLength: 60 },
-          { name: "pincode", label: "Pincode", value: address.pincode, inputMode: "numeric", autoComplete: "postal-code", maxLength: 6 },
-        ]} />
+        <SavedAddress saved={address} suggested={{ ...details, name: shopper.name, phone: shopper.phone }} />
       </section>
     </div>
   );

@@ -8,6 +8,8 @@ generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
   importFileExtension = ""
+  // Related rows come in one joined query, not one trip to the database per table.
+  previewFeatures     = ["relationJoins"]
 }
 
 datasource db {

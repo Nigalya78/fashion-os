@@ -3,7 +3,8 @@ import { parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { PageProgress } from "@/components/page-progress";
 import { ShopFooter } from "@/components/shop-footer";
 import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
@@ -51,6 +52,7 @@ export default async function ShopLayout({ params, children }: Props) {
 
   return (
     <div id="top" style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
+      <Suspense><PageProgress /></Suspense>
       {!paused && (
         <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
           {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · Cash on delivery`}

@@ -36,7 +36,14 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
     const response = await fetch(action, { method: "POST", body: sent }).catch(() => null);
     const answer = await response?.json().catch(() => null);
     // A full page load, so everything on it is fresh.
-    if (response?.ok && answer?.next) return window.location.assign(answer.next);
+    if (response?.ok && answer?.next) {
+      const next = new URL(answer.next, window.location.href);
+      const here = next.pathname === window.location.pathname && next.search === window.location.search;
+      window.location.assign(next);
+      // To a place on this same page, the browser only scrolls.
+      if (here && next.hash) window.location.reload();
+      return;
+    }
     setBusy(false);
     if (response?.ok && onSaved) return onSaved(sent);
     if (response?.ok) {

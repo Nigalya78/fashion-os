@@ -52,7 +52,8 @@ export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOpti
         await getDb().session.deleteMany({ where: { userId: after.user.id, id: { not: after.session.id } } });
       }),
     },
-    advanced: { cookiePrefix: `fashionos-${app}` },
+    // Joins: the session and its user in one query, as this runs on every dashboard page and save.
+    advanced: { cookiePrefix: `fashionos-${app}`, database: { joins: true } },
     // On in both apps: they share accounts, so neither may skip the second step.
     plugins: [twoFactor({ issuer: "FashionOS" }), ...plugins],
   });

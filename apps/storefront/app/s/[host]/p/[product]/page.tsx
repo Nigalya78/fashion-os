@@ -39,15 +39,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { store, product } = await load(params);
   const profile = parseProfile(store.profile);
-  const [saved, similar, rated] = await Promise.all([
+  const [saved, similar, rated, viewed] = await Promise.all([
     readWishlist(),
     getProductPage(store.id, product.category?.isVisible ? product.category.slug : undefined),
     productReviews(store.id, product.id),
+    readSeen().then((ids) => listProductsByIds(store.id, ids.filter((id) => id !== product.id))),
   ]);
   const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
   // Not what is on the page already.
-  const shown = new Set([product.id, ...related.map((p) => p.id)]);
-  const seen = (await listProductsByIds(store.id, (await readSeen()).filter((id) => !shown.has(id)))).slice(0, 4);
+  const shown = new Set(related.map((p) => p.id));
+  const seen = viewed.filter((p) => !shown.has(p.id)).slice(0, 4);
   const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));

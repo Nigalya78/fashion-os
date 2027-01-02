@@ -9,6 +9,6 @@ export async function POST(request: Request) {
     const shopper = await getShopper(store.id);
     if (!shopper) throw new ShopperError("Please sign in again");
     await saveShopperAddress(store.id, shopper.id, Object.fromEntries(form));
-    return { next: "/account#address" };
+    return {};
   });
 }

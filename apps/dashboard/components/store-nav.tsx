@@ -6,7 +6,7 @@ import {
 } from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Suspense, use, useState, type ReactNode } from "react";
 
 const items = [
   { path: "", label: "Overview", Icon: HomeIcon },
@@ -27,7 +27,12 @@ const items = [
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
 /** What is waiting, shown beside the menu item. */
-type Waiting = Record<string, number>;
+type Waiting = Promise<Record<string, number>>;
+
+function Count({ waiting, name }: { waiting: Waiting; name: string }) {
+  const count = use(waiting)[name];
+  return count ? <span className="ml-auto rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">{count}<span className="sr-only"> waiting</span></span> : null;
+}
 
 const row = "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium";
 const tone = (active: boolean) => (active ? "bg-brand-50 text-brand-700" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900");
@@ -55,7 +60,7 @@ function Groups({ links, shopUrl, waiting, grid = "", tall = "" }: {
           {links.filter((l) => !!l.website === website).map(({ href, label, Icon, active, count }) => (
             <Link key={label} href={href} aria-current={active ? "page" : undefined} className={`${row} ${tall} ${tone(active)}`}>
               <Icon /> {label}
-              {count && waiting[count] ? <span className="ml-auto rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">{waiting[count]}<span className="sr-only"> waiting</span></span> : null}
+              {count && <Suspense><Count waiting={waiting} name={count} /></Suspense>}
             </Link>
           ))}
           {website && (

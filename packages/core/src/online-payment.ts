@@ -156,6 +156,13 @@ export async function findPaid(keys: RazorpayKeys, providerOrderId: string, amou
   return { paid: paid?.status === "captured" ? paid : undefined, trying: items.some((p) => p.status === "created") };
 }
 
+/** Sends a whole payment back. Safe to repeat: what went back already is not sent twice. */
+export async function sendBack(keys: RazorpayKeys, paymentId: string, amountPaise: number) {
+  const path = `/payments/${encodeURIComponent(paymentId)}`;
+  const { amount_refunded: back = 0 } = await askRazorpay<{ amount_refunded?: number }>(keys, path);
+  if (back < amountPaise) await askRazorpay(keys, `${path}/refund`, { amount: amountPaise - back });
+}
+
 /** Asks Razorpay about an order and records what it says. "trying" means a payment is on its way. Safe to repeat. */
 export async function settleOnlineOrder(storeId: string, orderId: string): Promise<"paid" | "trying" | "unpaid"> {
   const [order, account] = await withStore(storeId, async (tx) => [

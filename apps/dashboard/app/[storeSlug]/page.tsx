@@ -1,6 +1,6 @@
 import { monthlyPrice, formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, planUsage, variantLabel } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
-import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat, Stats } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { UsageBars } from "@/components/usage";
@@ -70,11 +70,11 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Stats>
         <Stat label="Orders to pack" value={newOrders} detail="Ready for you to pack" />
         <Stat label="Order value, last 30 days" value={formatPaise(sales._sum.totalPaise ?? 0)} detail={`${sales._count} ${sales._count === 1 ? "order" : "orders"}, not counting cancelled`} />
         <Stat label="Products" value={products} detail={limits.products === -1 ? "Unlimited on your plan" : `of ${limits.products} on your plan`} />
-      </div>
+      </Stats>
 
       <Card title="Recent orders" flush>
         {orders.length ? (

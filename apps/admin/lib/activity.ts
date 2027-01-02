@@ -15,8 +15,14 @@ export function describe(action: string, data: unknown): string {
     return set.length ? `Extra room: ${set.join(", ")}` : "Limits back to what the plan allows";
   }
   if (action === "store.fee") return `${d.months} ${d.months === 1 ? "month" : "months"} added, ${d.amount}, paid until ${date(new Date(String(d.until)))}. ${d.note}`;
+  if (action === "store.paid_until") return `Paid until ${date(new Date(String(d.until)))}${d.from ? `, was ${date(new Date(String(d.from)))}` : ""}. ${d.reason}`;
+  if (action === "store.fee_back") return `${d.amount} sent back. ${d.reason}`;
+  if (action === "store.owner") return `Owner: ${d.from} to ${d.to}`;
+  if (action === "store.product_held") return `Product taken off sale: ${d.product}. ${d.reason}`;
+  if (action === "store.product_freed") return `Product may be sold again: ${d.product}`;
   if (action === "store.identity") return [d.name && `Name: ${d.oldName} to ${d.name}`, d.slug && `Web address: ${d.oldSlug} to ${d.slug}`].filter(Boolean).join(". ");
   if (action === "store.note") return `Note: ${d.note}`;
+  if (action === "plan.created") return `New plan ${d.plan}: ${d.price} a month${d.offered === false ? ", not offered" : ""}`;
   if (action === "plan.saved") return `Plan ${d.plan} changed: ${d.oldPrice ? `${d.oldPrice} to ` : ""}${d.price} a month${d.offered === false ? ", not offered" : ""}`;
   if (action === "help.answered") return "Answered a question";
   if (action === "settings.support") return "Support contact changed";
@@ -29,6 +35,7 @@ export function describe(action: string, data: unknown): string {
   if (action === "domain.refused") return `Domain not bought: ${d.domain}, ${d.amount} sent back. ${d.reason}`;
   if (action === "settings.domains") return `Selling domains changed: fee ₹${Number(d.domainFeePaise) / 100}, endings ${d.domainEndings || "none"}`;
   if (action === "domain.removed") return `Own domain removed: ${d.domain}`;
+  if (action === "user.corrected") return `Account corrected: ${d.email}${d.to ? ` is now ${d.to}` : ""}${d.name ? `, name ${d.name}` : ""}`;
   if (action === "user.password_link") return `New password link for ${d.email}`;
   if (action === "store.appearance_changed") return "Shop appearance changed";
   if (action === "platform_admin.granted") return d.email ? `Made ${d.email} a platform admin` : "Made a platform admin";

@@ -1,9 +1,10 @@
 import { createClient, disconnectDb, getDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { incomeByMonth, planPaymentsCsv } from "../src/billing";
-import { setPlatformAdmin, signOutPerson, turnOffTwoStep } from "../src/people";
-import { addShopNote, savePlan, setShopIdentity } from "../src/platform";
-import { createStore } from "../src/stores";
+import { correctPerson, setPlatformAdmin, signOutPerson, turnOffTwoStep } from "../src/people";
+import { createProduct, duplicateProduct, updateProduct } from "../src/catalogue";
+import { addShopNote, createPlan, giveShopTo, holdProduct, savePlan, setShopIdentity } from "../src/platform";
+import { createStore, findMembership } from "../src/stores";
 import { answerHelp, askForHelp, countOpenHelp, getPlatformSettings, listShopHelp, saveNotice, saveSupportContact } from "../src/support";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -22,7 +23,7 @@ beforeAll(async () => {
   plan = await admin.plan.create({ data: { code: run, name: "Test plan", pricePaise: 10000, limits: { products: 5, themes: -1, whatsapp: true } } });
 });
 afterAll(async () => {
-  await admin.plan.deleteMany({ where: { code: run } });
+  await admin.plan.deleteMany({ where: { OR: [{ code: run }, { name: { startsWith: run } }] } });
   await admin.platformSettings.deleteMany();
   await admin.$disconnect();
   await disconnectDb();
@@ -106,5 +107,67 @@ describe("platform admin", () => {
     const csv = await planPaymentsCsv();
     expect(csv).toContain("Nila Silks");
     expect(csv).toContain("'=cmd()");
+  });
+
+  it("makes a new plan", async () => {
+    const input = { name: `${run} 2!`, price: "1999", products: "", categories: "", variantsPerProduct: "", staffLogins: "9", photoMb: "" };
+    await expect(createPlan(seller, input)).rejects.toThrow("Only FashionOS staff");
+    await expect(createPlan(staff, { ...input, price: "0" })).rejects.toThrow("price");
+    await createPlan(staff, input);
+    await expect(createPlan(staff, { ...input, name: input.name.toUpperCase() })).rejects.toThrow("Another plan has that name");
+    const made = await admin.plan.findFirstOrThrow({ where: { name: input.name } });
+    expect(made).toMatchObject({ pricePaise: 199900, isPublic: false, limits: { products: -1, staffLogins: 9, fullReports: false } });
+    // The payment page reads the code from its address as letters.
+    expect(made.code).toMatch(/^[a-z]+$/);
+    await expect(getDb().$executeRaw`SELECT admin_create_plan(${seller}, 'x', 'x', 'x', 1, '{}'::jsonb, true)`).rejects.toThrow("only a platform admin");
+  });
+
+  it("takes a product off sale until staff allow it again", async () => {
+    const own = (await findMembership(seller, `${run}-c`))!.store;
+    const product = { title: "Copy bag", description: "", status: "ACTIVE" as const };
+    const { id } = await createProduct(own, product, { sku: "", size: "", colour: "", price: "500", stock: "1" });
+    const row = () => admin.product.findUniqueOrThrow({ where: { id } });
+    await expect(holdProduct(seller, shop, id, "x")).rejects.toThrow("Only FashionOS staff");
+    await expect(holdProduct(staff, shop, id, " ")).rejects.toThrow("Write why");
+    await expect(holdProduct(staff, rival, id, "x")).rejects.toThrow("no longer exists");
+    await holdProduct(staff, shop, id, "The photos belong to another brand");
+    expect(await row()).toMatchObject({ status: "DRAFT", blockedReason: "The photos belong to another brand." });
+    await expect(updateProduct(own, id, product)).rejects.toThrow("took this product off sale: The photos belong to another brand. ");
+    await expect(duplicateProduct(own, id)).rejects.toThrow("off sale");
+    await updateProduct(own, id, { ...product, status: "DRAFT", title: "Own bag" });
+    await expect(admin.product.update({ where: { id }, data: { status: "ACTIVE" } })).rejects.toThrow();
+    await holdProduct(staff, shop, id, null);
+    await updateProduct(own, id, product);
+    expect(await row()).toMatchObject({ status: "ACTIVE", blockedReason: "" });
+  });
+
+  it("corrects a name and an email", async () => {
+    await expect(correctPerson(seller, other, { name: "x", email: "x@example.test" })).rejects.toThrow("Only FashionOS staff");
+    await expect(correctPerson(staff, other, { name: "Other", email: "nope" })).rejects.toThrow("email address");
+    await expect(correctPerson(staff, other, { name: "Other", email: `${seller}@example.test` })).rejects.toThrow("Another account");
+    await expect(correctPerson(staff, other, { name: "Other", email: `${other}@example.test` })).rejects.toThrow("Nothing was changed");
+    const open = () => admin.session.count({ where: { userId: other } });
+    await admin.session.create({ data: { id: `${run}-s3`, token: `${run}-t3`, userId: other, expiresAt: new Date(Date.now() + 60_000) } });
+    await correctPerson(staff, other, { name: "Kavi", email: `${other}@example.test` });
+    expect(await open()).toBe(1);
+    await correctPerson(staff, other, { name: "Kavi", email: ` New-${other}@Example.test ` });
+    expect([await open(), (await admin.user.findUniqueOrThrow({ where: { id: other } })).email]).toEqual([0, `new-${other}@example.test`]);
+    await admin.user.update({ where: { id: other }, data: { isPlatformAdmin: true } });
+    await expect(correctPerson(staff, other, { name: "x", email: "x@example.test" })).rejects.toThrow("themselves");
+    await admin.user.update({ where: { id: other }, data: { isPlatformAdmin: false } });
+  });
+
+  it("gives a shop to another owner", async () => {
+    const buyer = `${run}-buyer`;
+    await admin.user.create({ data: { id: buyer, name: "Buyer", email: `${buyer}@example.test` } });
+    const roles = async () => Object.fromEntries((await admin.membership.findMany({ where: { storeId: shop } })).map((m) => [m.userId, m.role]));
+    await expect(giveShopTo(seller, shop, { email: `${buyer}@example.test`, keep: "on" })).rejects.toThrow("Only FashionOS staff");
+    await expect(giveShopTo(staff, shop, { email: "nobody@example.test", keep: "on" })).rejects.toThrow("sign up first");
+    await expect(giveShopTo(staff, shop, { email: `new-${other}@example.test`, keep: "on" })).rejects.toThrow("already have a shop");
+    await expect(giveShopTo(staff, shop, { email: `${seller}@example.test`, keep: "on" })).rejects.toThrow("own this shop already");
+    await giveShopTo(staff, shop, { email: `${buyer}@example.test`, keep: "on" });
+    expect(await roles()).toEqual({ [seller]: "MANAGER", [buyer]: "OWNER" });
+    await giveShopTo(staff, shop, { email: `${seller}@example.test`, keep: null });
+    expect(await roles()).toEqual({ [seller]: "OWNER" });
   });
 });

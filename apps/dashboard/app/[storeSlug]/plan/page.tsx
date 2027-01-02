@@ -67,7 +67,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
       ) : <p className="max-w-2xl text-sm text-stone-500">FashionOS will tell you how to pay. Your shop stays open.</p>}
       {payments.length > 0 && (
         <Card flush title="What you paid" className="max-w-2xl">
-          <Table head={["Date", "For", "Amount"]}>
+          <Table amounts={2} head={["Date", "For", "Amount"]}>
             {payments.map((p) => (
               <tr key={p.id}>
                 <td className="whitespace-nowrap">{date(p.paidAt!)}</td>

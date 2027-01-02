@@ -1,5 +1,5 @@
 import { allowedRanges, formatPaise, readRange, reportRanges, salesReport } from "@fashionos/core";
-import { buttonClasses, Card, ChartIcon, EmptyState, PageHeader, Stat, Table } from "@fashionos/ui";
+import { buttonClasses, Card, ChartIcon, EmptyState, PageHeader, Stat, Stats, Table } from "@fashionos/ui";
 import { Bars } from "@fashionos/ui/bars";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,11 +36,11 @@ export default async function Reports({ params, searchParams }: { params: Promis
         ))}
         {ranges.length < Object.keys(reportRanges).length && <span className="px-2 text-sm text-stone-500">Longer periods come with a bigger pack.</span>}
       </nav>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Stats>
         <Stat label="Sales" value={formatPaise(report.paise)} detail={compare(report.paise, report.previous.paise, range)} />
         <Stat label="Orders" value={report.orders} detail={compare(report.orders, report.previous.orders, range)} />
         <Stat label="Average order" value={formatPaise(report.orders ? Math.round(report.paise / report.orders) : 0)} detail={`${report.cancelled} ${report.cancelled === 1 ? "order" : "orders"} cancelled`} />
-      </div>
+      </Stats>
       {report.orders === 0 ? (
         <Card flush><EmptyState icon={<ChartIcon />} title="Nothing sold in this period">Choose a longer period, or share your shop to get orders.</EmptyState></Card>
       ) : (

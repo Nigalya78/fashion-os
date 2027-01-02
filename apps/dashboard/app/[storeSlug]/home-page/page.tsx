@@ -42,7 +42,7 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
                   <p className="text-lg font-bold sm:text-2xl">{b.heading}</p>
                   {b.text && <p className="mt-1 text-sm text-stone-600">{b.text}</p>}
                 </div>
-                {banner.imageUrl && <img src={banner.imageUrl} alt="" className="w-2/5 flex-none object-cover sm:h-44" />}
+                {banner.imageUrl && <div className="relative w-2/5 flex-none sm:min-h-44"><img src={banner.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /></div>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Badge tone={tone}>{label}</Badge>

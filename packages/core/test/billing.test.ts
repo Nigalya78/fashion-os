@@ -2,11 +2,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addMonths, addPlanMonths, feeFor, feeState, listPlanPayments, remindAboutFees, settlePlanPayments, startPlanPayment, upgradeOffer } from "../src/billing";
+import { addMonths, addPlanMonths, countRefundsDue, expectedMonthly, feeFor, feeState, listPlanPayments, refundPlanPayment, remindAboutFees, setPaidUntil, settlePlanPayments, shopsCsv, startPlanPayment, upgradeOffer } from "../src/billing";
 import { createStore } from "../src/stores";
 
 interface Pay { id: string; amount: number; currency: string; status: string }
 const orders = new Map<string, { amount: number; items: Pay[] }>();
+const sentBack = new Map<string, number>();
+let refundFails = false;
 const mails: { to: string[]; subject: string; text: string }[] = [];
 let count = 0;
 let server: Server;
@@ -24,6 +26,10 @@ beforeAll(async () => {
     request.on("data", (part) => (text += part)).on("end", () => {
       const send = (body: unknown) => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
       if (request.url === "/emails") return mails.push(JSON.parse(text)), send({});
+      const [, payment, refund] = /^\/v1\/payments\/([^/]+)(\/refund)?$/.exec(request.url!) ?? [];
+      if (payment && refund && refundFails) return response.writeHead(500).end("{}");
+      if (payment && refund) sentBack.set(payment, (sentBack.get(payment) ?? 0) + JSON.parse(text).amount);
+      if (payment) return send({ amount_refunded: sentBack.get(payment) ?? 0 });
       const id = /orders\/([\w-]+)\/payments/.exec(request.url!)?.[1];
       if (id) return send({ items: orders.get(id)?.items ?? [] });
       const made = `order_${slug}${++count}`;
@@ -197,4 +203,57 @@ describe("moving up", () => {
     await settlePlanPayments(storeId);
     expect([await code(), await until()]).toEqual(["growth", far]);
   });
+});
+
+it("sends a payment back once, and takes off the time it paid for", async () => {
+  const staff = `${slug}-a`;
+  const { plan: { code } } = await admin.store.findUniqueOrThrow({ where: { id: storeId }, include: { plan: true } });
+  const begin = new Date(Date.now() + 10 * DAY);
+  await set(begin);
+  const buy = async () => {
+    const { providerOrderId } = await startPlanPayment(slug, slug, code, 1);
+    pay(providerOrderId);
+    await settlePlanPayments(storeId);
+    return admin.planPayment.findFirstOrThrow({ where: { providerOrderId } });
+  };
+  const older = await buy();
+  const newer = await buy();
+  await expect(refundPlanPayment(slug, newer.id, "x")).rejects.toThrow("Only FashionOS staff");
+  await expect(refundPlanPayment(staff, newer.id, " ")).rejects.toThrow("Write why");
+  await expect(refundPlanPayment(staff, older.id, "x")).rejects.toThrow("newest payment first");
+  const due = await countRefundsDue();
+  refundFails = true;
+  await expect(refundPlanPayment(staff, newer.id, "Paid twice")).rejects.toThrow("could not be sent back just now");
+  expect([await until(), await countRefundsDue()]).toEqual([newer.fromDate, due + 1]);
+  refundFails = false;
+  // Pressing it again finishes it.
+  await refundPlanPayment(staff, newer.id, null);
+  await expect(refundPlanPayment(staff, newer.id, "x")).rejects.toThrow("nothing to send back");
+  expect([sentBack.get(newer.providerPaymentId!), await countRefundsDue()]).toEqual([newer.amountPaise, due]);
+  // Razorpay still says it was paid. That must not give the time again.
+  await settlePlanPayments(storeId);
+  expect(await until()).toEqual(newer.fromDate);
+  await refundPlanPayment(staff, older.id, "Closing the shop");
+  expect(await until()).toEqual(begin);
+});
+
+it("corrects the paid date, with a reason", async () => {
+  const staff = `${slug}-a`;
+  const now = Date.parse("2027-01-10T00:00:00Z");
+  await expect(setPaidUntil(slug, storeId, { day: "2027-02-01", reason: "x" }, now)).rejects.toThrow("Only FashionOS staff");
+  await expect(setPaidUntil(staff, storeId, { day: "2027-02-01", reason: "" }, now)).rejects.toThrow("Write why");
+  for (const day of ["", "soon", "2040-01-01", "2027-13-01"]) await expect(setPaidUntil(staff, storeId, { day, reason: "x" }, now)).rejects.toThrow("Choose a day");
+  await setPaidUntil(staff, storeId, { day: "2027-02-01", reason: "Typing mistake" }, now);
+  expect(await until()).toEqual(new Date("2027-02-01T23:59:59+05:30"));
+});
+
+it("adds up what open shops pay, locked prices too", async () => {
+  const before = await expectedMonthly();
+  const { plan } = await admin.store.findUniqueOrThrow({ where: { id: storeId }, include: { plan: true } });
+  const lock = (lockedUntil: string) => admin.store.update({ where: { id: storeId }, data: { planOverrides: { lockedPricePaise: 100, lockedUntil } } });
+  await lock(new Date(Date.now() + DAY).toISOString());
+  expect(await expectedMonthly()).toBe(before - plan.pricePaise + 100);
+  await lock(new Date(Date.now() - DAY).toISOString());
+  expect(await expectedMonthly()).toBe(before);
+  expect(await shopsCsv()).toContain(`Fee shop,${slug},,o,${slug}@example.test`);
 });

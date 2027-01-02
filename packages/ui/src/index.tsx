@@ -114,11 +114,16 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
   );
 }
 
+/** Three or four numbers in a row. Two side by side on a phone, so the page itself is near. */
+export function Stats({ children, four }: { children: ReactNode; four?: boolean }) {
+  return <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${four ? "xl:grid-cols-4" : "max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3"}`}>{children}</div>;
+}
+
 export function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
       <p className="text-sm text-stone-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 tabular-nums">{value}</p>
+      <p className="mt-1 break-words text-xl font-semibold tracking-tight text-stone-900 tabular-nums sm:mt-2 sm:text-2xl">{value}</p>
       {detail && <p className="mt-1 text-xs text-stone-500">{detail}</p>}
     </div>
   );
@@ -129,12 +134,12 @@ export const stackLabels = (labels: unknown[]) =>
   Object.fromEntries(labels.map((label, i) => [`--c${i + 1}`, typeof label === "string" && label ? JSON.stringify(label) : "none"])) as CSSProperties;
 
 /** A table that becomes a list of cards on a phone. Style cells with `th` and `td`. */
-export function Table({ head, children, className = "" }: { head: ReactNode[]; children: ReactNode; className?: string }) {
+export function Table({ head, children, amounts, className = "" }: { head: ReactNode[]; /** Which column holds amounts, counted from 0. Its name sits on the right, over them. */ amounts?: number; children: ReactNode; className?: string }) {
   return (
     <div className="relative overflow-x-auto">
       <table style={stackLabels(["", ...head.slice(1)])} className={`stack-table w-full text-left text-sm [&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:py-3 xl:[&_td]:px-5 xl:[&_th]:px-5 ${className}`}>
         <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
-          <tr>{head.map((h, i) => <th key={i} scope="col" className="font-semibold">{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={i} scope="col" className={`font-semibold ${i === amounts ? "text-right" : ""}`}>{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-stone-100">{children}</tbody>
       </table>

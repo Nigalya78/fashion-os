@@ -83,6 +83,7 @@ describe("catalogue", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 
     const { products } = await listProducts(shop.id);
+    expect((await listProducts(shop.id, { withPhoto: true })).products.map((p) => p.id)).toEqual(products.filter((p) => p.images.length).map((p) => p.id));
     const spare = products[0]!;
     await updateProduct(limited, spare.id, { title: spare.title, status: "ARCHIVED" });
     await createProduct(limited, { title: "Five" }, item("L3"));

@@ -59,7 +59,9 @@ enum PaymentMethod {
 enum PaymentStatus {
   CREATED
   PAID
+  /// For a plan payment: the money is to go back, and has not yet.
   FAILED
+  REFUNDED
 }
 
 enum ReviewStatus {
@@ -424,6 +426,8 @@ model Product {
   /// Kept by a database trigger.
   minPricePaise Int               @default(0)
   sizeChart   Json                @default("[]")
+  /// Why FashionOS staff took it off sale. Blank when they did not.
+  blockedReason String            @default("")
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   store       Store               @relation(fields: [storeId], references: [id])

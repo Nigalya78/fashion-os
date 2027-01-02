@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  addPlanMonths, addShopNote, answerHelp, getDomain, isId, mailHelpAnswer, markDomainBought, PlatformError, refundDomain, removeShopDomain, saveDomainSales, saveNotice, savePlan, saveSupportContact,
+  addPlanMonths, addShopNote, answerHelp, correctPerson, createPlan, giveShopTo, holdProduct, refundPlanPayment, setPaidUntil, getDomain, isId, mailHelpAnswer, markDomainBought, PlatformError, refundDomain, removeShopDomain, saveDomainSales, saveNotice, savePlan, saveSupportContact,
   setPlatformAdmin, setUpDomain, settleDomainOrders, setShopIdentity, setShopLimits, setShopPlan, setShopStatus, settlePlanPayments, signOutPerson, turnOffTwoStep,
 } from "@fashionos/core";
 import { createUserReset } from "@fashionos/core/user-reset";
@@ -131,4 +131,32 @@ export async function turnOffTwoStepAction(userId: string): Promise<FormState> {
 
 export async function platformAdminAction(userId: string, allowed: boolean): Promise<FormState> {
   return run((actorId) => setPlatformAdmin(actorId, userId, allowed === true));
+}
+
+export async function correctPersonAction(userId: string, _: FormState, form: FormData) {
+  return run((actorId) => correctPerson(actorId, userId, Object.fromEntries(form)));
+}
+
+export async function newPlanAction(_: FormState, form: FormData) {
+  return run((actorId) => createPlan(actorId, Object.fromEntries(form)));
+}
+
+export async function paidUntilAction(storeId: string, _: FormState, form: FormData) {
+  return run((actorId) => setPaidUntil(actorId, storeId, { day: form.get("day"), reason: form.get("reason") }));
+}
+
+export async function refundPaymentAction(paymentId: string, _: FormState, form: FormData) {
+  return run((actorId) => refundPlanPayment(actorId, paymentId, form.get("reason")));
+}
+
+export async function giveShopAction(storeId: string, _: FormState, form: FormData) {
+  return run((actorId) => giveShopTo(actorId, storeId, { email: form.get("email"), keep: form.get("keep") }));
+}
+
+export async function holdProductAction(storeId: string, productId: string, _: FormState, form: FormData) {
+  return run((actorId) => holdProduct(actorId, storeId, productId, String(form.get("reason") ?? "")));
+}
+
+export async function freeProductAction(storeId: string, productId: string): Promise<FormState> {
+  return run((actorId) => holdProduct(actorId, storeId, productId, null));
 }

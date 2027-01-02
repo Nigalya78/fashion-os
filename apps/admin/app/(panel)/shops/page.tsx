@@ -1,9 +1,10 @@
 import { isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { Card, controlClasses, EmptyState, PageHeader, StoreIcon } from "@fashionos/ui";
+import { buttonClasses, Card, controlClasses, EmptyState, PageHeader, StoreIcon } from "@fashionos/ui";
 import { Pager, SearchBar } from "@/components/list-controls";
 import { feeLabels, ShopTable, statusLabels } from "@/components/shop-table";
 import { requirePlatformAdmin } from "@/lib/auth";
+import { at } from "@/lib/base-path";
 import { feeWhere } from "@/lib/fees";
 import { queryText } from "@/lib/format";
 
@@ -36,7 +37,8 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
 
   return (
     <>
-      <PageHeader title="Shops" description="Every shop on the platform, newest first." />
+      <PageHeader title="Shops" description="Every shop on the platform, newest first."
+        actions={<a href={at("/shops/file")} download className={buttonClasses("secondary")}>Download for Excel</a>} />
       <Card flush>
         <SearchBar q={q} placeholder="Shop, web address, or owner">
           <label>

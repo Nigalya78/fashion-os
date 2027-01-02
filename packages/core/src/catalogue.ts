@@ -273,6 +273,8 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
 // ---------- products ----------
 
 /** Archived products do not count towards the plan. Call while holding the lock. */
+const heldWords = (reason: string) => `FashionOS took this product off sale: ${reason} Save it as a draft, and ask us on the Help page when it is put right.`;
+
 async function assertRoomForProduct(tx: Tx, shop: Shop) {
   const max = getLimits(shop).products;
   if (max !== -1 && (await tx.product.count({ where: { status: { not: "ARCHIVED" } } })) >= max) {
@@ -374,6 +376,7 @@ export async function updateProduct(shop: Shop, productId: string, product: unkn
     const current = await tx.product.findFirst({ where: { id: productId } });
     if (!current) throw new CatalogueError("Product not found");
     const data = await productData(tx, shop, product);
+    if (current.blockedReason && data.status === "ACTIVE") throw new CatalogueError(heldWords(current.blockedReason), "status");
     if (current.status === "ARCHIVED" && data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
     // Left blank on an edit, the code it has is kept.
     const code = await productCode(tx, data.code || current.code, productId);
@@ -456,6 +459,7 @@ export async function duplicateProduct(shop: Shop, productId: string) {
     await lockCatalogue(tx, shop.id);
     const source = await tx.product.findFirst({ where: { id: productId }, include: { variants: true } });
     if (!source) throw new CatalogueError("Product not found");
+    if (source.blockedReason) throw new CatalogueError(heldWords(source.blockedReason));
     await assertRoomForProduct(tx, shop);
     const title = `${source.title} (copy)`.slice(0, 120);
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(title));
@@ -627,6 +631,8 @@ interface ListOptions {
   onOffer?: boolean;
   /** Products with a size or colour that is running low, or is sold out. */
   stock?: string;
+  /** Only products with a photo. */
+  withPhoto?: boolean;
 }
 
 export const SORTS = { new: "Newest first", "price-low": "Price: low to high", "price-high": "Price: high to low" } as const;
@@ -658,7 +664,7 @@ export function findProductByCode(storeId: string, code: string) {
 
 /** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
 export async function listProducts(storeId: string, options: ListOptions = {}) {
-  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, stock } = options;
+  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, stock, withPhoto } = options;
   const term = search?.trim().slice(0, 60);
   const onSale = activeOnly ? { isActive: true } : {};
   // Size, colour and stock must be true of one and the same combination.
@@ -672,6 +678,7 @@ export async function listProducts(storeId: string, options: ListOptions = {}) {
       where: {
         ...(onOffer && { variants: { some: { ...wanted, ...onSale, mrpPaise: { gt: tx.variant.fields.pricePaise } } } }),
         ...(activeOnly && { status: "ACTIVE" }),
+        ...(withPhoto && { images: { some: {} } }),
         ...(categorySlug && { category: { slug: categorySlug } }),
         ...(isId(categoryId) && { categoryId }),
         ...((status === "DRAFT" || status === "ARCHIVED" || status === "ACTIVE") && !activeOnly && { status }),

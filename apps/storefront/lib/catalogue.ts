@@ -29,6 +29,10 @@ export function getProductPage(storeId: string, categorySlug?: string, filters?:
   return pages(JSON.stringify([storeId, categorySlug, page, sort]), () => listProducts(storeId, options));
 }
 
+/** Products with a photo, for a banner that has to borrow one when the newest products have none. */
+export const getPhotographed = (storeId: string, categorySlug?: string, offersOnly = false) =>
+  pages(JSON.stringify([storeId, categorySlug, "photo", offersOnly]), () => listProducts(storeId, { categorySlug, activeOnly: true, withPhoto: true, onOffer: offersOnly, inStock: offersOnly }));
+
 const onOffer = ttlCache<boolean>(TTL_MS);
 
 /** Whether the menu should offer an "Offers" link: something discounted and in stock. */

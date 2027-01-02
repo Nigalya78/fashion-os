@@ -3,6 +3,7 @@ import { withStore } from "@fashionos/db";
 import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { OrdersTable } from "@/components/orders-table";
 import { requireUser } from "@/lib/auth";
 import { getMembership, shopUrl } from "@/lib/shop";
@@ -56,6 +57,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
 
   return (
     <>
+      <RefreshOnReturn />
       <PageHeader title={store.name}
         description={<a href={url} className="hover:text-brand-700 hover:underline">{url.replace(/^https?:\/\//, "")}</a>}
         actions={<Link href={`/${store.slug}/products/new`} className={buttonClasses()}><PlusIcon className="h-4 w-4" /> Add product</Link>} />

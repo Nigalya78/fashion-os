@@ -1,6 +1,7 @@
 "use server";
 
 import { PlatformError, setShopLimits, setShopPlan, setShopStatus } from "@fashionos/core";
+import { createUserReset } from "@fashionos/core/user-reset";
 import type { FormState } from "@fashionos/ui/action-form";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -22,6 +23,15 @@ async function run(work: (actorId: string) => Promise<void>): Promise<FormState>
   }
   revalidatePath("/", "layout");
   return { saved: true };
+}
+
+/** Returned once, to be sent to the person's own email. */
+export async function passwordLinkAction(userId: string): Promise<{ error?: string; link?: string }> {
+  let token = "";
+  const result = await run(async (actorId) => {
+    token = (await createUserReset(actorId, userId)).token;
+  });
+  return result.error ? { error: result.error } : { link: `${process.env.DASHBOARD_URL ?? "http://localhost:3001"}/reset?link=${token}` };
 }
 
 export async function shopStatusAction(storeId: string, _: FormState, form: FormData) {

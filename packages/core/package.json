@@ -13,7 +13,8 @@
     "./profile-rules": "./src/profile-rules.ts",
     "./media": "./src/media.ts",
     "./validation": "./src/validation.ts",
-    "./swatches": "./src/swatches.ts"
+    "./swatches": "./src/swatches.ts",
+    "./user-reset": "./src/user-reset.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

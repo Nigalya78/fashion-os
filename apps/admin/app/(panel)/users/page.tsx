@@ -3,6 +3,7 @@ import { getDb } from "@fashionos/db";
 import { Badge, Card, EmptyState, PageHeader, Table, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { Pager, SearchBar } from "@/components/list-controls";
+import { PasswordLink } from "@/components/password-link";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { date, queryText } from "@/lib/format";
 
@@ -29,11 +30,11 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
 
   return (
     <>
-      <PageHeader title="Users" description="People who sign in to manage shops. Shoppers do not have accounts." />
+      <PageHeader title="Users" description="People who sign in to manage shops. Shoppers are not listed here." />
       <Card flush>
         <SearchBar q={q} placeholder="Name or email" />
         {page.length === 0 ? <EmptyState icon={<UserCheckIcon />} title="No users found" /> : (
-          <Table head={["User", "Shops", "Joined"]}>
+          <Table head={["User", "Shops", "Joined", <span key="a" className="sr-only">Help them sign in</span>]}>
             {page.map((user) => (
               <tr key={user.id} className="hover:bg-stone-50">
                 <td>
@@ -53,6 +54,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
                   )}
                 </td>
                 <td className="whitespace-nowrap text-stone-500">{date(user.createdAt)}</td>
+                <td>{!user.isPlatformAdmin && <PasswordLink userId={user.id} name={user.name} email={user.email} />}</td>
               </tr>
             ))}
           </Table>

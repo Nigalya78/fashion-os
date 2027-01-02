@@ -109,6 +109,8 @@ export async function setMessageDone(userId: string, storeSlug: string, messageI
 /** What is waiting for the seller, for the numbers in the menu. */
 export function countWaiting(storeId: string) {
   return withStore(storeId, async (tx) => ({
+    // To pack, and UPI payments to check.
+    orders: await tx.order.count({ where: { OR: [{ status: "CONFIRMED" }, { status: "PENDING_PAYMENT", paymentMethod: "UPI" }] } }),
     reviews: await tx.review.count({ where: { status: "PENDING" } }),
     messages: await tx.contactMessage.count({ where: { isDone: false } }),
   }));

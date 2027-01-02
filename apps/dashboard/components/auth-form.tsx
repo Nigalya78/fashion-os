@@ -73,6 +73,7 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
           autoComplete={isSignUp ? "new-password" : "current-password"} hint={isSignUp ? `At least ${PASSWORD_MIN} characters.` : undefined} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <Button type="submit" disabled={busy} className="w-full py-2.5">{isSignUp ? "Sign up" : "Sign in"}</Button>
+        {!isSignUp && <p className="text-center text-sm"><Link href="/forgot" className="inline-block py-1 text-stone-600 hover:underline">Forgot your password?</Link></p>}
       </form>}
       <p className="mt-6 text-center text-sm text-stone-500">
         {isSignUp ? "Already have an account? " : "New here? "}

@@ -10,7 +10,7 @@ import { Suspense, use, useState, type ReactNode } from "react";
 
 const items = [
   { path: "", label: "Overview", Icon: HomeIcon },
-  { path: "/orders", label: "Orders", Icon: OrderIcon },
+  { path: "/orders", label: "Orders", Icon: OrderIcon, count: "orders" },
   { path: "/products", label: "Products", Icon: ProductIcon },
   { path: "/categories", label: "Categories", Icon: CategoryIcon },
   { path: "/reports", label: "Reports", Icon: ChartIcon, needs: "manage" },
@@ -31,9 +31,9 @@ type Role = "OWNER" | "MANAGER" | "STAFF";
 /** What is waiting, shown beside the menu item. */
 type Waiting = Promise<Record<string, number>>;
 
-function Count({ waiting, name }: { waiting: Waiting; name: string }) {
+function Count({ waiting, name, className = "ml-auto" }: { waiting: Waiting; name: string; className?: string }) {
   const count = use(waiting)[name];
-  return count ? <span className="ml-auto rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">{count}<span className="sr-only"> waiting</span></span> : null;
+  return count ? <span className={`${className} rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white`}>{count}<span className="sr-only"> waiting</span></span> : null;
 }
 
 const row = "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium";
@@ -120,11 +120,12 @@ export function MobileNav({ slug, role, shopName, shopUrl, waiting, children }: 
               </Link>
             );
           }
-          const { href, label, Icon, active } = links.find((l) => l.label === name)!;
+          const { href, label, Icon, active, count } = links.find((l) => l.label === name)!;
           const current = active && !(name === "Products" && pathname.endsWith("/products/new"));
           return (
-            <Link key={label} href={href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-brand-700" : "text-stone-500"}`}>
+            <Link key={label} href={href} aria-current={current ? "page" : undefined} className={`${tab} relative ${current ? "text-brand-700" : "text-stone-500"}`}>
               <Icon /> {label}
+              {count && <Suspense><Count waiting={waiting} name={count} className="absolute left-1/2 top-0.5 ml-1.5 !px-1.5 !py-0" /></Suspense>}
             </Link>
           );
         })}

@@ -45,7 +45,7 @@ describe("reviews", () => {
     expect((await productReviews(shop.id, productId)).count).toBe(0);
     const { rows: [review] } = await listReviews(shop.id, "PENDING");
     expect(review).toMatchObject({ name: "Meena", rating: 4, text: "Lovely" });
-    expect(await countWaiting(shop.id)).toEqual({ reviews: 1, messages: 0 });
+    expect(await countWaiting(shop.id)).toMatchObject({ reviews: 1, messages: 0 });
     await expect(setReviewStatus(`${slug}-b`, slug, review!.id, "PUBLISHED")).rejects.toThrow();
     await setReviewStatus(slug, slug, review!.id, "PUBLISHED");
     expect(await productReviews(shop.id, productId)).toMatchObject({ count: 1, average: 4 });

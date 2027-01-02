@@ -2,6 +2,7 @@ import { countOpenReturns, countOrders, expireUnpaid, listOrders, paymentChoices
 import { Button, buttonClasses, Card, controlClasses, EmptyState, OrderIcon, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { after } from "next/server";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { OrdersTable } from "@/components/orders-table";
 import { requireShopPage } from "@/lib/shop";
 
@@ -23,6 +24,7 @@ export default async function Orders({ params, searchParams }: Props) {
   const shown = tabs.filter(([value]) => value !== "PENDING_PAYMENT" || paymentChoices(store.payment).some((choice) => choice !== "COD") || byStatus.PENDING_PAYMENT);
   return (
     <>
+      <RefreshOnReturn />
       <PageHeader title="Orders" description="Newest first. Use the button on each row to move it along." />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Order status" className="flex gap-1 overflow-x-auto">

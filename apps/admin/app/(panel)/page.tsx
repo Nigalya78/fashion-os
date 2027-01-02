@@ -64,7 +64,7 @@ export default async function Dashboard() {
           <ul className="space-y-3 text-sm">
             {(Object.keys(statusLabels) as (keyof typeof statusLabels)[]).map((status) => (
               <li key={status} className="flex justify-between">
-                <Link href={`/shops?status=${status}`} className="hover:underline">{statusLabels[status]}</Link>
+                <Link href={`/shops?status=${status}`} className="inline-block py-1 hover:underline">{statusLabels[status]}</Link>
                 <span className="font-semibold tabular-nums">{sum((g) => g.status === status)}</span>
               </li>
             ))}

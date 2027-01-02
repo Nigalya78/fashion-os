@@ -3,16 +3,13 @@ import { getDb } from "@fashionos/db";
 import { Badge, Card, PageHeader } from "@fashionos/ui";
 import { requirePlatformAdmin } from "@/lib/auth";
 
+// Only what a plan really changes. The rest of its settings are for features not built yet.
 const limitLabels: Record<string, string> = {
   products: "Products",
   categories: "Categories",
   variantsPerProduct: "Sizes and colours per product",
   staffLogins: "Staff logins",
   photoMb: "Photo storage",
-  themes: "Themes",
-  allPages: "All pages",
-  versionHistory: "Version history",
-  whatsapp: "WhatsApp",
   fullReports: "Full reports",
 };
 
@@ -32,9 +29,9 @@ export default async function Plans() {
               {!plan.isPublic && <Badge tone="amber">Not offered publicly</Badge>}
             </p>
             <dl className="space-y-2 border-t border-stone-100 pt-4 text-sm">
-              {Object.entries(plan.limits as Record<string, unknown>).map(([key, value]) => (
+              {Object.entries(plan.limits as Record<string, unknown>).filter(([key]) => limitLabels[key]).map(([key, value]) => (
                 <div key={key} className="flex justify-between">
-                  <dt className="text-stone-500">{limitLabels[key] ?? key}</dt>
+                  <dt className="text-stone-500">{limitLabels[key]}</dt>
                   <dd className="font-medium">{key === "photoMb" && typeof value === "number" && value > 0 ? showMb(value) : show(value)}</dd>
                 </div>
               ))}

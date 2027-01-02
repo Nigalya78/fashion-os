@@ -1,6 +1,7 @@
 "use server";
 
-import { createStore, newStoreSchema, NotAllowedError, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
+import { createStore, newStoreSchema, NotAllowedError, rateLimiter, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
+import { ResetError, resetUserPassword } from "@fashionos/core/user-reset";
 import { themeChoiceSchema } from "@fashionos/themes";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -43,4 +44,19 @@ export async function setAppearanceAction(storeSlug: string, form: FormData) {
     throw error;
   }
   redirect(`/${storeSlug}/appearance?saved=1`);
+}
+
+const resets = rateLimiter(20, 10 * 60_000);
+
+/** Open to anyone: the link's secret is the proof. */
+export async function resetPasswordAction(token: string, password: string): Promise<{ error?: string }> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!resets(ip)) return { error: "Too many tries. Wait a few minutes." };
+  try {
+    await resetUserPassword(token, password);
+    return {};
+  } catch (error) {
+    if (error instanceof ResetError) return { error: error.message };
+    throw error;
+  }
 }

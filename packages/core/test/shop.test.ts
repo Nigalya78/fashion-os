@@ -194,6 +194,11 @@ describe("home page and offers", () => {
     let home = await saved();
     expect(home).toMatchObject({ announcement: "Free delivery", sections: { categories: true, offers: false } });
     expect(home.words).toMatchObject({ heroHeading: "Aadi sale", heroText: "" });
+    // A box that is not on the form keeps its words; an empty one clears them.
+    await saveHomeSettings(owner, slug, { announcement: "Free delivery", categories: "on", point2Title: "Easy exchange" });
+    expect((await saved()).words.heroHeading).toBe("Aadi sale");
+    await saveHomeSettings(owner, slug, { announcement: "Free delivery", categories: "on", heroHeading: "" });
+    expect((await saved()).words).toMatchObject({ heroHeading: "", point2Title: "Easy exchange" });
     // A changed point shows what was typed; the others stay standard.
     expect(homePoints(home.words, "Free").slice(0, 2)).toEqual([{ title: "Delivery", text: "Free" }, { title: "Easy exchange", text: "" }]);
     expect(bannerState(home.banners[0]!, "2026-06-01")).toBe("live");

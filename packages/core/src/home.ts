@@ -28,7 +28,8 @@ const found = (home: Home, bannerId: string) => {
 export async function saveHomeSettings(userId: string, storeSlug: string, input: Record<string, unknown>) {
   const announcement = String(input.announcement ?? "").trim();
   if (announcement.length > 100) throw new ProfileError("Use at most 100 characters", "announcement");
-  const words = Object.entries(homeWords).map(([name, max]) => {
+  // A box that is not on the form keeps what was saved. An empty one clears it.
+  const words = Object.entries(homeWords).filter(([name]) => input[name] !== undefined).map(([name, max]) => {
     const value = String(input[name] ?? "").trim();
     if (value.length > max) throw new ProfileError(`Use at most ${max} characters`, name);
     return [name as HomeWord, value] as const;

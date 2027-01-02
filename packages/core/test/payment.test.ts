@@ -12,9 +12,10 @@ let shop: Shop;
 let item: { productId: string; variantId: string };
 let phone = 9100000000;
 
-const buy = (payment?: string, checkoutKey: string = randomUUID()) => placeOrder({
+const buy = (payment?: string, checkoutKey: string = randomUUID(), more: { couponCode?: string; expectedTotalPaise?: number } = {}) => placeOrder({
   storeId: shop.id, lines: [{ variantId: item.variantId, quantity: 1 }], checkoutKey, expectedTotalPaise: 50000, payment,
   address: { name: "Asha", phone: String(phone++), address: "12 Main Road", city: "Madurai", state: "Tamil Nadu", pincode: "625001" },
+  ...more,
 });
 const stock = async () => (await getProduct(shop.id, item.productId))!.variants[0]!.stock;
 
@@ -83,6 +84,15 @@ describe("paying by UPI", () => {
     await givePaymentRef(shop.id, a.id, "500000000001");
     await givePaymentRef(shop.id, a.id, "500000000001");
     await expect(givePaymentRef(shop.id, b.id, "500000000001")).rejects.toThrow("another order");
+  });
+
+  it("asks for nothing when a discount covers it all", async () => {
+    await admin.coupon.create({ data: { storeId: shop.id, code: "ALLFREE", type: "FLAT", value: 50000 } });
+    const before = await stock();
+    const { id } = await buy("UPI", randomUUID(), { couponCode: "ALLFREE", expectedTotalPaise: 0 });
+    expect(await getOrder(shop.id, id)).toMatchObject({ status: "CONFIRMED", totalPaise: 0, paidAt: null });
+    await cancelOwnOrder(shop.id, id);
+    expect(await stock()).toBe(before);
   });
 
   it("can be cancelled by the shopper only before they say they paid", async () => {

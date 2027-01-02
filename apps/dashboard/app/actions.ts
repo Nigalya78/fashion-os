@@ -1,6 +1,6 @@
 "use server";
 
-import { createStore, newStoreSchema, NotAllowedError, rateLimiter, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
+import { billingReady, createStore, newStoreSchema, NotAllowedError, rateLimiter, setAppearance, ShopLimitError, SlugTakenError } from "@fashionos/core";
 import { mailUserReset, ResetError, resetUserPassword } from "@fashionos/core/user-reset";
 import { themeChoiceSchema } from "@fashionos/themes";
 import { headers } from "next/headers";
@@ -20,7 +20,7 @@ export async function createStoreAction(_previous: StoreFormState, form: FormDat
     return { error: issue?.message ?? "Check the form", field: String(issue?.path[0]), values };
   }
   try {
-    await createStore(user.id, input.data);
+    await createStore(user.id, input.data, { payFirst: billingReady() });
   } catch (error) {
     if (error instanceof SlugTakenError) return { error: error.message, field: "slug", values };
     if (error instanceof ShopLimitError) return { error: error.message, values };

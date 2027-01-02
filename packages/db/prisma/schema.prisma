@@ -135,6 +135,8 @@ model Store {
 
   /// The monthly fee is paid up to here. Null until the first payment.
   paidUntil      DateTime?
+  /// A new shop, closed until its first payment arrives.
+  opensOnPayment Boolean        @default(false)
 
   @@index([planId])
   @@index([paidUntil])

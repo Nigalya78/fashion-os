@@ -3,12 +3,12 @@ import { Card, PageHeader } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { PayPlan } from "@/components/pay-plan";
 import { requireUser } from "@/lib/auth";
-import { getMembership } from "@/lib/shop";
+import { getAnyMembership } from "@/lib/shop";
 
 /** The only page that may load Razorpay, see next.config.ts. Reached by a full page load. */
 export default async function PayForPlan({ params, searchParams }: { params: Promise<{ storeSlug: string }>; searchParams: Promise<{ months?: string }> }) {
   const user = await requireUser();
-  const membership = await getMembership(user.id, (await params).storeSlug);
+  const membership = await getAnyMembership(user.id, (await params).storeSlug);
   if (!membership || membership.role !== "OWNER") notFound();
   const { store } = membership;
   let start: Awaited<ReturnType<typeof startPlanPayment>> | undefined;

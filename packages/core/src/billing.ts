@@ -80,12 +80,12 @@ export async function startPlanPayment(userId: string, storeSlug: string, wanted
   return { keyId: keys.keyId, providerOrderId, amountPaise, months };
 }
 
-/** Moves the paid time on, and says from when to when. The shop's row must be locked. */
+/** Moves the paid time on, opens a new shop, and says from when to when. The shop's row must be locked. */
 async function extend(tx: Prisma.TransactionClient, storeId: string, months: number, now: Date) {
-  const { paidUntil } = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { paidUntil: true } });
+  const { paidUntil, opensOnPayment } = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { paidUntil: true, opensOnPayment: true } });
   const fromDate = startOf(paidUntil, now);
   const untilDate = addMonths(fromDate, months);
-  await tx.store.update({ where: { id: storeId }, data: { paidUntil: untilDate } });
+  await tx.store.update({ where: { id: storeId }, data: { paidUntil: untilDate, ...(opensOnPayment && { status: "ACTIVE", opensOnPayment: false }) } });
   return { fromDate, untilDate };
 }
 

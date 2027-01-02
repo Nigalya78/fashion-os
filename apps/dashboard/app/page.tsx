@@ -1,4 +1,4 @@
-import { listStoresForUser } from "@fashionos/core";
+import { billingReady, listStoresForUser } from "@fashionos/core";
 import { ArrowIcon, Badge, Button, buttonClasses, Card, EmptyState, PageHeader, SignOutIcon, StoreIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { NewStoreForm } from "@/components/new-store-form";
@@ -47,7 +47,7 @@ export default async function Home() {
               </ul>
             )}
           </Card>
-          {!ownsShop && <NewStoreForm host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />}
+          {!ownsShop && <NewStoreForm payFirst={billingReady()} host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />}
         </div>
       </main>
     </>

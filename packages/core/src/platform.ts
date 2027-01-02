@@ -45,7 +45,8 @@ export async function setShopStatus(actorId: string, storeId: string, status: un
   if (next !== "ACTIVE" && !why) throw new PlatformError("Write why, so the next person knows");
   await change(actorId, storeId, "store.status", async (store) => {
     if (store.status === next) throw new PlatformError("The shop already has that status");
-    return { data: { status: next }, log: { from: store.status, to: next, ...(why && { reason: why }) } };
+    // Whatever staff choose now holds: a payment no longer changes it.
+    return { data: { status: next, opensOnPayment: false }, log: { from: store.status, to: next, ...(why && { reason: why }) } };
   });
 }
 

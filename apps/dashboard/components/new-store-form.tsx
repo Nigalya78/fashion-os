@@ -10,7 +10,7 @@ const suggest = (name: string) =>
   name.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-+|-+$/g, "");
 
 /** `host` is where shops live, such as "example.com". */
-export function NewStoreForm({ host }: { host: string }) {
+export function NewStoreForm({ host, payFirst }: { host: string; payFirst: boolean }) {
   const [state, action, busy] = useActionState(createStoreAction, { error: "" });
   const [name, setName] = useState("");
   // Null until the owner types their own; until then it follows the shop name.
@@ -18,7 +18,7 @@ export function NewStoreForm({ host }: { host: string }) {
   const slug = custom ?? suggest(name);
 
   return (
-    <Card title="Create a shop" description="It goes live at its own web address.">
+    <Card title="Create a shop" description={payFirst ? "Next you choose monthly or yearly payment, and your shop opens." : "It goes live at its own web address."}>
       <form action={action} className="space-y-4">
         <Field label="Shop name" name="name" required minLength={2} maxLength={80} placeholder="Priya Boutique"
           value={name} onChange={(e) => setName(e.target.value)} aria-invalid={state.field === "name"} />

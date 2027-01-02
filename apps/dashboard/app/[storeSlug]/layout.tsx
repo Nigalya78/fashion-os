@@ -7,16 +7,30 @@ import { signOutAction } from "@/app/actions";
 import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
 import { date } from "@/lib/format";
-import { getMembership, shopUrl } from "@/lib/shop";
+import { getAnyMembership, shopUrl } from "@/lib/shop";
 
 type Props = { params: Promise<{ storeSlug: string }>; children: ReactNode };
 
 // The frame only. Each page still checks membership itself.
 export default async function StoreLayout({ params, children }: Props) {
   const user = await requireUser();
-  const membership = await getMembership(user.id, (await params).storeSlug);
+  const membership = await getAnyMembership(user.id, (await params).storeSlug);
   if (!membership) notFound();
   const { store, role } = membership;
+  // Nothing else can be opened yet, so there is no menu.
+  if (store.opensOnPayment) {
+    return (
+      <div className="min-h-screen">
+        <header className="border-b border-stone-200 bg-white">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3">
+            <Link href="/"><Wordmark /></Link>
+            <form action={signOutAction}><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100"><SignOutIcon /> Sign out</button></form>
+          </div>
+        </header>
+        <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">{children}</main>
+      </div>
+    );
+  }
   // Not awaited: the menu and the page do not wait for the counts. Without them it is still a menu.
   const waiting = countWaiting(store.id).catch(() => ({}));
 

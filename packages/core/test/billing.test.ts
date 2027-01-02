@@ -123,3 +123,21 @@ it("reminds a week before and on the day, not in between", async () => {
   expect(await mine(new Date(Date.now() - 0.5 * DAY))).toEqual([expect.stringContaining("is due")]);
   for (const d of [null, new Date(Date.now() + 3 * DAY), new Date(Date.now() - 5 * DAY), new Date(Date.now() + 30 * DAY)]) expect(await mine(d)).toEqual([]);
 });
+
+it("opens a new shop with its first payment, and not before", async () => {
+  const owner = `${slug}-n`;
+  await admin.user.create({ data: { id: owner, name: "n", email: `${owner}@example.test` } });
+  const shop = await createStore(owner, { name: "New", slug: owner }, { payFirst: true });
+  const now = () => admin.store.findUniqueOrThrow({ where: { id: shop.id }, select: { status: true, opensOnPayment: true } });
+  expect(await now()).toEqual({ status: "PAUSED", opensOnPayment: true });
+  const { providerOrderId } = await startPlanPayment(owner, owner, 12);
+  await settlePlanPayments(shop.id);
+  expect((await now()).status).toBe("PAUSED");
+  pay(providerOrderId);
+  await settlePlanPayments(shop.id);
+  expect(await now()).toEqual({ status: "ACTIVE", opensOnPayment: false });
+  // Closed by staff for another reason: paying does not open it again.
+  await admin.store.update({ where: { id: shop.id }, data: { status: "PAUSED" } });
+  await addPlanMonths(`${slug}-a`, shop.id, { months: 1, amount: "", note: "x" });
+  expect((await now()).status).toBe("PAUSED");
+});

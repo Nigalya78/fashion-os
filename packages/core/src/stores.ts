@@ -23,8 +23,8 @@ export class SlugTakenError extends Error {
   }
 }
 
-/** Creates a shop with its owner and empty home page, all or nothing. */
-export async function createStore(userId: string, input: z.input<typeof newStoreSchema>) {
+/** Creates a shop with its owner and empty home page, all or nothing. With `payFirst` it stays closed until the first payment. */
+export async function createStore(userId: string, input: z.input<typeof newStoreSchema>, { payFirst = false } = {}) {
   const { name, slug } = newStoreSchema.parse(input);
   try {
     return await getDb().$transaction(async (tx) => {
@@ -35,7 +35,8 @@ export async function createStore(userId: string, input: z.input<typeof newStore
         throw new ShopLimitError();
       }
       const founding = await tx.plan.findUniqueOrThrow({ where: { code: "founding" } });
-      const taken = await tx.store.count({ where: { planId: founding.id } });
+      // Somebody who never paid does not keep a place for ever.
+      const taken = await tx.store.count({ where: { planId: founding.id, NOT: { opensOnPayment: true, createdAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } } });
       const isFounding = taken < FOUNDING_PLACES;
       const plan = isFounding ? founding : await tx.plan.findUniqueOrThrow({ where: { code: "starter" } });
 
@@ -48,6 +49,7 @@ export async function createStore(userId: string, input: z.input<typeof newStore
           name,
           slug,
           planId: plan.id,
+          ...(payFirst && { status: "PAUSED", opensOnPayment: true }),
           planOverrides: isFounding ? { lockedPricePaise: plan.pricePaise, lockedUntil: lockedUntil.toISOString() } : {},
           memberships: { create: { userId, role: "OWNER" } },
         },

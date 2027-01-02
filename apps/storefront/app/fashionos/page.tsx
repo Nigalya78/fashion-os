@@ -39,6 +39,7 @@ const ownDomains = !!process.env.DOMAINS_VERCEL_PROJECT;
 
 const questions = [
   ["Do I need to know computers?", "If you can use WhatsApp, you can use this. Everything is a short form, and it all works on your phone."],
+  ["When do I pay?", "When you open your shop, for a month or a year ahead. Nothing is taken from your account by itself: we remind you before the time is over."],
   ["Do you take a share of my sales?", "No. You pay the monthly price and nothing per order. If you connect Razorpay, they charge their own fee on online payments."],
   ["What will my shop's address be?", ownDomains ? "You choose the name, and it is ready at once. If you own a domain name, your shop can use that too." : "You choose the name, and it is ready at once. Using a domain name you already own is not possible yet; we are working on it."],
   ["Can my staff use it too?", "Yes. Invite them with a link. They can look after products and orders, but not payments or your shop's settings."],

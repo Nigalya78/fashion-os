@@ -16,10 +16,17 @@ function r2() {
   if (!account || !accessKeyId || !secretAccessKey || !bucket) return null;
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   return async (method: "PUT" | "DELETE", key: string, body?: Uint8Array<ArrayBuffer>, headers?: Record<string, string>) => {
-    const signed = await client.sign(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`, { method, body, headers });
-    // Sent as plain bytes, not as the signed request: inside Next.js that goes out as a stream with no length, which R2 refuses.
-    const response = await fetch(signed.url, { method, headers: signed.headers, body, cache: "no-store" });
-    if (!response.ok) throw new Error(`Photo storage answered ${response.status}`);
+    let response: Response | null;
+    // A busy moment there should not fail a seller's upload, or leave a deleted photo behind.
+    for (let attempt = 1; ; attempt++) {
+      const signed = await client.sign(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`, { method, body, headers });
+      // Sent as plain bytes, not as the signed request: inside Next.js that goes out as a stream with no length, which R2 refuses.
+      response = await fetch(signed.url, { method, headers: signed.headers, body, cache: "no-store" }).catch(() => null);
+      if (attempt === 3 || (response && response.status !== 429 && response.status < 500)) break;
+      await response?.body?.cancel();
+      await new Promise((done) => setTimeout(done, 250 * 2 ** attempt));
+    }
+    if (!response?.ok) throw new Error(response ? `Photo storage answered ${response.status}` : "Photo storage could not be reached");
   };
 }
 
@@ -80,8 +87,7 @@ export async function deleteImage(key: string): Promise<void> {
   const remote = r2();
   await Promise.all([key, key.replace(/\.webp$/, "-s.webp")].map(async (each) => {
     try {
-      // Tried twice, so a moment's trouble does not leave a file taking up space.
-      if (remote) await remote("DELETE", each).catch(() => remote("DELETE", each));
+      if (remote) await remote("DELETE", each);
       else await rm(localPath(each), { force: true });
     } catch (error) {
       console.error("Could not delete a photo", error);

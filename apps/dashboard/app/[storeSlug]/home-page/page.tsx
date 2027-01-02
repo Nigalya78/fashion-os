@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { saveHomeAction } from "@/app/shop-actions";
 import { ActionForm } from "@/components/action-form";
 import { BannerActions, BannerEditor } from "@/components/banner-editor";
+import { Optional } from "@/components/optional";
 import { requireUser } from "@/lib/auth";
 import { getMembership } from "@/lib/shop";
 
@@ -72,36 +73,38 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
             </fieldset>
           </div>
         </Card>
-        <Card title="Top of the page" description="Shown when you have no banner running. Leave a box empty to keep the standard words.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {word("heroHeading", "Big heading", "Your shop name or tagline")}
-            {word("heroText", "Line under the heading", "Your tagline")}
-            {word("heroLabel", "Small label above", "New season")}
-            {word("heroButton", "Button", "Shop now")}
-          </div>
-        </Card>
-        <Card title="Four points below it" description="Leave a point empty to keep the standard one. You can hide all four above.">
-          <div className="space-y-4">
-            {standardPoints("Your delivery charge", paymentWords(store.payment)).map((point, i) => (
-              <div key={i} className="grid gap-3 sm:grid-cols-2">
-                {word(`point${i + 1}Title` as HomeWord, `Point ${i + 1}`, point.title)}
-                {word(`point${i + 1}Text` as HomeWord, "Details", point.text)}
+        <Optional title="Change the words" hint="Leave a box empty to keep the standard words">
+          <div className="space-y-8">
+            <section>
+              <h3 className="mb-3 text-sm font-semibold">Top of the page, when no banner is running</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {word("heroHeading", "Big heading", "Your shop name or tagline")}
+                {word("heroText", "Line under the heading", "Your tagline")}
+                {word("heroButton", "Button", "Shop now")}
               </div>
-            ))}
+            </section>
+            <section>
+              <h3 className="mb-3 text-sm font-semibold">Four points below it</h3>
+              <div className="space-y-4">
+                {standardPoints("Your delivery charge", paymentWords(store.payment)).map((point, i) => (
+                  <div key={i} className="grid gap-3 sm:grid-cols-2">
+                    {word(`point${i + 1}Title` as HomeWord, `Point ${i + 1}`, point.title)}
+                    {word(`point${i + 1}Text` as HomeWord, "Details", point.text)}
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h3 className="mb-3 text-sm font-semibold">Section headings</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {word("categoriesTitle", "Categories heading", "Shop by category")}
+                {word("offersTitle", "Offers heading", "On offer")}
+                {word("newTitle", "New arrivals heading", "New arrivals")}
+                {word("aboutTitle", "About heading", `About ${store.name}`)}
+              </div>
+            </section>
           </div>
-        </Card>
-        <Card title="Section headings">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {word("categoriesTitle", "Categories heading", "Shop by category")}
-            {word("categoriesLabel", "Small label above", "Categories")}
-            {word("offersTitle", "Offers heading", "On offer")}
-            {word("offersLabel", "Small label above", "Save more")}
-            {word("newTitle", "New arrivals heading", "New arrivals")}
-            {word("newLabel", "Small label above", "Just in")}
-            {word("aboutTitle", "About heading", `About ${store.name}`)}
-            {word("aboutLabel", "Small label above", "Our story")}
-          </div>
-        </Card>
+        </Optional>
       </ActionForm>
     </>
   );

@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  addVariants, CatalogueError, createCategory, createProduct, deleteCategory, deleteVariant,
+  addVariants, CatalogueError, createCategory, createProduct, deleteCategory, deleteProduct, deleteVariant,
   moveCategory, requireShop, updateCategory, updateProduct, type Shop,
   addProductImage, duplicateProduct, makeMainImage, saveVariants, rateLimiter, removeProductImage, setCategoryImage, setImageVariants,
 } from "@fashionos/core";
@@ -126,4 +126,11 @@ export async function duplicateProductAction(storeSlug: string, productId: strin
   });
   if (result.error) return result;
   redirect(`/${storeSlug}/products/${id}?copied=1`);
+}
+
+export async function deleteProductAction(storeSlug: string, productId: string, from: "list" | "product") {
+  const result = await run(storeSlug, (shop) => deleteProduct(shop, productId));
+  // Its own page is gone, so there is nothing to stay on.
+  if (result.saved && from === "product") redirect(`/${storeSlug}/products`);
+  return result;
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
+import { createProduct, deleteProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { parsePayment, paymentChoices, paymentWords, upiLink } from "../src/checkout-rules";
 import { bestsellerIds, cancelOwnOrder, getOrder, givePaymentRef, placeOrder, setPayment, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
@@ -93,5 +93,14 @@ describe("paying by UPI", () => {
     await expect(cancelOwnOrder(shop.id, b.id)).rejects.toThrow("already changed");
     await updateOrderStatus(slug, slug, b.id, "CANCELLED");
     expect(await stock()).toBe(before);
+  });
+
+  it("keeps an order whose product is deleted, and it can still be cancelled", async () => {
+    const { id } = await buy("UPI");
+    await deleteProduct(shop, item.productId);
+    const kept = (await getOrder(shop.id, id))!;
+    expect(kept.items[0]).toMatchObject({ title: "Saree", unitPricePaise: 50000, productId: null, variantId: null });
+    await updateOrderStatus(slug, slug, id, "CANCELLED");
+    expect((await getOrder(shop.id, id))!.status).toBe("CANCELLED");
   });
 });

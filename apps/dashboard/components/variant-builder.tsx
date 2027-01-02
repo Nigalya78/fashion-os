@@ -40,7 +40,7 @@ function nameFor(hex: string) {
 }
 
 interface Colour { name: string; hex: string }
-type Edits = { price?: string; mrp?: string; stock?: string; sku?: string; off?: boolean };
+type Edits = { price?: string; mrp?: string; stock?: string; off?: boolean };
 
 const has = (list: string[], value: string) => list.some((v) => v.toLowerCase() === value.toLowerCase());
 const chip = "inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 text-sm";
@@ -54,13 +54,13 @@ const onEnter = (add: () => void) => (event: KeyboardEvent) => {
 };
 
 /** An on/off switch with its question beside it. */
-function Switch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: () => void }) {
+function Switch({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: () => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={onChange} className="flex w-full items-center gap-3 text-left">
       <span aria-hidden className={`flex h-6 w-11 flex-none items-center rounded-full p-0.5 transition-colors ${on ? "bg-brand-600" : "bg-stone-300"}`}>
         <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
       </span>
-      <span><span className="block text-sm font-semibold text-stone-800">{label}</span><span className="block text-xs text-stone-500">{hint}</span></span>
+      <span><span className="block text-sm font-semibold text-stone-800">{label}</span>{hint && <span className="block text-xs text-stone-500">{hint}</span>}</span>
     </button>
   );
 }
@@ -84,7 +84,6 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
   const [extra, setExtra] = useState("");
   const [all, setAll] = useState({ price: "", mrp: "", stock: "1" });
   const [edits, setEdits] = useState<Record<string, Edits>>({});
-  const [codes, setCodes] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   // Clearing the form does not clear React state by itself.
@@ -126,7 +125,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
         const own: Edits = single ? {} : edits[key] ?? {};
         return {
           key, on: !own.off, colour: c.name, colourHex: c.name ? c.hex : "", size: s, extra: e,
-          price: own.price ?? all.price, mrp: own.mrp ?? all.mrp, stock: own.stock ?? all.stock, sku: own.sku ?? "",
+          price: own.price ?? all.price, mrp: own.mrp ?? all.mrp, stock: own.stock ?? all.stock, sku: "",
         };
       })));
   const edit = (key: string, change: Edits) => setEdits({ ...edits, [key]: { ...edits[key], ...change } });
@@ -142,7 +141,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
       <input type="hidden" name="variants" value={JSON.stringify(chosen.map(({ key: _, on: __, ...row }) => row))} />
       <input type="hidden" name="optionName" value={on("extra") ? optionName.trim() || "Type" : savedName} />
 
-      <Switch label="This product comes in sizes" hint="Turn off for dupattas, sarees and other one-size items." on={hasSizes}
+      <Switch label="This product comes in sizes" on={hasSizes}
         onChange={() => setTypes(hasSizes ? types.filter((t) => t !== "size") : [...types, "size"])} />
       {hasSizes && (
         <fieldset className="pl-14">
@@ -158,7 +157,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
         </fieldset>
       )}
 
-      <Switch label="This product has variants" hint="The same item in different colours or designs." on={hasVariants}
+      <Switch label="This product has variants" hint="Different colours or designs" on={hasVariants}
         onChange={() => setTypes(hasVariants ? types.filter((t) => t === "size") : [...types, "colour"])} />
       {hasVariants && (
         <div className="space-y-4 pl-14">
@@ -212,7 +211,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
               </div>
             </fieldset>
           ) : (
-            <Button type="button" variant="ghost" onClick={() => setTypes([...types, "extra"])}>+ Another kind of choice, such as blouse or material</Button>
+            <Button type="button" variant="ghost" onClick={() => setTypes([...types, "extra"])}>+ Another choice, such as blouse</Button>
           )}
         </div>
       )}
@@ -230,17 +229,17 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
         {several && (
           <>
             <p className="text-sm text-stone-600">
-              {chosen.length} of {rows.length} will be sold. Change any price that differs, and untick what you do not have.
+              Change any price that differs, and untick what you do not have.
             </p>
             <div className="relative overflow-x-auto rounded-lg border border-stone-200">
-              <table style={stackLabels(["Sell", "", "Price (₹)", "MRP (₹)", "Stock", ...(codes ? ["Item code"] : [])])} className="stack-table stack-compact w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+              <table style={stackLabels(["Sell", "", "Price (₹)", "MRP (₹)", "Stock"])} className="stack-table stack-compact w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
                 <thead className="bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
-                  <tr><th>Sell</th><th>{hasVariants ? (hasSizes ? "Variant and size" : "Variant") : "Size"}</th><th>Price (₹)</th><th>MRP (₹)</th><th>Stock</th>{codes && <th>Item code</th>}</tr>
+                  <tr><th>Sell</th><th>{hasVariants ? (hasSizes ? "Variant and size" : "Variant") : "Size"}</th><th>Price (₹)</th><th>MRP (₹)</th><th>Stock</th></tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {rows.map((row) => {
                     const label = [row.colour, row.size, row.extra].filter(Boolean).join(", ");
-                    const cell = (field: "price" | "mrp" | "stock" | "sku", width: string, extra: object) => (
+                    const cell = (field: "price" | "mrp" | "stock", width: string, extra: object) => (
                       <td>
                         <input aria-label={`${field} for ${label}`} value={row[field]} disabled={!row.on}
                           onChange={(e) => edit(row.key, { [field]: e.target.value })} className={`${input} disabled:opacity-40 ${width}`} {...extra} />
@@ -253,14 +252,12 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
                         {cell("price", "!w-24", { required: row.on, inputMode: "decimal", pattern: PRICE_PATTERN })}
                         {cell("mrp", "!w-24", { inputMode: "decimal", pattern: PRICE_PATTERN })}
                         {cell("stock", "!w-20", { required: row.on, type: "number", min: 0, max: 1_000_000, step: 1 })}
-                        {codes && cell("sku", "!w-40", { maxLength: 60, placeholder: "Automatic" })}
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <Button type="button" variant="ghost" onClick={() => setCodes(!codes)}>{codes ? "Hide item codes" : "Use my own item codes (optional)"}</Button>
           </>
         )}
       </div>

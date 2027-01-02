@@ -5,7 +5,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  addVariants, createCategory, createProduct, deleteCategory, deleteVariant, getActiveProduct, getProduct,
+  addVariants, createCategory, createProduct, deleteCategory, deleteProduct, deleteVariant, getActiveProduct, getProduct,
   listCategories, listProducts, moveCategory, requireShop, rupeesToPaise, saveVariant, slugify, updateCategory,
   updateProduct, type Shop,
 } from "../src/catalogue";
@@ -217,6 +217,18 @@ describe("photos", () => {
     for (let i = 0; i < 8; i++) await addProductImage(owner, product.id, small);
     await expect(addProductImage(owner, product.id, small)).rejects.toThrow("8 photos");
   }, 30_000);
+
+  it("deletes a product with its photos, once, and only in its own shop", async () => {
+    const product = await createProduct(owner, { title: "Going" }, item("P3"));
+    await addProductImage(owner, product.id, await picture());
+    const [photo] = (await getProduct(owner.id, product.id))!.images;
+    await deleteProduct(shop, product.id);
+    expect(await getProduct(owner.id, product.id)).not.toBeNull();
+    await deleteProduct(owner, product.id);
+    await deleteProduct(owner, product.id);
+    expect(await getProduct(owner.id, product.id)).toBeNull();
+    expect((await localImageResponse(photo!.key)).status).toBe(404);
+  });
 
   it("sets and clears a category picture", async () => {
     const category = await createCategory(owner, "Pictured");

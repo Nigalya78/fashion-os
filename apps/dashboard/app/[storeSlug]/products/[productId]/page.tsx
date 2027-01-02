@@ -2,12 +2,13 @@ import { getProduct, listCategories, MAX_PHOTOS, mediaUrl } from "@fashionos/cor
 import { BackIcon, buttonClasses, Card, ExternalIcon, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addVariantsAction, duplicateProductAction, updateProductAction } from "@/app/catalogue-actions";
+import { addVariantsAction, deleteProductAction, duplicateProductAction, updateProductAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
 import { PhotoManager } from "@/components/photos";
 import { ProductFields } from "@/components/product-fields";
 import { VariantBuilder } from "@/components/variant-builder";
 import { VariantTable } from "@/components/variant-table";
+import { deleteQuestion } from "@/lib/delete-question";
 import { requireShopPage, shopUrl } from "@/lib/shop";
 
 type Props = {
@@ -40,22 +41,22 @@ export default async function EditProduct({ params, searchParams }: Props) {
       <Link href={`/${store.slug}/products`} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
         <BackIcon className="h-4 w-4" /> Products
       </Link>
-      <PageHeader title={product.title} description="Product pages update at once; shop listings within half a minute."
+      <PageHeader title={product.title}
         actions={<>
           {product.status === "ACTIVE" && (
             <a href={`${shopUrl(store.slug)}/p/${product.slug}`} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
               <ExternalIcon className="h-4 w-4" /> View in shop
             </a>
           )}
-          <ActionForm action={duplicateProductAction.bind(null, store.slug, product.id)} submit="Copy product" variant="secondary" quiet />
-          <Link href={`/${store.slug}/products/new`} className={buttonClasses()}>Add another</Link>
+          <ActionForm action={duplicateProductAction.bind(null, store.slug, product.id)} submit="Copy" variant="secondary" quiet />
+          <ActionForm action={deleteProductAction.bind(null, store.slug, product.id, "product")} submit="Delete" variant="danger" confirm={deleteQuestion(product.title)} quiet />
         </>} />
-      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice}</p>}
-      <Card title="Photos" description={`Up to ${MAX_PHOTOS}. The first one is shown in your shop's listings.`}>
+      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice} <Link href={`/${store.slug}/products/new`} className="underline">Add another product</Link></p>}
+      <Card title="Photos" description={`Up to ${MAX_PHOTOS}, the main one first.`}>
         <PhotoManager storeSlug={store.slug} productId={product.id} values={values} max={MAX_PHOTOS}
           photos={product.images.map((i) => ({ id: i.id, url: mediaUrl(i.key, true), variants: i.variants }))} />
       </Card>
-      <Card title="Price and stock" description="Change what you need, then save once. Untick Sell to hide a combination from shoppers." flush>
+      <Card title="Price and stock" description="Untick Sell to hide one from shoppers." flush>
         <VariantTable storeSlug={store.slug} productId={product.id}
           optionName={product.optionName} variants={product.variants} />
       </Card>

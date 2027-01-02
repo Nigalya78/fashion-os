@@ -27,11 +27,7 @@ export default async function Payment({ params }: { params: Promise<{ storeSlug:
             <Field label="Your UPI ID" name="upiId" defaultValue={upiId} maxLength={260} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="yourshop@okaxis" hint="Check it twice: the money goes here." />
             <Field label="Name on that account" name="upiName" defaultValue={upiName} maxLength={60} autoComplete="off" hint="Shoppers see it, so they know they are paying the right person." />
           </div>
-          <ol className="mt-5 list-decimal space-y-1 pl-5 text-sm text-stone-600">
-            <li>The shopper orders, then pays with a QR code or their UPI app.</li>
-            <li>They send you the reference number. The order says “Customer says paid”.</li>
-            <li>Check the money in your own bank or UPI app, then press Payment received. Now you can pack it.</li>
-          </ol>
+          <p className="mt-4 text-sm text-stone-600">After paying, the shopper sends you the reference number. Check the money in your own account, press Payment received on the order, and then pack it.</p>
         </Card>
       </ActionForm>
     </>

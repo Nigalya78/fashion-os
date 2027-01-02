@@ -2,6 +2,7 @@
 
 import { PRICE_PATTERN } from "@fashionos/core/validation";
 import { Button, controlClasses, stackLabels } from "@fashionos/ui";
+import { useConfirm } from "@fashionos/ui/confirm";
 import { useState, useTransition, type FormEvent } from "react";
 import { deleteVariantAction, saveVariantsAction } from "@/app/catalogue-actions";
 
@@ -53,6 +54,7 @@ export function VariantTable({ storeSlug, productId, variants, optionName }: {
   }
   const [message, setMessage] = useState<{ error?: string; saved?: boolean }>({});
   const [busy, start] = useTransition();
+  const { ask, dialog } = useConfirm();
   const set = (id: string, change: object) => {
     setMessage({});
     setRows(rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
@@ -62,8 +64,8 @@ export function VariantTable({ storeSlug, productId, variants, optionName }: {
     event.preventDefault();
     start(async () => setMessage(await saveVariantsAction(storeSlug, productId, rows)));
   }
-  function remove(id: string) {
-    if (!window.confirm("Remove this combination for good? To only hide it, untick Sell instead.")) return;
+  async function remove(id: string) {
+    if (!(await ask({ text: "Remove this combination for good? To only hide it, untick Sell instead.", yes: "Remove", danger: true }))) return;
     start(async () => {
       const result = await deleteVariantAction(storeSlug, productId, id);
       setMessage(result.error ? result : {});
@@ -77,6 +79,7 @@ export function VariantTable({ storeSlug, productId, variants, optionName }: {
   const cell = `${controlClasses} !mt-0 !py-1.5`;
   return (
     <form onSubmit={save}>
+      {dialog}
       <div className="relative overflow-x-auto">
         <table style={stackLabels(["Sell", ...(used.colour ? ["Colour"] : []), ...(used.size ? ["Size"] : []), ...(used.extra ? [optionName || "Type"] : []), "Price (₹)", "MRP (₹)", "Stock", ...(codes ? ["Item code"] : []), ""])}
           className="stack-table stack-compact w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">

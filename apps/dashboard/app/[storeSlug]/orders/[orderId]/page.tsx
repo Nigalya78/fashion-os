@@ -70,7 +70,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             )}
             {order.returnStatus === "APPROVED" && (
               <ActionForm action={answerReturnAction.bind(null, store.slug, order.id, "RETURNED")} submit="Parcel is back" quiet
-                confirm="The items go back into stock and the order is closed. Continue?" />
+                confirm="Is the parcel back with you? The items go back into stock and the order is closed." />
             )}
           </div>
         </Card>

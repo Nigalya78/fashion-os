@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@fashionos/ui/confirm";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -17,6 +18,10 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
   onSaved?: (form: FormData) => void; children?: React.ReactNode; className?: string;
 }) {
   const router = useRouter();
+  const { ask, dialog } = useConfirm({
+    panel: "rounded-[var(--shop-radius,1rem)] bg-white", yes: "shop-button",
+    no: "rounded-[var(--shop-button-radius)] border border-stone-300 px-4 py-2.5 text-sm font-semibold",
+  });
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +31,8 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (confirm && !window.confirm(confirm)) return;
     const form = event.currentTarget;
+    if (confirm && !(await ask({ text: confirm, yes: submit }))) return;
     setBusy(true);
     setError("");
     setErrors({});
@@ -61,6 +66,7 @@ export function PostForm({ action, submit, fields = [], hidden = {}, confirm, pl
   return (
     // method="post" keeps what is typed out of the address even before the script loads.
     <form action={action} method="post" onSubmit={send} className={className} noValidate>
+      {dialog}
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       {fields.map(({ name, label, value, hint, optional, wide, rows, ...rest }) => {
         const wrong = errors[name];

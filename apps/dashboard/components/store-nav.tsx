@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CashIcon, CategoryIcon, CheckIcon, CloseIcon, DeliveryIcon, ExternalIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
+  CashIcon, CategoryIcon, ChartIcon, CheckIcon, CloseIcon, DeliveryIcon, ExternalIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
   ProductIcon, StoreIcon, UserCheckIcon,
 } from "@fashionos/ui";
 import Link from "next/link";
@@ -13,6 +13,7 @@ const items = [
   { path: "/orders", label: "Orders", Icon: OrderIcon },
   { path: "/products", label: "Products", Icon: ProductIcon },
   { path: "/categories", label: "Categories", Icon: CategoryIcon },
+  { path: "/reports", label: "Reports", Icon: ChartIcon, needs: "manage" },
   { path: "/discounts", label: "Discounts", Icon: CashIcon, needs: "manage" },
   { path: "/customers", label: "Customers", Icon: UserCheckIcon },
   { path: "/reviews", label: "Reviews", Icon: CheckIcon, count: "reviews" },

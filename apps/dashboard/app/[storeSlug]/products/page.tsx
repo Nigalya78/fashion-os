@@ -6,21 +6,21 @@ import { ActionForm } from "@/components/action-form";
 import { deleteQuestion } from "@/lib/delete-question";
 import { requireShopPage } from "@/lib/shop";
 
-type Filters = { q?: string; category?: string; status?: string; cursor?: string };
+type Filters = { q?: string; category?: string; status?: string; stock?: string; cursor?: string };
 type Props = { params: Promise<{ storeSlug: string }>; searchParams: Promise<Filters> };
 
 const statuses = { ACTIVE: ["On sale", "green"], DRAFT: ["Draft", "amber"], ARCHIVED: ["Archived", "neutral"] } as const;
 
 export default async function Products({ params, searchParams }: Props) {
   const store = await requireShopPage(params);
-  const { q = "", category = "", status = "", cursor } = await searchParams;
+  const { q = "", category = "", status = "", stock: level = "", cursor } = await searchParams;
   const [{ products, nextCursor }, categories] = await Promise.all([
-    listProducts(store.id, { cursor, search: String(q), categoryId: category, status }),
+    listProducts(store.id, { cursor, search: String(q), categoryId: category, status, stock: level }),
     listCategories(store.id),
   ]);
-  const filtered = Boolean(q || category || status);
+  const filtered = Boolean(q || category || status || level);
   const add = <Link href={`/${store.slug}/products/new`} className={buttonClasses()}><PlusIcon className="h-4 w-4" /> Add product</Link>;
-  const next = new URLSearchParams(Object.entries({ q: String(q), category, status, cursor: nextCursor ?? "" }).filter(([, v]) => v));
+  const next = new URLSearchParams(Object.entries({ q: String(q), category, status, stock: level, cursor: nextCursor ?? "" }).filter(([, v]) => v));
   const control = `${controlClasses} !mt-0 !w-auto`;
   return (
     <>
@@ -34,6 +34,11 @@ export default async function Products({ params, searchParams }: Props) {
         <select name="status" defaultValue={status} aria-label="Status" className={control}>
           <option value="">All statuses</option>
           {Object.entries(statuses).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <select name="stock" defaultValue={level} aria-label="Stock" className={control}>
+          <option value="">Any stock</option>
+          <option value="low">Running low</option>
+          <option value="out">Something sold out</option>
         </select>
         <Button type="submit" variant="secondary">Filter</Button>
         {filtered && <Link href={`/${store.slug}/products`} className={buttonClasses("ghost")}>Clear</Link>}

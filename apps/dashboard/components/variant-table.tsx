@@ -112,7 +112,7 @@ export function VariantTable({ storeSlug, productId, variants, optionName }: {
                   {field("mrp", "!w-24", { inputMode: "decimal", pattern: PRICE_PATTERN })}
                   {field("stock", "!w-20", { required: true, type: "number", min: 0, max: 1_000_000, step: 1 })}
                   {codes && field("sku", "!w-40", { maxLength: 60, placeholder: "Automatic" })}
-                  <td>{rows.length > 1 && <button type="button" disabled={busy} onClick={() => remove(r.id)} className="text-sm text-red-700 hover:underline">Remove</button>}</td>
+                  <td>{rows.length > 1 && <button type="button" disabled={busy} onClick={() => remove(r.id)} className="py-1 text-sm text-red-700 hover:underline">Remove</button>}</td>
                 </tr>
               );
             })}

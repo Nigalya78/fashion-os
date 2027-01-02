@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isId } from "./ids";
 import { deleteImage, ImageError, saveImage } from "./media";
 import { getLimits, hasRoom, type PlanSource } from "./plans";
+import { LOW_STOCK } from "./reports";
 import { findMembership } from "./stores";
 
 export const PAGE_SIZE = 24;
@@ -620,6 +621,8 @@ interface ListOptions {
   inStock?: boolean;
   /** Only products selling below their MRP. */
   onOffer?: boolean;
+  /** Products with a size or colour that is running low, or is sold out. */
+  stock?: string;
   /** Only products with a photo. */
   withPhoto?: boolean;
 }
@@ -653,7 +656,7 @@ export function findProductByCode(storeId: string, code: string) {
 
 /** A page at a time, by cursor. With `activeOnly` it is what shoppers may see. */
 export async function listProducts(storeId: string, options: ListOptions = {}) {
-  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, withPhoto } = options;
+  const { cursor, categorySlug, activeOnly, search, categoryId, status, sort, size, colour, maxPricePaise, inStock, onOffer, stock, withPhoto } = options;
   const term = search?.trim().slice(0, 60);
   const onSale = activeOnly ? { isActive: true } : {};
   // Size, colour and stock must be true of one and the same combination.
@@ -674,6 +677,7 @@ export async function listProducts(storeId: string, options: ListOptions = {}) {
         AND: [
           ...(term ? term.split(/\s+/).slice(0, 6).map((word) => matching(word, onSale)) : []),
           // With every combination unticked there is nothing to show or buy.
+          ...(stock === "low" || stock === "out" ? [{ variants: { some: { isActive: true, stock: stock === "out" ? 0 : { lte: LOW_STOCK } } } }] : []),
           ...(activeOnly ? [{ variants: { some: { isActive: true } } }] : []),
         ],
         ...(!onOffer && Object.keys(wanted).length > 0 && { variants: { some: { ...wanted, ...onSale } } }),

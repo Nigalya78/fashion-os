@@ -1,6 +1,6 @@
-import { formatPaise, getLimits, listOrders, parseHome, parseProfile } from "@fashionos/core";
+import { formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, variantLabel } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
-import { buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrdersTable } from "@/components/orders-table";
@@ -13,7 +13,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
   if (!membership) notFound();
   const { store } = membership;
 
-  const [[products, newOrders, sales], { orders }] = await Promise.all([
+  const [[products, newOrders, sales], { orders }, low] = await Promise.all([
     withStore(store.id, async (tx) => [
       await tx.product.count({ where: { status: { not: "ARCHIVED" } } }),
       await tx.order.count({ where: { status: "CONFIRMED" } }),
@@ -28,6 +28,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
       }),
     ] as const),
     listOrders(store.id, undefined, 5),
+    lowStock(store.id),
   ]);
   const limits = getLimits(store);
   const url = shopUrl(store.slug);
@@ -84,6 +85,24 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
           <EmptyState icon={<OrderIcon />} title="No orders yet">Share your shop address with customers. Orders will show up here.</EmptyState>
         )}
       </Card>
+
+      {low.count > 0 && (
+        <Card title="Running low" description={`${LOW_STOCK} or fewer left. Add stock before they sell out.`} flush>
+          <ul className="divide-y divide-stone-100">
+            {low.items.map((v) => (
+              <li key={v.id}>
+                <Link href={`/${store.slug}/products/${v.product.id}`} className="flex items-center justify-between gap-4 px-5 py-3 text-sm hover:bg-stone-50">
+                  <span className="min-w-0 break-words"><span className="font-medium">{v.product.title}</span>{variantLabel(v) && <span className="text-stone-500"> · {variantLabel(v)}</span>}</span>
+                  <span className="flex-none"><Badge tone={v.stock ? "amber" : "red"}>{v.stock ? `${v.stock} left` : "Sold out"}</Badge></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-stone-100 px-5 py-3 text-sm">
+            <Link href={`/${store.slug}/products?stock=low&status=ACTIVE`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{low.count > low.items.length ? `See all ${low.count}` : "See the products"}</Link>
+          </p>
+        </Card>
+      )}
 
       <Card title="Your plan">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

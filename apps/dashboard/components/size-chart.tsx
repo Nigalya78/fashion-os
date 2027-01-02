@@ -33,7 +33,7 @@ export function SizeChartFields({ initial = [] }: { initial?: { size: string; bu
                     <td key={c}><input aria-label={`${c} for ${r.size || "new size"}`} type="number" min={1} max={200} step={0.5} value={r[c]}
                       onChange={(e) => set(r.id, c, e.target.value)} className={`${controlClasses} !mt-0 !w-20`} /></td>
                   ))}
-                  <td><button type="button" onClick={() => setRows(rows.filter((x) => x.id !== r.id))} className="text-sm text-red-700 hover:underline">Remove</button></td>
+                  <td><button type="button" onClick={() => setRows(rows.filter((x) => x.id !== r.id))} className="py-1 text-sm text-red-700 hover:underline">Remove</button></td>
                 </tr>
               ))}
             </tbody>

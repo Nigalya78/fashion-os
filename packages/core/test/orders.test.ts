@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addVariants, createProduct, deleteVariant, getProduct, requireShop, saveVariant, updateProduct, type Shop } from "../src/catalogue";
 import { parseCart, serialiseCart, setCartLine, shippingFor } from "../src/checkout-rules";
-import { addToCart, bestsellerIds, getOrder, placeCodOrder, priceCart, setShipping, updateOrderStatus } from "../src/orders";
+import { addToCart, bestsellerIds, getOrder, placeOrder, priceCart, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -25,7 +25,7 @@ async function makeItem(stock: number, price = "500", target = shop) {
 }
 const stockOf = async (productId: string) => (await getProduct(shop.id, productId))!.variants[0]?.stock;
 const order = (lines: { variantId: string; quantity: number }[], total: number, key: string = randomUUID()) =>
-  placeCodOrder({ storeId: shop.id, lines, address: address(), checkoutKey: key, expectedTotalPaise: total });
+  placeOrder({ storeId: shop.id, lines, address: address(), checkoutKey: key, expectedTotalPaise: total });
 
 beforeAll(async () => {
   for (const id of [userId, `${userId}-b`]) {
@@ -100,7 +100,7 @@ describe("checkout with cash on delivery", () => {
     await expect(order(lines, 1)).rejects.toThrow("Prices have changed");
     const theirs = await makeItem(5, "1", other);
     await expect(order([{ variantId: theirs.variantId, quantity: 1 }], 8100)).rejects.toThrow("no longer on sale");
-    await expect(placeCodOrder({ storeId: shop.id, lines, address: { ...address(), phone: "123" }, checkoutKey: randomUUID(), expectedTotalPaise: 58000 }))
+    await expect(placeOrder({ storeId: shop.id, lines, address: { ...address(), phone: "123" }, checkoutKey: randomUUID(), expectedTotalPaise: 58000 }))
       .rejects.toThrow("mobile");
     await updateProduct(shop, item.productId, { title: "Hidden", status: "DRAFT" });
     await expect(order(lines, 58000)).rejects.toThrow("no longer on sale");

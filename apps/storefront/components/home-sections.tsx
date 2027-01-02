@@ -41,7 +41,7 @@ export function Hero({ template, words, name, tagline, categories, photoKey, has
   const button = words.heroButton || "Shop now";
   const label = words.heroLabel || { modern: "New season", classic: "The new collection", soft: "Just arrived ✦" }[template];
   const heading = words.heroHeading || (template === "soft" ? line : name);
-  const text = words.heroText || (template === "soft" ? `Fresh picks from ${name}. Choose your size and colour, and pay in cash at your door.` : line);
+  const text = words.heroText || (template === "soft" ? `Fresh picks from ${name}. Choose your size and colour, and we bring it to your door.` : line);
   const shop = <Link href="/shop" className="shop-button">{button} <ArrowIcon className="h-4 w-4" /></Link>;
   const offers = hasOffers && (
     <Link href="/shop?offer=1" className="inline-flex items-center justify-center rounded-[var(--shop-button-radius)] border border-current px-7 py-3 text-sm font-bold">

@@ -18,6 +18,7 @@ const items = [
   { path: "/reviews", label: "Reviews", Icon: CheckIcon, count: "reviews" },
   { path: "/messages", label: "Messages", Icon: OrderIcon, count: "messages" },
   { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
+  { path: "/payment", label: "Payment", Icon: CashIcon, needs: "own" },
   { path: "/team", label: "Staff", Icon: UserCheckIcon, needs: "own" },
   // What shoppers see, kept apart from the daily work.
   { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage", website: true },

@@ -17,7 +17,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ host:
   return (
     <>
       <Link href="/account#orders" className="mb-6 inline-block py-1 text-sm opacity-70 hover:underline">← Your orders</Link>
-      <OrderView order={order} store={store} back={`/account/orders/${order.id}`} signedIn toReview={await reviewableProducts(store.id, order.id)} />
+      <OrderView order={order} store={store} back={`/account/orders/${order.id}`} signedIn mayCancel toReview={await reviewableProducts(store.id, order.id)} />
     </>
   );
 }

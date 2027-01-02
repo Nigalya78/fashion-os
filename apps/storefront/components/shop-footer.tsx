@@ -7,7 +7,7 @@ export type FooterLink = [href: string, label: string];
 
 interface Props {
   template: "modern" | "classic" | "soft"; storeName: string; logo: string; profile: ReturnType<typeof parseProfile>;
-  delivery: string; categories: { slug: string; name: string }[]; offers: boolean; arrivals: boolean; paused: boolean;
+  delivery: string; payment: { title: string; text: string }; categories: { slug: string; name: string }[]; offers: boolean; arrivals: boolean; paused: boolean;
 }
 
 // The footer in each template's manner.
@@ -27,7 +27,7 @@ const icons = {
   Instagram: "M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M17 7h.01",
 };
 
-export function ShopFooter({ template, storeName, logo, profile, delivery, categories, offers, arrivals, paused }: Props) {
+export function ShopFooter({ template, storeName, logo, profile, delivery, payment, categories, offers, arrivals, paused }: Props) {
   const look = looks[template];
   const year = new Date().getFullYear();
   if (paused) {
@@ -41,7 +41,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, categ
   ].filter(Boolean) as [keyof typeof icons, string][];
   const promises = [
     [DeliveryIcon, "Delivery", delivery],
-    [CashIcon, "Cash on delivery", "Pay when your order arrives"],
+    [CashIcon, payment.title, payment.text],
     profile.returns ? [SizeIcon, "Returns and exchange", "See how it works"] : null,
   ].filter(Boolean) as [typeof CashIcon, string, string][];
   const columns: [string, FooterLink[]][] = [

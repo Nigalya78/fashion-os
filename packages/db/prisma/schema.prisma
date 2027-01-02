@@ -52,6 +52,8 @@ enum OrderStatus {
 enum PaymentMethod {
   COD
   RAZORPAY
+  /// To the seller's own UPI ID; the seller confirms it arrived.
+  UPI
 }
 
 enum PaymentStatus {
@@ -93,6 +95,8 @@ model Store {
   theme         Json        @default("{}")
   themeDraft    Json        @default("{}")
   shipping      Json        @default("{}")
+  /// Cash on delivery on or off, and the UPI ID shoppers pay to.
+  payment       Json        @default("{}")
   profile       Json        @default("{}")
   /// Banners, announcement and sections of the shop's home page.
   home          Json        @default("{}")
@@ -467,6 +471,10 @@ model Order {
   taxPaise        Int           @default(0)
   totalPaise      Int
   shippingAddress Json
+  /// The UPI reference number the shopper gave after paying.
+  paymentRef      String        @default("")
+  /// When the seller said the money arrived. Never set for cash on delivery.
+  paidAt          DateTime?
   /// Set only when the order was placed or claimed while signed in.
   accountId       String?
   courier         String        @default("")

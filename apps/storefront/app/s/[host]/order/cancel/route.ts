@@ -1,14 +1,16 @@
-import { OrderError, rateLimiter, cancelOwnOrder } from "@fashionos/core";
+import { cancelOwnOrder, OrderError, ownsOrder, rateLimiter } from "@fashionos/core";
 import { answerForm } from "@/lib/request";
-import { canSeeOrder } from "@/lib/shopper";
+import { getShopper } from "@/lib/shopper";
 
 const allow = rateLimiter(10, 10 * 60_000);
 
+/** From the shopper's own account only. Everyone else asks the shop. */
 export async function POST(request: Request) {
   return answerForm(request, allow, async (store, form) => {
     const orderId = String(form.get("orderId") ?? "");
-    if (!(await canSeeOrder(store.id, orderId))) throw new OrderError("Open the order again and try once more");
+    const shopper = await getShopper(store.id);
+    if (!shopper || !(await ownsOrder(store.id, shopper.id, orderId))) throw new OrderError("Sign in and open the order from your account");
     await cancelOwnOrder(store.id, orderId);
-    return { next: form.get("back") === "/order/placed" ? "/order/placed" : `/account/orders/${orderId}` };
+    return { next: `/account/orders/${orderId}` };
   });
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
-import { answerReturn, cancelOwnOrder, getOrder, placeCodOrder, requestReturn, setTracking, updateOrderStatus } from "../src/orders";
+import { answerReturn, cancelOwnOrder, getOrder, placeOrder, requestReturn, setTracking, updateOrderStatus } from "../src/orders";
 import { changeShopperPassword, changeShopperWishlist, claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, renameShopper, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
 import { listNewAccounts } from "../src/customers";
 import { createStore } from "../src/stores";
@@ -15,7 +15,7 @@ let variantId: string;
 let productId: string;
 const who = { name: "Meena", phone: "9876500001", password: "long-enough" };
 const address = { name: "Meena", phone: who.phone, address: "12 Main Road", city: "Madurai", state: "Tamil Nadu", pincode: "625001" };
-const order = (accountId?: string) => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address, checkoutKey: randomUUID(), expectedTotalPaise: 50000, accountId });
+const order = (accountId?: string) => placeOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address, checkoutKey: randomUUID(), expectedTotalPaise: 50000, accountId });
 const stock = async () => (await getProduct(shop.id, productId))!.variants[0]!.stock;
 
 beforeAll(async () => {

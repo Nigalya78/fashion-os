@@ -1,6 +1,7 @@
-import { formatPaise, parseProfile, whatsappUrl, type getOrder } from "@fashionos/core";
+import { canCancelOwn, formatPaise, parseProfile, whatsappUrl, type getOrder } from "@fashionos/core";
 import { CheckIcon } from "@fashionos/ui";
 import Link from "next/link";
+import { PayByUpi } from "./pay-by-upi";
 import { PostForm } from "./post-form";
 import { PrintBill } from "./print-bill";
 import { ReviewForms } from "./review-form";
@@ -13,19 +14,24 @@ const returns: Record<string, string> = { REQUESTED: "Return requested", APPROVE
 
 /** One or two words for where an order is. */
 export function orderState({ status, returnStatus }: { status: string; returnStatus: string }) {
+  if (status === "PENDING_PAYMENT") return "Waiting for payment";
   return returns[returnStatus] ?? steps.find(([s]) => s === status)?.[1] ?? "Cancelled";
 }
 
 /** An order as its shopper sees it, with everything they can still do to it. */
-export function OrderView({ order, store, back, kept = false, signedIn, toReview }: {
-  order: Order; store: { name: string; profile: unknown }; back: string; kept?: boolean; signedIn: boolean;
+export function OrderView({ order, store, back, kept = false, signedIn, mayCancel = false, toReview }: {
+  order: Order; store: { name: string; profile: unknown; payment: unknown }; back: string; kept?: boolean; signedIn: boolean;
+  /** Only on the page in their own account. */
+  mayCancel?: boolean;
   toReview: { productId: string; title: string }[];
 }) {
-  const reached = steps.findIndex(([status]) => status === order.status);
+  const upi = order.paymentMethod === "UPI";
+  const unpaid = order.status === "PENDING_PAYMENT";
+  const reached = unpaid ? 0 : steps.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
   const { whatsapp, returns: policy, address, phone } = parseProfile(store.profile);
   const to = order.shippingAddress as Record<string, string>;
-  const heading = order.returnStatus === "RETURNED" ? "was returned" : cancelled ? "was cancelled" : order.status === "CONFIRMED" ? "placed" : steps[reached]?.[1].toLowerCase();
+  const heading = order.returnStatus === "RETURNED" ? "was returned" : cancelled ? "was cancelled" : reached === 0 ? "placed" : steps[reached]?.[1].toLowerCase();
   const note = {
     REQUESTED: "You asked to return this order. The shop will answer soon.",
     APPROVED: "The shop accepted your return. They will tell you how to send it back.",
@@ -43,16 +49,20 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
         <p className="text-xl font-bold">{store.name}</p>
         {address && <p>{address}</p>}
         {phone && <p>{phone}</p>}
-        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · Cash on delivery</p>
+        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · {upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : "Cash on delivery"}</p>
       </div>
       <h1 className="shop-heading mt-6 text-3xl font-semibold">Order #{order.number} {heading}</h1>
-      {!cancelled && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
+      {!cancelled && !upi && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
+      {unpaid && !order.paymentRef && <p className="mt-3 opacity-80">Pay by UPI so the shop can pack it.</p>}
+      {!cancelled && order.paidAt && <p className="mt-3 opacity-80">Your payment of {formatPaise(order.totalPaise)} has arrived.</p>}
+      {cancelled && upi && (order.paidAt || order.paymentRef) && <p className="mt-3 opacity-80">If you have paid, contact the shop about your money.</p>}
       {kept && (
         <p role="status" className="mt-4 rounded-lg bg-amber-100 px-4 py-3 text-sm font-medium text-amber-900">
           This order was already placed with the delivery details you sent first. To change them, contact the shop.
         </p>
       )}
       {note && <p role="status" className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{note}</p>}
+      {unpaid && <PayByUpi order={order} store={store} back={back} />}
       {!cancelled && (
         <ol aria-label="Progress" className="print:hidden mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">
           {steps.map(([status, label], i) => (
@@ -87,7 +97,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
       <div className="mt-8 flex flex-wrap justify-center gap-3 print:hidden">
         <form action="/order/again" method="post"><input type="hidden" name="orderId" value={order.id} /><button className="shop-button">Order again</button></form>
         {whatsapp && <a href={whatsappUrl(whatsapp, `Hello, this is about my order #${order.number}.`)} target="_blank" rel="noreferrer" className="shop-button !bg-emerald-700">Message the shop</a>}
-        {order.status === "CONFIRMED" && (
+        {mayCancel && canCancelOwn(order) && (
           <PostForm plain action="/order/cancel" submit="Cancel order" className="grid gap-3" hidden={{ orderId: order.id, back }} confirm="Cancel this order? This cannot be undone." />
         )}
       </div>

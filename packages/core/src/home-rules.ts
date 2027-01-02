@@ -54,15 +54,15 @@ export const priceSteps = (cheapestPaise: number, dearestPaise: number) => {
 };
 
 /** The four points under the top of the page, as they read until a seller changes them. */
-export const standardPoints = (delivery: string) => [
+export const standardPoints = (delivery: string, payment = { title: "Cash on delivery", text: "Pay when it arrives" }) => [
   { title: "Delivery", text: delivery },
-  { title: "Cash on delivery", text: "Pay when it arrives" },
+  payment,
   { title: "Sizes and colours", text: "Sold-out options are marked" },
   { title: "Quick checkout", text: "No account needed" },
 ];
 
 /** A point the seller has not touched is the standard one; otherwise it is what they typed. */
-export const homePoints = (words: HomeWords, delivery: string) => standardPoints(delivery).map((standard, i) => {
+export const homePoints = (words: HomeWords, delivery: string, payment?: { title: string; text: string }) => standardPoints(delivery, payment).map((standard, i) => {
   const title = words[`point${i + 1}Title` as HomeWord];
   const text = words[`point${i + 1}Text` as HomeWord];
   return title || text ? { title: title || standard.title, text } : standard;

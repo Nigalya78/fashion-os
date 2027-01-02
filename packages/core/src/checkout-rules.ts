@@ -125,3 +125,44 @@ export const photoShows = (ticked: string[], v: { colour: string; extra: string 
 /** How many different looks a product has. Sizes of the same thing do not count. */
 export const variantCount = (variants: { colour: string; extra: string }[]) =>
   new Set(variants.map((v) => JSON.stringify([v.colour.toLowerCase(), v.extra.toLowerCase()]))).size;
+
+// ---------- payment ----------
+
+export const paymentMethods = ["COD", "UPI"] as const;
+export type PaymentChoice = (typeof paymentMethods)[number];
+
+/** A UPI ID, like name@bank. */
+export const upiPattern = /^[\w.-]{2,200}@[a-z][a-z0-9.]{1,60}$/i;
+
+const paymentSchema = z.object({
+  cod: z.boolean().catch(true),
+  upiId: z.string().regex(upiPattern).catch(""),
+  upiName: z.string().max(60).catch(""),
+});
+export type PaymentSettings = z.infer<typeof paymentSchema>;
+
+/** A shop that has not chosen takes cash on delivery. */
+export function parsePayment(value: unknown): PaymentSettings {
+  const settings = paymentSchema.parse(value && typeof value === "object" ? value : {});
+  return settings.cod || settings.upiId ? settings : { ...settings, cod: true };
+}
+
+/** What a shopper can choose, the usual one first. */
+export function paymentChoices(value: unknown): PaymentChoice[] {
+  const { cod, upiId } = parsePayment(value);
+  return [...(cod ? ["COD" as const] : []), ...(upiId ? ["UPI" as const] : [])];
+}
+
+/** How the shop takes payment, as a short title and a line under it. */
+export function paymentWords(value: unknown) {
+  const choices = paymentChoices(value);
+  if (choices.length > 1) return { title: "Cash on delivery or UPI", text: "Pay the way you like" };
+  return choices[0] === "UPI" ? { title: "Pay by UPI", text: "With any UPI app" } : { title: "Cash on delivery", text: "Pay when it arrives" };
+}
+
+/** Opens a UPI app with the shop, the amount and the order filled in. Also what the QR code holds. */
+export function upiLink({ upiId, upiName }: PaymentSettings, shopName: string, amountPaise: number, orderNumber: number) {
+  const fields = { pa: upiId, pn: upiName || shopName, am: (amountPaise / 100).toFixed(2), cu: "INR", tn: `Order ${orderNumber}` };
+  // The @ stays as it is: some UPI apps do not read %40.
+  return `upi://pay?${Object.entries(fields).map(([k, v]) => `${k}=${encodeURIComponent(v).replace("%40", "@")}`).join("&")}`;
+}

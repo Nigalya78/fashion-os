@@ -36,9 +36,10 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     { done: products > 0, label: "Add your first product", path: "/products/new" },
     { done: !!(profile.whatsapp || profile.phone), label: "Add your WhatsApp or phone number", path: "/settings" },
     { done: (store.shipping as { flatPaise?: number } | null)?.flatPaise !== undefined, label: "Set your delivery charge", path: "/delivery" },
+    { done: (store.payment as { cod?: boolean } | null)?.cod !== undefined, label: "Choose how shoppers pay", path: "/payment", owner: true },
     { done: !!(profile.logoKey || profile.bannerKey), label: "Add a logo or home page picture", path: "/settings" },
     { done: parseHome(store.home).banners.length > 0, label: "Put a sale banner on your home page", path: "/home-page" },
-  ].filter((s) => membership.role !== "STAFF" || s.path === "/products/new");
+  ].filter((s) => ("owner" in s ? membership.role === "OWNER" : membership.role !== "STAFF" || s.path === "/products/new"));
   const left = steps.filter((s) => !s.done).length;
   const used = limits.products > 0 ? Math.min(100, (products / limits.products) * 100) : 0;
 
@@ -66,7 +67,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Orders to pack" value={newOrders} detail="New cash on delivery orders" />
+        <Stat label="Orders to pack" value={newOrders} detail="Ready for you to pack" />
         <Stat label="Order value, last 30 days" value={formatPaise(sales._sum.totalPaise ?? 0)} detail={`${sales._count} ${sales._count === 1 ? "order" : "orders"}, not counting cancelled`} />
         <Stat label="Products" value={products} detail={limits.products === -1 ? "Unlimited on your plan" : `of ${limits.products} on your plan`} />
       </div>

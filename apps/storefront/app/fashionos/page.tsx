@@ -2,6 +2,7 @@ import { feeFor, formatPaise, getLimits, shopUrl, showMb } from "@fashionos/core
 import { getDb } from "@fashionos/db";
 import { CheckIcon, Wordmark } from "@fashionos/ui";
 import type { Metadata } from "next";
+// Both pictures are small files already, and Vercel does not resize pictures for a project of several apps.
 import Image from "next/image";
 import { TryDesigns } from "@/components/try-designs";
 import { siteUrl } from "@/lib/site";
@@ -99,8 +100,8 @@ export default async function Website() {
             <p className="mt-4 max-w-xl text-lg leading-relaxed text-brand-100">New orders wait at the top with one button each: packed, sent, delivered. Open the same dashboard on a computer when you want the whole picture.</p>
             <figure className="mt-10 sm:mt-14">
               <div className="relative pb-10 sm:pb-16 lg:pr-24">
-                <Image src={reportsPicture} alt="The reports page: sales of the last 30 days as a chart, with the number of orders and the average order" sizes="(min-width: 1152px) 1000px, 95vw" className="w-full rounded-lg max-sm:hidden sm:rounded-xl" />
-                <Image src={ordersPicture} alt="The orders page on a phone: each order with the customer, the total and a button to mark it packed" sizes="(min-width: 1024px) 270px, 260px"
+                <Image unoptimized src={reportsPicture} alt="The reports page: sales of the last 30 days as a chart, with the number of orders and the average order" className="w-full rounded-lg max-sm:hidden sm:rounded-xl" />
+                <Image unoptimized src={ordersPicture} alt="The orders page on a phone: each order with the customer, the total and a button to mark it packed"
                   className="mx-auto w-64 rounded-3xl border-4 border-stone-900 shadow-2xl shadow-black/50 sm:absolute sm:bottom-0 sm:right-4 sm:w-48 lg:right-0 lg:w-64" />
               </div>
               <figcaption className="mt-4 text-sm text-brand-200">The real dashboard, with a sample shop&apos;s orders.</figcaption>

@@ -1,6 +1,7 @@
-import { countOpenReturns, countOrders, listOrders, parsePayment } from "@fashionos/core";
+import { countOpenReturns, countOrders, expireUnpaid, listOrders, paymentChoices } from "@fashionos/core";
 import { Button, buttonClasses, Card, controlClasses, EmptyState, OrderIcon, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
+import { after } from "next/server";
 import { OrdersTable } from "@/components/orders-table";
 import { requireShopPage } from "@/lib/shop";
 
@@ -11,6 +12,7 @@ const tabs = [["", "All"], ["PENDING_PAYMENT", "To be paid"], ["CONFIRMED", "To 
 export default async function Orders({ params, searchParams }: Props) {
   const store = await requireShopPage(params);
   const { cursor, status = "", q = "" } = await searchParams;
+  after(() => expireUnpaid(store.id));
   const [{ orders, nextCursor }, byStatus, openReturns] = await Promise.all([
     listOrders(store.id, cursor, undefined, { status: String(status), search: String(q), returns: status === "RETURNS" }),
     countOrders(store.id),
@@ -18,7 +20,7 @@ export default async function Orders({ params, searchParams }: Props) {
   ]);
   const counts = { ...byStatus, RETURNS: openReturns };
   // A shop that only takes cash has nothing to wait for.
-  const shown = tabs.filter(([value]) => value !== "PENDING_PAYMENT" || parsePayment(store.payment).upiId || byStatus.PENDING_PAYMENT);
+  const shown = tabs.filter(([value]) => value !== "PENDING_PAYMENT" || paymentChoices(store.payment).some((choice) => choice !== "COD") || byStatus.PENDING_PAYMENT);
   return (
     <>
       <PageHeader title="Orders" description="Newest first. Use the button on each row to move it along." />

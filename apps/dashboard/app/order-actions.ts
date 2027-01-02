@@ -1,6 +1,6 @@
 "use server";
 
-import { answerReturn, OrderError, setPayment, setShipping, setTracking, updateOrderStatus, type DeliveryInput, type ReturnAnswer } from "@fashionos/core";
+import { answerReturn, CatalogueError, connectRazorpay, disconnectRazorpay, OrderError, refundOrder, rupeesToPaise, setPayment, setShipping, setTracking, updateOrderStatus, type DeliveryInput, type ReturnAnswer } from "@fashionos/core";
 import type { OrderStatus } from "@fashionos/db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
@@ -39,4 +39,24 @@ export async function setShippingAction(storeSlug: string, input: DeliveryInput)
 export async function setPaymentAction(storeSlug: string, _: FormState, form: FormData) {
   const input = { cod: form.get("cod") === "on", upiId: String(form.get("upiId") ?? ""), upiName: String(form.get("upiName") ?? "") };
   return run(storeSlug, (userId) => setPayment(userId, storeSlug, input));
+}
+
+export async function connectRazorpayAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(storeSlug, (userId) => connectRazorpay(userId, storeSlug, { keyId: String(form.get("keyId") ?? ""), keySecret: String(form.get("keySecret") ?? "") }));
+}
+
+export async function disconnectRazorpayAction(storeSlug: string) {
+  return run(storeSlug, (userId) => disconnectRazorpay(userId, storeSlug));
+}
+
+export async function refundAction(storeSlug: string, orderId: string, _: FormState, form: FormData) {
+  return run(storeSlug, (userId) => {
+    let amount: number;
+    try {
+      amount = rupeesToPaise(String(form.get("amount") ?? ""));
+    } catch (error) {
+      throw error instanceof CatalogueError ? new OrderError(error.message, "amount") : error;
+    }
+    return refundOrder(userId, storeSlug, orderId, amount);
+  });
 }

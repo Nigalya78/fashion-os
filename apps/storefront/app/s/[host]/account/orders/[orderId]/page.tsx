@@ -1,4 +1,4 @@
-import { getOrder, reviewableProducts } from "@fashionos/core";
+import { getFreshOrder, reviewableProducts } from "@fashionos/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -12,7 +12,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ host:
   const { host, orderId } = await params;
   const store = await getStore(host);
   if (!(await getShopper(store.id))) redirect("/account");
-  const order = (await canSeeOrder(store.id, orderId)) && (await getOrder(store.id, orderId));
+  const order = (await canSeeOrder(store.id, orderId)) && (await getFreshOrder(store.id, orderId));
   if (!order) notFound();
   return (
     <>

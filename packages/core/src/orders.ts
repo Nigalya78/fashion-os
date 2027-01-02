@@ -1,7 +1,8 @@
 import { getDb, withStore, type Order, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
+import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parsePayment, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
+import { MIN_ONLINE_PAISE, RazorpayError, settleOnlineOrder } from "./online-payment";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
@@ -94,15 +95,15 @@ interface PlaceOrder {
   couponCode?: string;
   /** The signed-in shopper, if any. */
   accountId?: string;
-  /** COD or UPI, out of what the shop offers. */
+  /** COD, RAZORPAY or UPI, out of what the shop offers. */
   payment?: string;
 }
 
-async function lockOrders(tx: Tx, storeId: string) {
+export async function lockOrders(tx: Tx, storeId: string) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"orders:" + storeId}))::text`;
 }
 
-/** Stock is taken and the order recorded in one transaction. A UPI order then waits until the seller has the money. */
+/** Stock is taken and the order recorded in one transaction. Any other than cash then waits until it is paid. */
 export async function placeOrder({ storeId, lines, address, checkoutKey, expectedTotalPaise, couponCode, accountId, payment = "COD" }: PlaceOrder) {
   const parsed = addressSchema.safeParse(address);
   if (!parsed.success) throw new OrderError(parsed.error.issues[0]?.message ?? "Check your details", undefined, fieldErrors(parsed.error));
@@ -166,6 +167,8 @@ export async function placeOrder({ storeId, lines, address, checkoutKey, expecte
     if (totalPaise > MAX_ORDER_PAISE || subtotalPaise > MAX_STORED_PAISE) throw new OrderError("This order is too large. Please call the shop.");
     if (totalPaise !== expectedTotalPaise) throw new OrderError("Prices have changed. Check the new total and order again.");
 
+    if (paymentMethod === "RAZORPAY" && totalPaise && totalPaise < MIN_ONLINE_PAISE) throw new OrderError("This total is too small to pay online. Choose another way to pay.");
+
     const customer = await tx.customer.upsert({
       where: { storeId_phone: { storeId, phone } },
       create: { storeId, name, phone },
@@ -179,7 +182,8 @@ export async function placeOrder({ storeId, lines, address, checkoutKey, expecte
         customerId: customer.id,
         accountId,
         checkoutKey,
-        status: paymentMethod === "COD" ? "CONFIRMED" : "PENDING_PAYMENT",
+        // A code can make an order free, and then there is nothing to wait for.
+        status: paymentMethod === "COD" || !totalPaise ? "CONFIRMED" : "PENDING_PAYMENT",
         paymentMethod,
         subtotalPaise,
         shippingPaise,
@@ -267,7 +271,7 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Cancelling puts the stock back, exactly once. Call inside the shop's order lock. */
-async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus, order: Order) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
+export async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus, order: Order) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
   const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
   if (!order || !allowed(order.status, order)) throw new OrderError("That order has already changed. Reload the page.");
   const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { ...extra, status } });
@@ -290,9 +294,19 @@ async function changeOrder(userId: string, storeSlug: string, orderId: string, c
   });
 }
 
-export function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
+export async function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
+  const membership = status === "CANCELLED" && isId(orderId) ? await findMembership(userId, storeSlug) : null;
+  // When Razorpay cannot be asked the seller may still cancel: a payment found later is shown as money to send back.
+  if (membership && (await justPaid(membership.storeId, orderId).catch(() => false))) throw new OrderError("The customer has just paid for this order. Reload the page.");
   return changeOrder(userId, storeSlug, orderId, (tx) =>
-    moveOrder(tx, orderId, status, (from) => NEXT_STATUSES[from].includes(status), status === "CONFIRMED" ? { paidAt: new Date() } : {}));
+    // Only Razorpay says that an order paid there is paid.
+    moveOrder(tx, orderId, status, (from, order) => NEXT_STATUSES[from].includes(status) && !(status === "CONFIRMED" && order.paymentMethod === "RAZORPAY"), status === "CONFIRMED" ? { paidAt: new Date() } : {}));
+}
+
+/** Whether an order still shown as unpaid turns out to be paid. */
+async function justPaid(storeId: string, orderId: string) {
+  const waiting = await withStore(storeId, (tx) => tx.order.count({ where: { id: orderId, status: "PENDING_PAYMENT", paymentMethod: "RAZORPAY" } }));
+  return waiting > 0 && (await settleOnlineOrder(storeId, orderId)) === "paid";
 }
 
 /** The courier and its number, shown to the shopper. Blank clears it. */
@@ -314,6 +328,11 @@ export const canCancelOwn = (order: { status: string; paymentMethod: string; pay
 
 /** The caller has checked that the order is theirs. */
 export async function cancelOwnOrder(storeId: string, orderId: string) {
+  const paid = await justPaid(storeId, orderId).catch((error) => {
+    if (error instanceof RazorpayError) throw new OrderError("We could not check your payment just now. Try again in a minute.");
+    throw error;
+  });
+  if (paid) throw new OrderError("This order is paid now. Contact the shop to cancel it.");
   await withStore(storeId, async (tx) => {
     await lockOrders(tx, storeId);
     await moveOrder(tx, orderId, "CANCELLED", (_, order) => canCancelOwn(order));
@@ -328,7 +347,7 @@ export async function givePaymentRef(storeId: string, orderId: string, given: st
     await lockOrders(tx, storeId);
     const used = await tx.order.findFirst({ where: { paymentRef, id: { not: orderId } }, select: { id: true } });
     if (used) throw new OrderError("That number was given for another order. Check it and try again.", "paymentRef");
-    const { count } = await tx.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT" }, data: { paymentRef } });
+    const { count } = await tx.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT", paymentMethod: "UPI" }, data: { paymentRef } });
     if (!count) throw new OrderError("This order is not waiting for payment. Reload the page.");
   });
 }
@@ -437,6 +456,7 @@ export async function setPayment(userId: string, storeSlug: string, input: Payme
   if (upiId && !upiPattern.test(upiId)) throw new OrderError("That is not a UPI ID. It looks like name@bank.", "upiId");
   if (upiName.length > 60) throw new OrderError("Use at most 60 characters", "upiName");
   const cod = input.cod === true;
-  if (!cod && !upiId) throw new OrderError("Turn on cash on delivery or add a UPI ID, so people can order", "upiId");
-  await getDb().store.update({ where: { id: membership.storeId }, data: { payment: { cod, upiId, upiName } } });
+  const { razorpay } = parsePayment(membership.store.payment);
+  if (!cod && !upiId && !razorpay) throw new OrderError("Turn on cash on delivery or add a UPI ID, so people can order", "upiId");
+  await getDb().store.update({ where: { id: membership.storeId }, data: { payment: { cod, upiId, upiName, razorpay } } });
 }

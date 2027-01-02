@@ -11,6 +11,7 @@ export * from "./appearance";
 export * from "./catalogue";
 export * from "./checkout-rules";
 export * from "./orders";
+export * from "./online-payment";
 export * from "./profile-rules";
 export * from "./profile";
 export * from "./coupon-rules";

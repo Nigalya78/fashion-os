@@ -21,7 +21,7 @@ period). Both need migrations (weeks 4 and 12).
 | 1 | Monorepo, login, stores, RLS, CI, subdomain storefront | Two test shops cannot see each other's data | **Done locally.** CI written, not yet run on GitHub |
 | 2–3 | Categories, **+**collections, products, variants, R2 image upload, **+**CSV import, **+**size charts, first theme, cursor pagination, cache tags and signed refresh endpoint, **+**SEO | 1,000-product shop loads quickly on a phone | Categories and products done. Photos, collections, CSV import, size charts, caching, SEO and the 1,000-product check to do |
 | 4–5 | Cart, server-side totals, COD, orders, stock, **+**coupons, **+**shipping rates, **+**rate limiting | Two people buy the last item: one succeeds | Cart, COD, orders, stock and flat/free-above delivery done. Coupons, pincode rates, GST and IP rate limiting to do |
-| 6 | Razorpay (shop's own keys for pilot), webhooks, unpaid-order job, invoices, messages, **+**tracking and cancel, **+**low-stock alert | A repeated webhook changes nothing | |
+| 6 | Razorpay (shop's own keys for pilot), webhooks, unpaid-order job, invoices, messages, **+**tracking and cancel, **+**low-stock alert | A repeated webhook changes nothing | Razorpay with own keys, webhook, unpaid-order job, refunds, tracking and cancel done. Messages to do |
 | 7 | Custom domains (Vercel API, DNS records, verification job) | A real domain goes live from the dashboard | |
 | 8–9 | Theme settings, section registry, 15 sections, menus, **+**Tamil and English | Two shops look different without code | Palettes and styles done early; logo, fonts, sections and menus to do |
 | 10–11 | Editor: drag, preview token, draft, publish, restore | An owner rebuilds the home page unaided | |

@@ -1,4 +1,4 @@
-import { getOrder, reviewableProducts } from "@fashionos/core";
+import { getFreshOrder, reviewableProducts } from "@fashionos/core";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -14,7 +14,7 @@ export default async function PlacedOrder({ params, searchParams }: {
 }) {
   const store = await getStore((await params).host);
   const id = (await cookies()).get("last_order")?.value;
-  const [order, shopper] = await Promise.all([id ? getOrder(store.id, id) : null, getShopper(store.id)]);
+  const [order, shopper] = await Promise.all([id ? getFreshOrder(store.id, id) : null, getShopper(store.id)]);
   if (!order) notFound();
   return <OrderView order={order} store={store} back="/order/placed" kept={!!(await searchParams).kept} signedIn={!!shopper} toReview={await reviewableProducts(store.id, order.id)} />;
 }

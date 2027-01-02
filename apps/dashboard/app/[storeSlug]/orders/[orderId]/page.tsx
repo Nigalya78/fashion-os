@@ -1,21 +1,24 @@
-import { formatPaise, getOrder, NEXT_STATUSES, whatsappUrl } from "@fashionos/core";
+import { expireUnpaid, formatPaise, getFreshOrder, PAY_MINUTES, whatsappUrl } from "@fashionos/core";
 import { BackIcon, Badge, buttonClasses, Card, CheckIcon, Field, PageHeader } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { answerReturnAction, setTrackingAction, updateStatusAction } from "@/app/order-actions";
+import { after } from "next/server";
+import { answerReturnAction, refundAction, setTrackingAction, updateStatusAction } from "@/app/order-actions";
 import { ActionForm } from "@/components/action-form";
 import { PrintButton } from "@/components/print-button";
-import { actionLabels, formatDate, paidQuestion, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
+import { actionLabels, formatDate, nextStatuses, paidQuestion, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
 const steps = ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const;
 
 export default async function OrderDetail({ params }: { params: Promise<{ storeSlug: string; orderId: string }> }) {
   const store = await requireShopPage(params);
-  const order = await getOrder(store.id, (await params).orderId);
+  const order = await getFreshOrder(store.id, (await params).orderId);
   if (!order) notFound();
+  after(() => expireUnpaid(store.id));
   const to = order.shippingAddress as Record<string, string>;
   const upi = order.paymentMethod === "UPI";
+  const online = order.paymentMethod === "RAZORPAY";
   const unpaid = order.status === "PENDING_PAYMENT";
   const reached = steps.findIndex((s) => s === order.status);
 
@@ -29,10 +32,10 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
           <a href={whatsappUrl(to.phone!, `Hello ${to.name}, your order #${order.number} from ${store.name} (${formatPaise(order.totalPaise)}) is ${statusLabels[order.status].toLowerCase()}.${order.trackingCode && order.status === "SHIPPED" ? ` Sent with ${order.courier || "courier"}, tracking number ${order.trackingCode}.` : ""}`)}
             target="_blank" rel="noreferrer" className={buttonClasses("secondary", "print:hidden")}>Message on WhatsApp</a>
           <span className="print:hidden"><PrintButton /></span>
-          {NEXT_STATUSES[order.status].map((next) => (
+          {nextStatuses(order).map((next) => (
             <ActionForm className="print:hidden" key={next} action={updateStatusAction.bind(null, store.slug, order.id, next)}
               submit={actionLabels[next as keyof typeof actionLabels]} variant={next === "CANCELLED" ? "danger" : "primary"}
-              confirm={next === "CANCELLED" ? `Cancel this order? The items go back into stock.${order.paidAt || order.paymentRef ? ` If the customer has paid, send ${formatPaise(order.totalPaise)} back yourself.` : ""}`
+              confirm={next === "CANCELLED" ? `Cancel this order? The items go back into stock.${order.paidAt || order.paymentRef ? online ? " You can send the money back on this page next." : ` If the customer has paid, send ${formatPaise(order.totalPaise)} back yourself.` : ""}`
                 : next === "CONFIRMED" ? paidQuestion(order.number, formatPaise(order.totalPaise)) : undefined} />
           ))}
         </>} />
@@ -55,6 +58,25 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             {order.paidAt ? `You marked ${formatPaise(order.totalPaise)} as received on ${formatDate(order.paidAt)}.`
               : unpaid ? `Look for ${formatPaise(order.totalPaise)} in your own bank or UPI app, then press Payment received. The items are kept aside until then.` : ""}
           </p>
+        </Card>
+      )}
+
+      {online && (order.paidAt || unpaid) && (
+        <Card title={order.refundRef ? "Money sent back" : order.status === "CANCELLED" ? "Send the money back" : order.paidAt ? "Paid online" : "Waiting for the customer to pay"}>
+          <div className="space-y-4 text-sm text-stone-600">
+            <p>
+              {order.refundRef ? <>{formatPaise(order.refundPaise)} is on its way to the customer. Banks take 5 to 7 working days. Razorpay refund <strong className="select-all break-all font-mono text-stone-900">{order.refundRef}</strong></>
+                : order.status === "CANCELLED" ? `The customer paid ${formatPaise(order.totalPaise)} on ${formatDate(order.paidAt!)}. It goes back the way they paid.`
+                : order.paidAt ? `Razorpay received ${formatPaise(order.totalPaise)} on ${formatDate(order.paidAt)}.`
+                : `The items are kept aside for ${PAY_MINUTES} minutes. This changes by itself when the payment arrives, and the order is cancelled if it does not.`}
+            </p>
+            {order.status === "CANCELLED" && !order.refundRef && (
+              <ActionForm action={refundAction.bind(null, store.slug, order.id)} submit="Send money back" className="max-w-xs space-y-3 print:hidden" quiet confirm="Send this money back to the customer? This cannot be undone.">
+                <Field label="Amount in rupees" name="amount" required inputMode="decimal" maxLength={12} readOnly={order.refundPaise > 0} defaultValue={((order.refundPaise || order.totalPaise) / 100).toString()}
+                  hint={order.refundPaise ? "The first try got no answer. Trying again cannot send it twice." : "Less if you keep the delivery charge."} />
+              </ActionForm>
+            )}
+          </div>
         </Card>
       )}
 
@@ -93,7 +115,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             <div className="flex justify-between"><dt className="text-stone-500">Items</dt><dd className="tabular-nums">{formatPaise(order.subtotalPaise)}</dd></div>
             {order.discountPaise > 0 && <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd className="tabular-nums">-{formatPaise(order.discountPaise)}</dd></div>}
             <div className="flex justify-between"><dt className="text-stone-500">Delivery</dt><dd className="tabular-nums">{formatPaise(order.shippingPaise)}</dd></div>
-            <div className="flex justify-between text-base font-semibold"><dt>{!upi ? "Collect in cash" : order.paidAt ? "Paid by UPI" : "To be paid by UPI"}</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
+            <div className="flex justify-between text-base font-semibold"><dt>{upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : online ? (order.paidAt ? "Paid online" : "To be paid online") : "Collect in cash"}</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
           </dl>
         </Card>
         <Card title="Deliver to">

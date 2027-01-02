@@ -1,8 +1,8 @@
-import { formatPaise, NEXT_STATUSES } from "@fashionos/core";
+import { formatPaise } from "@fashionos/core";
 import { Badge, Table } from "@fashionos/ui";
 import Link from "next/link";
 import { updateStatusAction } from "@/app/order-actions";
-import { actionLabels, formatDate, orderLabel, paidQuestion, returnLabels, statusTones, type statusLabels } from "@/lib/order-labels";
+import { actionLabels, formatDate, nextStatuses, orderLabel, paidQuestion, returnLabels, statusTones, type statusLabels } from "@/lib/order-labels";
 import { ActionForm } from "./action-form";
 
 interface Order {
@@ -11,6 +11,9 @@ interface Order {
   status: keyof typeof statusLabels;
   returnStatus: string;
   paymentRef: string;
+  paymentMethod: string;
+  paidAt: Date | null;
+  refundRef: string;
   totalPaise: number;
   createdAt: Date;
   shippingAddress: unknown;
@@ -21,7 +24,7 @@ export function OrdersTable({ slug, orders }: { slug: string; orders: Order[] })
   return (
     <Table head={["Order", "Customer", "Placed", "Status", "Total", <span key="a" className="sr-only">Next step</span>]}>
       {orders.map((o) => {
-        const next = NEXT_STATUSES[o.status].find((s) => s !== "CANCELLED");
+        const next = nextStatuses(o).find((s) => s !== "CANCELLED");
         return (
           <tr key={o.id} className="hover:bg-stone-50">
             <td><Link href={`/${slug}/orders/${o.id}`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">#{o.number}</Link></td>

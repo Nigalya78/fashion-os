@@ -28,12 +28,12 @@ export async function setStoreContext(tx: Tx, storeId: string): Promise<void> {
 
 /**
  * The only way to query shop-owned tables. Take storeId from the host or the
- * logged-in membership, never from a request body.
+ * logged-in membership, never from a request body. `timeout` is for the rare large save.
  */
-export async function withStore<T>(storeId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function withStore<T>(storeId: string, fn: (tx: Tx) => Promise<T>, { timeout }: { timeout?: number } = {}): Promise<T> {
   await assertRlsApplies();
   return getDb().$transaction(async (tx) => {
     await setStoreContext(tx, storeId);
     return fn(tx);
-  });
+  }, { timeout });
 }

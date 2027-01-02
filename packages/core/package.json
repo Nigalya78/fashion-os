@@ -12,7 +12,8 @@
     "./coupon-rules": "./src/coupon-rules.ts",
     "./profile-rules": "./src/profile-rules.ts",
     "./media": "./src/media.ts",
-    "./validation": "./src/validation.ts"
+    "./validation": "./src/validation.ts",
+    "./swatches": "./src/swatches.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -24,7 +24,7 @@ export default async function Products({ params, searchParams }: Props) {
   const control = `${controlClasses} !mt-0 !w-auto`;
   return (
     <>
-      <PageHeader title="Products" description="Everything you sell, newest first." actions={add} />
+      <PageHeader title="Products" description="Everything you sell, newest first." actions={<div className="flex flex-wrap gap-2"><Link href={`/${store.slug}/products/import`} className={buttonClasses("secondary")}>Add many</Link>{add}</div>} />
       <form className="flex flex-wrap gap-2" role="search">
         <input type="search" name="q" defaultValue={q} maxLength={60} aria-label="Search by name or code" placeholder="Search by name or code" className={`${control} min-w-56 flex-1`} />
         <select name="category" defaultValue={category} aria-label="Category" className={control}>
@@ -46,7 +46,7 @@ export default async function Products({ params, searchParams }: Props) {
       <Card flush>
         {products.length === 0 ? (
           filtered ? <EmptyState icon={<ProductIcon />} title="No products match">Try another name, category or status.</EmptyState>
-            : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock.</EmptyState>
+            : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock, or <Link href={`/${store.slug}/products/import`} className="font-semibold text-brand-700 underline">add many from Excel</Link>.</EmptyState>
         ) : (
           <Table head={["Product", "Status", "Category", "Options", "Stock", "Price from", <span key="a" className="sr-only">Edit or delete</span>]}>
             {products.map((p) => {

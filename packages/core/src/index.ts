@@ -10,6 +10,8 @@ export * from "./slug";
 export * from "./stores";
 export * from "./appearance";
 export * from "./catalogue";
+export * from "./swatches";
+export * from "./import";
 export * from "./checkout-rules";
 export * from "./orders";
 export * from "./online-payment";

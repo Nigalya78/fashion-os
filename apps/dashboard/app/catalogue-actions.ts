@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  addVariants, CatalogueError, createCategory, createProduct, deleteCategory, deleteProduct, deleteVariant,
+  addVariants, CatalogueError, checkImport, importProducts, type ImportCheck, createCategory, createProduct, deleteCategory, deleteProduct, deleteVariant,
   moveCategory, requireShop, updateCategory, updateProduct, type Shop,
   addProductImage, duplicateProduct, makeMainImage, saveVariants, rateLimiter, removeProductImage, setCategoryImage, setImageVariants,
 } from "@fashionos/core";
@@ -92,6 +92,32 @@ export async function moveCategoryAction(storeSlug: string, categoryId: string, 
 
 export async function deleteCategoryAction(storeSlug: string, categoryId: string) {
   return run(storeSlug, (shop) => deleteCategory(shop, categoryId));
+}
+
+const imports = rateLimiter(40, 10 * 60_000);
+const importText = (shop: Shop, text: unknown) => {
+  if (!imports(shop.id)) throw new CatalogueError("That is a lot of files at once. Wait a few minutes.");
+  return typeof text === "string" ? text : "";
+};
+
+/** Only reads, so the other pages stay as they are. */
+export async function checkImportAction(storeSlug: string, text: string): Promise<{ error?: string; check?: ImportCheck }> {
+  const user = await requireUser();
+  try {
+    const shop = await requireShop(user.id, storeSlug);
+    return { check: await checkImport(shop, importText(shop, text)) };
+  } catch (error) {
+    if (error instanceof CatalogueError) return { error: error.message };
+    throw error;
+  }
+}
+
+export async function importProductsAction(storeSlug: string, text: string, onSale: boolean): Promise<FormState & { added?: number }> {
+  let added: number | undefined;
+  const result = await run(storeSlug, async (shop) => {
+    added = await importProducts(shop, importText(shop, text), onSale === true);
+  });
+  return { ...result, added };
 }
 
 /** Returns the new id, so the browser can send the photos before opening the product. */

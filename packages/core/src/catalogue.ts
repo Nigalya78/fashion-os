@@ -139,6 +139,9 @@ function toVariants(input: unknown) {
   return variants;
 }
 
+/** Shared with import.ts, so a file is held to the same rules as the form. */
+export const catalogueRules = { parse, productSchema, categoryName, toVariant, variantKey, lockCatalogue, addCategory, friendly };
+
 // ---------- access ----------
 
 export interface Shop extends PlanSource {

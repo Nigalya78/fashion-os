@@ -115,7 +115,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             <div className="flex justify-between"><dt className="text-stone-500">Items</dt><dd className="tabular-nums">{formatPaise(order.subtotalPaise)}</dd></div>
             {order.discountPaise > 0 && <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd className="tabular-nums">-{formatPaise(order.discountPaise)}</dd></div>}
             <div className="flex justify-between"><dt className="text-stone-500">Delivery</dt><dd className="tabular-nums">{formatPaise(order.shippingPaise)}</dd></div>
-            <div className="flex justify-between text-base font-semibold"><dt>{upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : online ? (order.paidAt ? "Paid online" : "To be paid online") : "Collect in cash"}</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
+            <div className="flex justify-between text-base font-semibold"><dt>{!order.totalPaise ? "Nothing to pay" : upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : online ? (order.paidAt ? "Paid online" : "To be paid online") : "Collect in cash"}</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
           </dl>
         </Card>
         <Card title="Deliver to">

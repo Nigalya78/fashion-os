@@ -14,7 +14,7 @@ export default async function WebAddress({ params }: { params: Promise<{ storeSl
   const { store } = membership;
   const domain = await getDomain(store.id);
   const free = shopUrl(store.slug);
-  const link = "break-all font-semibold text-brand-700 hover:underline";
+  const link = "inline-block break-all py-1 font-semibold text-brand-700 hover:underline";
   const remove = (
     <ActionForm action={removeDomainAction.bind(null, store.slug)} submit="Remove domain" variant="secondary" quiet
       confirm={`Stop using ${domain?.hostname}? Links to it will no longer open your shop. Your free address keeps working.`} />

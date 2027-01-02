@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createProduct, deleteVariant, getProduct, requireShop, saveVariant, updateProduct, type Shop } from "../src/catalogue";
+import { addVariants, createProduct, deleteVariant, getProduct, requireShop, saveVariant, updateProduct, type Shop } from "../src/catalogue";
 import { parseCart, serialiseCart, setCartLine, shippingFor } from "../src/checkout-rules";
 import { addToCart, bestsellerIds, getOrder, placeCodOrder, priceCart, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
@@ -158,5 +158,16 @@ describe("bestsellers", () => {
     expect(ids.indexOf(most.productId)).toBeLessThan(ids.indexOf(some.productId));
     expect(ids).not.toContain(none.productId);
     expect(await bestsellerIds(other.id)).not.toContain(most.productId);
+  });
+
+  it("keeps sales of a deleted size, and leaves out what cannot be bought before counting", async () => {
+    const [deleted, soldOut] = [await makeItem(50), await makeItem(10)];
+    await order([{ variantId: deleted.variantId, quantity: 9 }], 450000);
+    await order([{ variantId: soldOut.variantId, quantity: 10 }], 500000);
+    await addVariants(shop, deleted.productId, [{ sku: `S${++sku}`, price: "500", stock: 5, size: "L", colour: "Red" }]);
+    await deleteVariant(shop, deleted.productId, deleted.variantId);
+    const ids = await bestsellerIds(shop.id, 50);
+    expect(ids).toContain(deleted.productId);
+    expect(ids).not.toContain(soldOut.productId);
   });
 });

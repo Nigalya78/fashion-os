@@ -317,6 +317,7 @@ model Product {
   images      ProductImage[]
   collections CollectionProduct[]
   reviews     Review[]
+  orderItems  OrderItem[]
 
   @@unique([storeId, id])
   @@unique([storeId, slug])
@@ -496,6 +497,7 @@ model OrderItem {
   storeId        String
   orderId        String
   variantId      String?
+  productId      String?
   title          String
   variantLabel   String   @default("")
   unitPricePaise Int
@@ -503,6 +505,7 @@ model OrderItem {
   store          Store    @relation(fields: [storeId], references: [id])
   order          Order    @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
   variant        Variant? @relation(fields: [storeId, variantId], references: [storeId, id], onDelete: NoAction)
+  product        Product? @relation(fields: [storeId, productId], references: [storeId, id], onDelete: NoAction)
 
   @@index([storeId, orderId])
   @@index([storeId, variantId])

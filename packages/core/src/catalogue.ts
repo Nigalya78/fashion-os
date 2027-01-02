@@ -197,34 +197,12 @@ async function addCategory(tx: Tx, shop: Shop, name: string, details: z.infer<ty
   return tx.category.create({ data: { ...details, storeId: shop.id, name, slug, position: (last._max.position ?? -1) + 1 } });
 }
 
-/** Products to put in a category and to take out of it. */
-export interface CategoryProducts { add?: string[]; remove?: string[] }
-
-async function fillCategory(tx: Tx, categoryId: string, { add = [], remove = [] }: CategoryProducts) {
-  const ids = (list: string[]) => list.filter(isId).slice(0, PRODUCT_CHOICES);
-  if (remove.length) await tx.product.updateMany({ where: { id: { in: ids(remove) }, categoryId }, data: { categoryId: null } });
-  if (add.length) await tx.product.updateMany({ where: { id: { in: ids(add) } }, data: { categoryId } });
-}
-
-const PRODUCT_CHOICES = 500;
-
-/** The newest products, to tick for a category. */
-export function listProductChoices(storeId: string) {
-  return withStore(storeId, (tx) =>
-    tx.product.findMany({
-      where: { status: { not: "ARCHIVED" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: PRODUCT_CHOICES,
-      select: { id: true, title: true, code: true, categoryId: true, images: { orderBy: byPosition, take: 1, select: { key: true } } },
-    }));
-}
-
-export function createCategory(shop: Shop, name: unknown, details: unknown = {}, products: CategoryProducts = {}) {
+export function createCategory(shop: Shop, name: unknown, details: unknown = {}) {
   const value = parse(categoryName, name);
   const extra = parse(categoryDetails, details);
   return withStore(shop.id, async (tx) => {
     await lockCatalogue(tx, shop.id);
-    const category = await addCategory(tx, shop, value, extra);
-    await fillCategory(tx, category.id, products);
-    return category;
+    return addCategory(tx, shop, value, extra);
   });
 }
 
@@ -236,7 +214,7 @@ async function categoryNamed(tx: Tx, shop: Shop, name: unknown) {
 }
 
 /** The slug is kept, so shared links keep working. */
-export async function updateCategory(shop: Shop, categoryId: string, name: unknown, details: unknown, products: CategoryProducts = {}) {
+export async function updateCategory(shop: Shop, categoryId: string, name: unknown, details: unknown) {
   assertId(categoryId);
   const value = parse(categoryName, name);
   const extra = parse(categoryDetails, details);
@@ -245,7 +223,6 @@ export async function updateCategory(shop: Shop, categoryId: string, name: unkno
     await assertNewName(tx, value, categoryId);
     const { count } = await tx.category.updateMany({ where: { id: categoryId }, data: { ...extra, name: value } });
     if (!count) throw new CatalogueError("That category no longer exists");
-    await fillCategory(tx, categoryId, products);
   });
 }
 

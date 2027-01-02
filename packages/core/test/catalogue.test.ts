@@ -218,17 +218,6 @@ describe("photos", () => {
     await expect(addProductImage(owner, product.id, small)).rejects.toThrow("8 photos");
   }, 30_000);
 
-  it("puts products in a category and takes them out, within one shop", async () => {
-    const mine = await createProduct(owner, { title: "Moving" }, item("MOVE-1"));
-    const theirs = await createProduct(shop, { title: "Not yours" }, item("MOVE-2"));
-    const inside = async (s: Shop, id: string) => (await getProduct(s.id, id))!.categoryId;
-    const category = await createCategory(owner, "Filled", {}, { add: [mine.id, theirs.id, "nonsense"] });
-    expect(await inside(owner, mine.id)).toBe(category.id);
-    expect(await inside(shop, theirs.id)).toBeNull();
-    await updateCategory(owner, category.id, "Filled", {}, { remove: [mine.id] });
-    expect(await inside(owner, mine.id)).toBeNull();
-  });
-
   it("sets and clears a category picture", async () => {
     const category = await createCategory(owner, "Pictured");
     const key = async () => (await listCategories(owner.id)).find((c) => c.id === category.id)!.imageKey;

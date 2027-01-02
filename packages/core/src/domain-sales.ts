@@ -6,7 +6,7 @@ import { attachDomain, domainsReady, look, shopForDomain, takeOff } from "./doma
 import { emailReady, sendEmail } from "./email";
 import { isId } from "./ids";
 import { formatPaise } from "./money";
-import { askRazorpay, findPaid, RazorpayError, type RazorpayKeys } from "./online-payment";
+import { askRazorpay, findPaid, RazorpayError, sendBack, type RazorpayKeys } from "./online-payment";
 import { OrderError } from "./orders";
 import { PlatformError, requireStaff } from "./platform";
 import { getPlatformSettings } from "./support";
@@ -384,9 +384,7 @@ export async function refundDomain(actorId: string, orderId: string, given: unkn
   try {
     const keys = platformKeys();
     if (!keys) throw new RazorpayError("no keys");
-    const payment = `/payments/${encodeURIComponent(order.providerPaymentId!)}`;
-    const { amount_refunded: back = 0 } = await askRazorpay<{ amount_refunded?: number }>(keys, payment);
-    if (back < order.amountPaise) await askRazorpay(keys, `${payment}/refund`, { amount: order.amountPaise - back });
+    await sendBack(keys, order.providerPaymentId!, order.amountPaise);
   } catch (error) {
     if (!(error instanceof RazorpayError)) throw error;
     console.error(`Could not send back domain payment ${order.id}:`, error.message);

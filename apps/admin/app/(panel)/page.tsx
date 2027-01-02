@@ -1,4 +1,4 @@
-import { countDomainOrders, formatPaise, incomeByMonth, monthlyPrice } from "@fashionos/core";
+import { countDomainOrders, countRefundsDue, expectedMonthly, formatPaise, incomeByMonth } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { ArrowIcon, buttonClasses, CashIcon, Card, ChartIcon, CheckIcon, ClockIcon, EmptyState, GlobeIcon, HelpIcon, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import { Bars } from "@fashionos/ui/bars";
@@ -29,20 +29,21 @@ export default async function Dashboard() {
   const admin = await requirePlatformAdmin();
   const db = getDb();
   const since = monthStart();
-  // Counts and groups run in the database. Prices are summed here because a shop can have a locked one.
-  const [groups, plans, newShops, users, newUsers, recent, paying, income, waiting, domains, questions, toBuy, ...fees] = await Promise.all([
+  // Everything is counted and added up in the database.
+  const [groups, plans, newShops, users, newUsers, recent, monthly, income, waiting, domains, questions, toBuy, refunds, ...fees] = await Promise.all([
     db.store.groupBy({ by: ["planId", "status"], _count: { _all: true } }),
     db.plan.findMany({ orderBy: { pricePaise: "asc" } }),
     db.store.count({ where: { createdAt: { gte: since } } }),
     db.user.count(),
     db.user.count({ where: { createdAt: { gte: since } } }),
     db.store.findMany({ include: { plan: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 6 }),
-    db.store.findMany({ where: { status: "ACTIVE" }, select: { planOverrides: true, plan: { select: { pricePaise: true } } } }),
+    expectedMonthly(),
     incomeByMonth(),
     db.store.count({ where: { opensOnPayment: true } }),
     db.domain.count({ where: { status: { not: "VERIFIED" } } }),
     db.helpRequest.count({ where: { answeredAt: null } }),
     countDomainOrders(),
+    countRefundsDue(),
     ...feeStates.map((state) => db.store.count({ where: feeWhere(state) })),
   ]);
 
@@ -50,12 +51,12 @@ export default async function Dashboard() {
     groups.filter(match).reduce((total, g) => total + g._count._all, 0);
   const shops = sum(() => true);
   const active = sum((g) => g.status === "ACTIVE");
-  const monthly = paying.reduce((total, shop) => total + monthlyPrice(shop), 0);
   const [before, now] = [income.at(-2)!, income.at(-1)!];
   const [late = 0, soon = 0] = fees;
 
   const attention = [
     { n: questions, href: "/requests", Icon: HelpIcon, text: count(questions, "question to answer", "questions to answer"), why: "Sellers are waiting for a reply." },
+    { n: refunds, href: "/payments?show=back", Icon: CashIcon, text: count(refunds, "payment to send back", "payments to send back"), why: "Razorpay did not take it the first time." },
     { n: toBuy, href: "/domains?show=orders", Icon: GlobeIcon, text: count(toBuy, "domain to buy or send money back for", "domains to buy or send money back for"), why: "The sellers have paid already." },
     { n: late, href: "/shops?fee=late", Icon: CashIcon, text: count(late, "shop has not renewed", "shops have not renewed"), why: "Their paid time is over. Call them, or pause the shop." },
     { n: soon, href: "/shops?fee=soon", Icon: ClockIcon, text: count(soon, "shop runs out this week", "shops run out this week"), why: "They see a reminder in their dashboard." },

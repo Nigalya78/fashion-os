@@ -67,7 +67,7 @@ export default async function Products({ params, searchParams }: Props) {
                       </span>
                     </Link>
                   </td>
-                  <td className="whitespace-nowrap"><Badge tone={tone}>{label}</Badge></td>
+                  <td className="whitespace-nowrap">{p.blockedReason ? <Badge tone="red">Taken off sale</Badge> : <Badge tone={tone}>{label}</Badge>}</td>
                   <td className="stack-skip text-stone-500">{p.category?.name ?? "None"}</td>
                   <td className="stack-skip whitespace-nowrap text-stone-500">
                     {[

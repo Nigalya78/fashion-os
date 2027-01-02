@@ -51,6 +51,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
           <ActionForm action={duplicateProductAction.bind(null, store.slug, product.id)} submit="Copy" variant="secondary" quiet />
           <ActionForm action={deleteProductAction.bind(null, store.slug, product.id, "product")} submit="Delete" variant="danger" confirm={deleteQuestion(product.title)} quiet />
         </>} />
+      {product.blockedReason && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><strong>FashionOS took this product off sale.</strong> {product.blockedReason} Put it right, then <Link href={`/${store.slug}/help`} className="font-semibold underline">tell us on the Help page</Link>.</p>}
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice} <Link href={`/${store.slug}/products/new`} className="underline">Add another product</Link></p>}
       <Card title="Photos" description={`Up to ${MAX_PHOTOS}, the main one first.`}>
         <PhotoManager storeSlug={store.slug} productId={product.id} values={values} max={MAX_PHOTOS}

@@ -32,7 +32,7 @@ export interface ShopRow {
 
 export function ShopTable({ shops }: { shops: ShopRow[] }) {
   return (
-    <Table head={["Shop", "Plan", "Status", "Created", "Fee", "Monthly"]}>
+    <Table head={["Shop", "Plan", "Status", "Created", "Fee", <span key="n" className="block text-right">Monthly</span>]}>
       {shops.map((shop) => (
         <tr key={shop.id} className="hover:bg-stone-50">
           <td>

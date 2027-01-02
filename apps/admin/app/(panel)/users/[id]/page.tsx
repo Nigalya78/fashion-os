@@ -1,10 +1,10 @@
 import { isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { Badge, buttonClasses, Card, PageHeader, Stat, Table } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, Field, PageHeader, Stat, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { platformAdminAction, signOutPersonAction, turnOffTwoStepAction } from "@/app/actions";
+import { correctPersonAction, platformAdminAction, signOutPersonAction, turnOffTwoStepAction } from "@/app/actions";
 import { PasswordLink } from "@/components/password-link";
 import { StatusBadge } from "@/components/shop-table";
 import { listActivity } from "@/lib/activity";
@@ -51,6 +51,7 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
         )}
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
         <Card title="Help them sign in" description="Make sure it is really them before you change anything.">
           <ul className="space-y-5 text-sm">
             {!user.isPlatformAdmin && (
@@ -69,6 +70,15 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
             : user.isPlatformAdmin ? <ActionForm action={platformAdminAction.bind(null, user.id, false)} submit="Take admin access away" variant="danger" confirm={`Take admin access from ${user.name}? They keep their own shops.`} />
               : <ActionForm action={platformAdminAction.bind(null, user.id, true)} submit="Make platform admin" variant="secondary" confirm={`Make ${user.name} a platform admin? ${user.email} will be able to open this panel and change every shop.`} />}
         </Card>
+        </div>
+        {(me || !user.isPlatformAdmin) && (
+          <Card title="Name and email" description="For a typing mistake, or a lost mailbox. With a new email they have to sign in again.">
+            <ActionForm key={user.email} action={correctPersonAction.bind(null, user.id)} submit="Save" variant="secondary" confirm={`Change the account of ${user.name}? Make sure it is really them.`}>
+              <Field label="Name" name="name" required maxLength={80} defaultValue={user.name} />
+              <Field label="Email" name="email" type="email" required maxLength={254} defaultValue={user.email} />
+            </ActionForm>
+          </Card>
+        )}
       </div>
       {entries.length > 0 && (
         <Card flush title="What they did">

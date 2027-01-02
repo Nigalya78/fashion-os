@@ -66,6 +66,9 @@ export function csvCell(value: unknown): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
+/** A whole file. The mark at the start makes Excel read Tamil and other scripts correctly. */
+export const toCsv = (rows: unknown[][]) => `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+
 const MAX_ROWS = 10_000;
 const rupees = (paise: number) => (paise / 100).toFixed(2);
 
@@ -83,8 +86,7 @@ export async function ordersCsv(storeId: string, days: ReportDays, now = new Dat
       rupees(o.subtotalPaise), rupees(o.discountPaise), rupees(o.shippingPaise), rupees(o.totalPaise), rupees(o.refundPaise), o.courier, o.trackingCode];
   });
   const head = ["Order", "Date", "Status", "Return", "Payment", "Paid on", "Name", "Mobile", "Address", "City", "State", "Pincode", "Items", "Items total", "Discount", "Delivery", "Total", "Refunded", "Courier", "Tracking number"];
-  // The mark at the start makes Excel read Tamil and other scripts correctly.
-  return `\uFEFF${[head, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+  return toCsv([head, ...rows]);
 }
 
 // ---------- running low ----------

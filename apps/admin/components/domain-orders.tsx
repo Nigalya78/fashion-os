@@ -1,9 +1,10 @@
 import { domainSalesReady, formatPaise, openDomainOrders } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { Badge, buttonClasses, Card, EmptyState, Field, GlobeIcon, type Tone } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, EmptyState, GlobeIcon, type Tone } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { checkDomainPaymentsAction, domainBoughtAction, refundDomainAction, setUpDomainAction } from "@/app/actions";
+import { Refund } from "@/components/refund";
 import { date } from "@/lib/format";
 
 const states: Record<string, [Tone, string]> = { PAID: ["amber", "To buy"], FAILED: ["red", "Money to send back"], BOUGHT: ["green", "Bought"], REFUNDED: ["neutral", "Money sent back"] };
@@ -56,15 +57,10 @@ export async function DomainOrders() {
                     <div className="mt-3"><ActionForm action={domainBoughtAction.bind(null, o.id)} submit={o.renewal ? "Renewed" : "Bought"} quiet /></div>
                   </li>
                 </ol>
-                <details className="mt-5 text-sm">
-                  <summary className="cursor-pointer py-1 font-semibold text-stone-600">I cannot {o.renewal ? "renew" : "buy"} it</summary>
-                  <ActionForm action={refundDomainAction.bind(null, o.id)} submit="Send money back" variant="danger" quiet className="mt-3 max-w-md space-y-3" confirm={`Send ${formatPaise(o.amountPaise)} back to ${o.store.name}? The order for ${o.hostname} is closed.`}>
-                    <Field label="Why, for the seller" name="reason" required maxLength={200} placeholder="Somebody else bought it first." />
-                  </ActionForm>
-                </details>
+                <div className="mt-5"><Refund action={refundDomainAction.bind(null, o.id)} label={`I cannot ${o.renewal ? "renew" : "buy"} it`} confirm={`Send ${formatPaise(o.amountPaise)} back to ${o.store.name}? The order for ${o.hostname} is closed.`} /></div>
               </div>
             )}
-            {o.status === "FAILED" && <div className="mt-4"><p className="mb-3 text-sm">{o.reason}</p><ActionForm action={refundDomainAction.bind(null, o.id)} submit="Send money back" variant="danger" quiet /></div>}
+            {o.status === "FAILED" && <div className="mt-4"><p className="mb-3 text-sm">{o.reason}</p><Refund again action={refundDomainAction.bind(null, o.id)} label="" confirm="" /></div>}
             {o.status === "REFUNDED" && <p className="mt-4 text-sm text-stone-600">{o.reason}</p>}
             {unfinished && (
               <div className="mt-4 border-t border-stone-100 pt-4">

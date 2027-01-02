@@ -1,10 +1,11 @@
-import { formatPaise, incomeByMonth, isId } from "@fashionos/core";
+import { countRefundsDue, formatPaise, incomeByMonth, isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { Badge, buttonClasses, Card, CashIcon, EmptyState, PageHeader, Stat, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
-import { checkPaymentsAction } from "@/app/actions";
+import { checkPaymentsAction, refundPaymentAction } from "@/app/actions";
 import { Pager, SearchBar } from "@/components/list-controls";
+import { Refund } from "@/components/refund";
 import { Tabs } from "@/components/tabs";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { at } from "@/lib/base-path";
@@ -17,13 +18,14 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const q = queryText(params.q);
   const open = params.show === "open";
+  const back = params.show === "back";
   const cursor = isId(params.cursor) ? params.cursor : undefined;
   const db = getDb();
   const last = cursor ? await db.planPayment.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } }) : null;
-  const [rows, months, total] = await Promise.all([
+  const [rows, months, total, due] = await Promise.all([
     db.planPayment.findMany({
       where: {
-        status: open ? { not: "PAID" } : "PAID",
+        status: open ? "CREATED" : back ? { in: ["FAILED", "REFUNDED"] } : "PAID",
         ...(last && { AND: { OR: [{ createdAt: { lt: last.createdAt } }, { createdAt: last.createdAt, id: { lt: last.id } }] } }),
         ...(q && { OR: [{ store: { OR: [{ name: { contains: q, mode: "insensitive" } }, { slug: { contains: q, mode: "insensitive" } }] } }, { providerPaymentId: q }, { providerOrderId: q }] }),
       },
@@ -32,6 +34,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     }),
     incomeByMonth(2),
     db.planPayment.aggregate({ where: { status: "PAID" }, _sum: { amountPaise: true } }),
+    countRefundsDue(),
   ]);
   const page = rows.slice(0, PAGE);
   return (
@@ -43,7 +46,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         <Stat label="Last month" value={formatPaise(months[0]!.paise)} detail={`${months[0]!.count} ${months[0]!.count === 1 ? "payment" : "payments"}`} />
         <Stat label="Since the start" value={formatPaise(total._sum.amountPaise ?? 0)} />
       </div>
-      <Tabs label="Payments" name="show" value={open ? "open" : ""} tabs={[["", "Received"], ["open", "Not finished"]]} />
+      <Tabs label="Payments" name="show" value={open ? "open" : back ? "back" : ""} tabs={[["", "Received"], ["open", "Not finished"], ["back", "Sent back", due]]} />
       {open && (
         <Card className="text-sm">
           <p className="mb-3 text-stone-600">The seller opened the payment window and did not finish, or the answer never reached us. Checking asks Razorpay about the last three days. Money that arrived is added to the shop.</p>
@@ -51,21 +54,21 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         </Card>
       )}
       <Card flush>
-        <SearchBar q={q} placeholder="Shop, or Razorpay number">{open && <input type="hidden" name="show" value="open" />}</SearchBar>
-        {page.length === 0 ? <EmptyState icon={<CashIcon />} title={open ? "No unfinished payments" : "No payments found"} /> : (
-          <Table head={["Shop", "Date", "For", open ? "State" : "How", "Amount"]}>
+        <SearchBar q={q} placeholder="Shop, or Razorpay number">{(open || back) && <input type="hidden" name="show" value={open ? "open" : "back"} />}</SearchBar>
+        {page.length === 0 ? <EmptyState icon={<CashIcon />} title={open ? "No unfinished payments" : back ? "No money sent back" : "No payments found"} /> : (
+          <Table head={["Shop", "Date", "For", open || back ? "State" : "How", <span key="n" className="block text-right">Amount</span>]}>
             {page.map((p) => (
               <tr key={p.id} className="hover:bg-stone-50">
                 <td><Link href={`/shops/${p.store.id}?tab=billing`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{p.store.name}</Link></td>
                 <td className="whitespace-nowrap text-stone-500">{date(p.paidAt ?? p.createdAt)}</td>
                 <td>{paidFor(p)}</td>
-                <td className="break-all">{open ? <Badge tone="amber">Not finished</Badge> : p.note || <span className="text-stone-500">Razorpay {p.providerPaymentId}</span>}</td>
+                <td className="break-all">{open ? <Badge tone="amber">Not finished</Badge> : back ? <><Badge tone={p.status === "FAILED" ? "red" : "neutral"}>{p.status === "FAILED" ? "Money to send back" : "Sent back"}</Badge><span className="my-1 block text-xs text-stone-500">{p.note}</span>{p.status === "FAILED" && <Refund again action={refundPaymentAction.bind(null, p.id)} label="" confirm="" />}</> : p.note || <span className="text-stone-500">Razorpay {p.providerPaymentId}</span>}</td>
                 <td className="text-right font-semibold tabular-nums">{p.amountPaise ? formatPaise(p.amountPaise) : "Free"}</td>
               </tr>
             ))}
           </Table>
         )}
-        <Pager path="/payments" query={{ q, show: open ? "open" : "" }} paged={!!cursor} next={rows.length > PAGE ? page.at(-1)?.id : undefined} />
+        <Pager path="/payments" query={{ q, show: open ? "open" : back ? "back" : "" }} paged={!!cursor} next={rows.length > PAGE ? page.at(-1)?.id : undefined} />
       </Card>
     </>
   );

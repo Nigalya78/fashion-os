@@ -273,6 +273,8 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
 // ---------- products ----------
 
 /** Archived products do not count towards the plan. Call while holding the lock. */
+const heldWords = (reason: string) => `FashionOS took this product off sale: ${reason.replace(/[.\s]*$/, ".")} Save it as a draft, and ask us on the Help page when it is put right.`;
+
 async function assertRoomForProduct(tx: Tx, shop: Shop) {
   const max = getLimits(shop).products;
   if (max !== -1 && (await tx.product.count({ where: { status: { not: "ARCHIVED" } } })) >= max) {
@@ -374,6 +376,7 @@ export async function updateProduct(shop: Shop, productId: string, product: unkn
     const current = await tx.product.findFirst({ where: { id: productId } });
     if (!current) throw new CatalogueError("Product not found");
     const data = await productData(tx, shop, product);
+    if (current.blockedReason && data.status === "ACTIVE") throw new CatalogueError(heldWords(current.blockedReason), "status");
     if (current.status === "ARCHIVED" && data.status !== "ARCHIVED") await assertRoomForProduct(tx, shop);
     // Left blank on an edit, the code it has is kept.
     const code = await productCode(tx, data.code || current.code, productId);
@@ -456,6 +459,7 @@ export async function duplicateProduct(shop: Shop, productId: string) {
     await lockCatalogue(tx, shop.id);
     const source = await tx.product.findFirst({ where: { id: productId }, include: { variants: true } });
     if (!source) throw new CatalogueError("Product not found");
+    if (source.blockedReason) throw new CatalogueError(heldWords(source.blockedReason));
     await assertRoomForProduct(tx, shop);
     const title = `${source.title} (copy)`.slice(0, 120);
     const slug = await freeSlug((where) => tx.product.findMany({ where, select: { slug: true } }), slugify(title));

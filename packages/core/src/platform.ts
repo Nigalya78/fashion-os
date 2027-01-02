@@ -1,4 +1,5 @@
-import { getDb, Prisma, type StoreStatus } from "@fashionos/db";
+import { randomBytes } from "node:crypto";
+import { getDb, Prisma, setStoreContext, type StoreStatus } from "@fashionos/db";
 import { z } from "zod";
 import { rupeesToPaise, CatalogueError } from "./catalogue";
 import { isId } from "./ids";
@@ -114,8 +115,7 @@ export async function addShopNote(actorId: string, storeId: string, text: unknow
 
 const allowed = z.union([z.literal("").transform(() => -1), z.coerce.number().int().min(0).max(100_000)]);
 
-/** The price holds from each shop's next payment. Blank limits mean no limit. */
-export async function savePlan(actorId: string, planId: string, input: Record<string, unknown>) {
+function readPlan(input: Record<string, unknown>) {
   const name = String(input.name ?? "").trim();
   if (!name || name.length > 40) throw new PlatformError("Name: use 1 to 40 characters");
   let pricePaise = 0;
@@ -131,7 +131,12 @@ export async function savePlan(actorId: string, planId: string, input: Record<st
     if (!value.success) throw new PlatformError(`${label}: enter a whole number up to 100000, or leave it blank for no limit`);
     limits[key] = value.data;
   }
-  const isPublic = input.isPublic === "on";
+  return { name, pricePaise, limits, isPublic: input.isPublic === "on" };
+}
+
+/** The price holds from each shop's next payment. Blank limits mean no limit. */
+export async function savePlan(actorId: string, planId: string, input: Record<string, unknown>) {
+  const { name, pricePaise, limits, isPublic } = readPlan(input);
   await getDb().$transaction(async (tx) => {
     await requireStaff(tx, actorId);
     const had = isId(planId) ? await tx.plan.findUnique({ where: { id: planId } }) : null;
@@ -140,5 +145,57 @@ export async function savePlan(actorId: string, planId: string, input: Record<st
     // The app itself may not write to this table. The function checks the admin again.
     await tx.$executeRaw`SELECT admin_save_plan(${actorId}, ${planId}, ${name}, ${pricePaise}::int, ${JSON.stringify(limits)}::jsonb, ${isPublic})`;
     await tx.auditLog.create({ data: { actorId, action: "plan.saved", data: { plan: name, price: formatPaise(pricePaise), ...(had.pricePaise !== pricePaise && { oldPrice: formatPaise(had.pricePaise) }), offered: isPublic } } });
+  });
+}
+
+const MAX_PLANS = 12;
+
+export async function createPlan(actorId: string, input: Record<string, unknown>) {
+  const { name, pricePaise, limits, isPublic } = readPlan(input);
+  await getDb().$transaction(async (tx) => {
+    await requireStaff(tx, actorId);
+    const plans = await tx.plan.findMany({ orderBy: { pricePaise: "asc" } });
+    if (plans.length >= MAX_PLANS) throw new PlatformError(`There can be ${MAX_PLANS} plans. Change one that is no longer used.`);
+    if (plans.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new PlatformError("Another plan has that name");
+    // Only letters: the seller's payment page reads the code from its address.
+    const base = name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 20) || "plan";
+    let code = base;
+    while (plans.some((p) => p.code === code)) code += "x";
+    // What the form does not ask about is as in the smallest plan.
+    const all = { ...(plans[0]?.limits as object | undefined), ...limits };
+    await tx.$executeRaw`SELECT admin_create_plan(${actorId}, ${randomBytes(12).toString("hex")}, ${code}, ${name}, ${pricePaise}::int, ${JSON.stringify(all)}::jsonb, ${isPublic})`;
+    await tx.auditLog.create({ data: { actorId, action: "plan.created", data: { plan: name, price: formatPaise(pricePaise), offered: isPublic } } });
+  });
+}
+
+/** Takes a product off sale with a reason the seller sees, or lets them sell it again when the reason is null. */
+export async function holdProduct(actorId: string, storeId: string, productId: string, given: unknown) {
+  const reason = given === null ? "" : String(given ?? "").trim().slice(0, 200);
+  if (given !== null && !reason) throw new PlatformError("Write why, so the seller knows what to change");
+  if (!isId(productId)) throw new PlatformError("Reload the page and try again");
+  await change(actorId, storeId, reason ? "store.product_held" : "store.product_freed", async (_, tx) => {
+    await setStoreContext(tx, storeId);
+    const product = await tx.product.findFirst({ where: { id: productId }, select: { title: true, status: true } });
+    if (!product) throw new PlatformError("That product no longer exists");
+    // It stays a draft afterwards: the seller puts it on sale again.
+    await tx.product.update({ where: { id: productId }, data: { blockedReason: reason, ...(reason && product.status === "ACTIVE" && { status: "DRAFT" as const }) } });
+    return { data: {}, log: { product: product.title, ...(reason && { reason }) } };
+  });
+}
+
+/** Gives a shop to another account, for a sale or an owner who cannot get in. The old owner stays on as a manager, or leaves. */
+export async function giveShopTo(actorId: string, storeId: string, input: { email: unknown; keep: unknown }) {
+  const email = String(input.email ?? "").trim().toLowerCase();
+  await change(actorId, storeId, "store.owner", async (_, tx) => {
+    const to = email ? await tx.user.findUnique({ where: { email }, select: { id: true } }) : null;
+    if (!to) throw new PlatformError("Nobody has an account with that email. They have to sign up first.");
+    // The same lock as making a shop, so an account cannot end up with two.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${to.id}))::text`;
+    const owned = await tx.membership.findFirst({ where: { userId: to.id, role: "OWNER" }, select: { storeId: true } });
+    if (owned) throw new PlatformError(owned.storeId === storeId ? "They own this shop already" : "They already have a shop of their own, and an account can have one");
+    const old = await tx.membership.findFirst({ where: { storeId, role: "OWNER" }, include: { user: { select: { email: true } } } });
+    if (old) await (input.keep === "on" ? tx.membership.update({ where: { id: old.id }, data: { role: "MANAGER" } }) : tx.membership.delete({ where: { id: old.id } }));
+    await tx.membership.upsert({ where: { userId_storeId: { userId: to.id, storeId } }, create: { userId: to.id, storeId, role: "OWNER" }, update: { role: "OWNER" } });
+    return { data: {}, log: { from: old?.user.email ?? "nobody", to: email } };
   });
 }

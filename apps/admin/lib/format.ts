@@ -14,3 +14,8 @@ export const queryText = (value: string | string[] | undefined) => (typeof value
 /** "Growth, 1 month", or what else a payment was for. */
 export const paidFor = (p: { months: number; plan: { name: string } | null }) =>
   `${p.plan ? `${p.plan.name}, ` : ""}${p.months === 0 ? "moved up" : p.months === 1 ? "1 month" : `${p.months} months`}`;
+
+/** Downloads as a file, and is never kept by a browser or a server on the way. */
+export const csvFile = (text: string, name: string) => new Response(text, {
+  headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}.csv"`, "Cache-Control": "no-store" },
+});

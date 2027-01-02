@@ -2,12 +2,31 @@ import { formatPaise, getLimits, RAISABLE, showMb, type Raisable } from "@fashio
 import { getDb } from "@fashionos/db";
 import { Badge, Card, Field, PageHeader } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
-import { planAction } from "@/app/actions";
+import { newPlanAction, planAction } from "@/app/actions";
 import { requirePlatformAdmin } from "@/lib/auth";
 
 const names: Record<Raisable, string> = { products: "Products", categories: "Categories", variantsPerProduct: "Choices per product", staffLogins: "Staff logins", photoMb: "Room for photos" };
 const keys = Object.keys(names) as Raisable[];
 const check = "flex items-center gap-2 py-1 text-sm font-medium [&_input]:h-4 [&_input]:w-4 [&_input]:accent-brand-600";
+
+function PlanFields({ plan }: { plan?: { name: string; pricePaise: number; limits: unknown; isPublic: boolean } }) {
+  const limits = plan && getLimits({ plan, planOverrides: {} });
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" name="name" required maxLength={40} defaultValue={plan?.name} />
+        <Field label="Price a month, ₹" name="price" required inputMode="decimal" maxLength={10} defaultValue={plan && plan.pricePaise / 100} />
+        {keys.map((key) => (
+          <Field key={key} label={RAISABLE[key]} name={key} type="number" min={0} max={100000} defaultValue={!limits || limits[key] === -1 ? "" : limits[key]} placeholder="No limit" />
+        ))}
+      </div>
+      <div>
+        <label className={check}><input type="checkbox" name="fullReports" defaultChecked={limits?.fullReports} /> Reports for 12 months</label>
+        <label className={check}><input type="checkbox" name="isPublic" defaultChecked={plan?.isPublic} /> Offer it to sellers</label>
+      </div>
+    </>
+  );
+}
 
 export default async function Plans() {
   await requirePlatformAdmin();
@@ -41,22 +60,18 @@ export default async function Plans() {
                 <summary className="cursor-pointer py-1 text-sm font-semibold text-brand-700">Change this plan</summary>
                 <ActionForm action={planAction.bind(null, plan.id)} submit="Save plan" className="mt-3 space-y-4"
                   confirm={`Save changes to ${plan.name}? A new price counts from each shop's next payment. New limits count at once.`}>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Name" name="name" required maxLength={40} defaultValue={plan.name} />
-                    <Field label="Price a month, ₹" name="price" required inputMode="decimal" maxLength={10} defaultValue={plan.pricePaise / 100} />
-                    {keys.map((key) => (
-                      <Field key={key} label={RAISABLE[key]} name={key} type="number" min={0} max={100000} defaultValue={limits[key] === -1 ? "" : limits[key]} placeholder="No limit" />
-                    ))}
-                  </div>
-                  <div>
-                    <label className={check}><input type="checkbox" name="fullReports" defaultChecked={limits.fullReports} /> Reports for 12 months</label>
-                    <label className={check}><input type="checkbox" name="isPublic" defaultChecked={plan.isPublic} /> Offer it to sellers</label>
-                  </div>
+                  <PlanFields plan={plan} />
                 </ActionForm>
               </details>
             </Card>
           );
         })}
+        <Card title="New plan" description="Sellers can choose it once it is offered. A blank limit means no limit.">
+          <details>
+            <summary className="cursor-pointer py-1 text-sm font-semibold text-brand-700">Add a plan</summary>
+            <ActionForm action={newPlanAction} submit="Add plan" className="mt-3 space-y-4" resetOnSave><PlanFields /></ActionForm>
+          </details>
+        </Card>
       </div>
     </>
   );

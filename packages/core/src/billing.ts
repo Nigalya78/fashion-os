@@ -2,12 +2,13 @@ import { getDb, Prisma } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { emailReady, sendEmail } from "./email";
 import { todayInIndia } from "./home-rules";
+import { isId } from "./ids";
 import { formatPaise } from "./money";
-import { askRazorpay, findPaid, RazorpayError, type RazorpayKeys } from "./online-payment";
+import { askRazorpay, findPaid, RazorpayError, sendBack, type RazorpayKeys } from "./online-payment";
 import { OrderError } from "./orders";
 import { monthlyPrice, type PlanSource } from "./plans";
-import { change, PlatformError } from "./platform";
-import { csvCell } from "./reports";
+import { change, PlatformError, requireStaff } from "./platform";
+import { toCsv } from "./reports";
 import { findMembership } from "./stores";
 
 // The monthly fee, paid ahead into FashionOS's own Razorpay account. Nothing is taken by itself, and a
@@ -224,6 +225,64 @@ export async function remindAboutFees(now = Date.now()): Promise<number> {
 
 // ---------- for FashionOS staff ----------
 
+/** What the shops open now pay a month, added up by the database. Locked prices count while they hold, as in monthlyPrice. */
+export async function expectedMonthly(): Promise<number> {
+  const [row] = await getDb().$queryRaw<{ paise: bigint | null }[]>`
+    SELECT sum(CASE WHEN jsonb_typeof(s."planOverrides"->'lockedPricePaise') = 'number' AND (s."planOverrides"->>'lockedUntil')::timestamptz > now()
+      THEN (s."planOverrides"->>'lockedPricePaise')::numeric ELSE p."pricePaise" END)::bigint AS paise
+    FROM "Store" s JOIN "Plan" p ON p."id" = s."planId" WHERE s."status" = 'ACTIVE'`;
+  return Number(row?.paise ?? 0);
+}
+
+/** Corrects until when a shop has paid, to the end of that day in India. No money is written down. */
+export async function setPaidUntil(actorId: string, storeId: string, input: { day: unknown; reason: unknown }, now = Date.now()) {
+  const day = String(input.day ?? "");
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T23:59:59+05:30`) : new Date(NaN);
+  if (Number.isNaN(until.getTime()) || Math.abs(until.getTime() - now) > 3 * 366 * DAY) throw new PlatformError("Choose a day within three years");
+  const reason = String(input.reason ?? "").trim().slice(0, 200);
+  if (!reason) throw new PlatformError("Write why");
+  await change(actorId, storeId, "store.paid_until", async (_, tx) => {
+    const had = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { paidUntil: true, opensOnPayment: true } });
+    if (had.opensOnPayment) throw new PlatformError("This shop is not open yet. Add months instead, and it opens.");
+    return { data: { paidUntil: until }, log: { from: had.paidUntil?.toISOString() ?? "", until: until.toISOString(), reason } };
+  });
+}
+
+/**
+ * Sends a plan payment back in full. The time it paid for is taken off, which only works for the newest time.
+ * Moving up cannot be undone that way, so then only the money goes back. Pressing it again finishes a refund that did not go through.
+ */
+export async function refundPlanPayment(actorId: string, paymentId: string, given: unknown) {
+  const db = getDb();
+  await requireStaff(db, actorId);
+  const row = isId(paymentId) ? await db.planPayment.findUnique({ where: { id: paymentId } }) : null;
+  if (!row?.providerPaymentId || (row.status !== "PAID" && row.status !== "FAILED")) throw new PlatformError("There is nothing to send back for this payment");
+  const keys = platformKeys();
+  if (!keys) throw new PlatformError("Razorpay is not set up");
+  if (row.status === "PAID") {
+    const reason = String(given ?? "").trim().slice(0, 200);
+    if (!reason) throw new PlatformError("Write why");
+    await change(actorId, row.storeId, "store.fee_back", async (_, tx) => {
+      const { paidUntil } = await tx.store.findUniqueOrThrow({ where: { id: row.storeId }, select: { paidUntil: true } });
+      if (row.months && paidUntil?.getTime() !== row.untilDate?.getTime()) throw new PlatformError("The shop's time has changed since. Send back the newest payment first, or correct the date.");
+      const { count } = await tx.planPayment.updateMany({ where: { id: row.id, status: "PAID" }, data: { status: "FAILED", note: reason } });
+      if (!count) throw new PlatformError("Somebody else has changed this payment. Reload the page.");
+      return { data: row.months ? { paidUntil: row.fromDate } : {}, log: { amount: formatPaise(row.amountPaise), reason } };
+    });
+  }
+  try {
+    await sendBack(keys, row.providerPaymentId, row.amountPaise);
+  } catch (error) {
+    if (!(error instanceof RazorpayError)) throw error;
+    console.error(`Could not send back plan payment ${row.id}:`, error.message);
+    throw new PlatformError("The money could not be sent back just now. Press Send money back again in a few minutes.");
+  }
+  await db.planPayment.updateMany({ where: { id: row.id, status: "FAILED" }, data: { status: "REFUNDED" } });
+}
+
+/** Plan payments whose money still has to go back. */
+export const countRefundsDue = () => getDb().planPayment.count({ where: { status: "FAILED" } });
+
 export interface MonthBar { key: string; count: number; paise: number }
 
 /** What came in, month by month up to this one, in India's time. Months without a payment are zero. */
@@ -243,5 +302,21 @@ export async function planPaymentsCsv(): Promise<string> {
   const rows = await getDb().planPayment.findMany({ where: { status: "PAID" }, orderBy: { paidAt: "desc" }, take: 10_000, include: { store: { select: { name: true, slug: true } }, plan: { select: { name: true } } } });
   const head = ["Date", "Shop", "Web address", "Pack", "Months", "Amount", "Paid until", "Razorpay payment", "Note"];
   const lines = rows.map((p) => [todayInIndia(p.paidAt!), p.store.name, p.store.slug, p.plan?.name ?? "", p.months, (p.amountPaise / 100).toFixed(2), p.untilDate ? todayInIndia(p.untilDate) : "", p.providerPaymentId ?? "", p.note]);
-  return `\uFEFF${[head, ...lines].map((line) => line.map(csvCell).join(",")).join("\r\n")}\r\n`;
+  return toCsv([head, ...lines]);
+}
+
+/** Every shop with its owner and what it pays, newest first, as a file for Excel. */
+export async function shopsCsv(): Promise<string> {
+  const rows = await getDb().store.findMany({
+    orderBy: { createdAt: "desc" }, take: 10_000,
+    select: {
+      name: true, slug: true, domain: true, status: true, opensOnPayment: true, createdAt: true, paidUntil: true, planOverrides: true, plan: { select: { name: true, pricePaise: true } },
+      memberships: { where: { role: "OWNER" }, take: 1, select: { user: { select: { name: true, email: true } } } },
+    },
+  });
+  const head = ["Shop", "Web address", "Own domain", "Owner", "Email", "Pack", "A month", "State", "Opened", "Paid until"];
+  return toCsv([head, ...rows.map((r) => {
+    const owner = r.memberships[0]?.user;
+    return [r.name, r.slug, r.domain, owner?.name ?? "", owner?.email ?? "", r.plan.name, (monthlyPrice(r) / 100).toFixed(2), r.opensOnPayment ? "Waiting to pay" : { ACTIVE: "Active", READ_ONLY: "Read-only", PAUSED: "Paused" }[r.status], todayInIndia(r.createdAt), r.paidUntil ? todayInIndia(r.paidUntil) : ""];
+  })]);
 }

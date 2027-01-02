@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Banners } from "@/components/banners";
 import { Assurances, CategoryTiles, Heading, HelpBand, Hero, PriceTiles } from "@/components/home-sections";
 import { ProductList } from "@/components/product-grid";
-import { getCategories, getProductPage } from "@/lib/catalogue";
+import { getBestsellers, getCategories, getProductPage } from "@/lib/catalogue";
 import { readFilters } from "@/lib/filters";
 import { deliveryLine } from "@/lib/delivery";
 import { getStore } from "@/lib/store";
@@ -22,12 +22,13 @@ export default async function ShopHome({ params }: Props) {
   const template = parseTheme(store.theme).style;
   const show = home.sections;
   const { words } = home;
-  const [all, { products, nextCursor }, onOffer, cheapest, dearest] = await Promise.all([
+  const [all, { products, nextCursor }, onOffer, cheapest, dearest, bestsellers] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
     getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })),
     show.prices ? getProductPage(store.id, undefined, { sort: "price-low" }) : { products: [] },
     show.prices ? getProductPage(store.id, undefined, { sort: "price-high" }) : { products: [] },
+    show.bestsellers ? getBestsellers(store.id) : [],
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));
@@ -68,6 +69,13 @@ export default async function ShopHome({ params }: Props) {
         }[template]}>
           <Heading eyebrow={words.offersLabel || "Save more"} title={words.offersTitle || "On offer"} href="/shop?offer=1" link="See all offers" />
           <ProductList products={offers} />
+        </section>
+      )}
+      {/* One or two sales do not make a bestseller list. */}
+      {bestsellers.length >= 3 && (
+        <section id="bestsellers" className="scroll-mt-32 pt-14">
+          <Heading eyebrow="Loved by many" title="Bestsellers" href="/shop" />
+          <ProductList products={bestsellers} />
         </section>
       )}
       {show.newArrivals && (

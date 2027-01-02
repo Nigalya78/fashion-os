@@ -13,7 +13,11 @@ const globalForDb = globalThis as unknown as { fashionosDb?: { client: PrismaCli
 
 export function createClient(connectionString: string): PrismaClient {
   // Small pool: serverless runs many instances, and they share the database's connections.
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 5, idleTimeoutMillis: 10_000 }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, max: 5, idleTimeoutMillis: 10_000 }),
+    // A busy moment, such as the first visit to a cold server, should be slow rather than an error.
+    transactionOptions: { maxWait: 10_000 },
+  });
 }
 
 /** The application client. Connects as app_user, so row-level security applies. */

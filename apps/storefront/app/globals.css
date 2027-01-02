@@ -77,6 +77,10 @@
   .shop-drawer::backdrop { background: rgb(0 0 0 / 0.5); }
   .shop-drawer[open] { display: flex; flex-direction: column; animation: shop-drawer-in 0.2s ease-out; }
   @keyframes shop-drawer-in { from { transform: translateX(-100%); } }
+  /* The cart comes from the right. */
+  .shop-drawer-end { margin-left: auto; width: min(26rem, 94vw); }
+  .shop-drawer-end[open] { animation-name: shop-drawer-end-in; }
+  @keyframes shop-drawer-end-in { from { transform: translateX(100%); } }
 
   .shop-art {
     display: flex; align-items: center; justify-content: center;

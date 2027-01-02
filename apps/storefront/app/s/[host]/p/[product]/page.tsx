@@ -51,7 +51,7 @@ export default async function ProductPage({ params }: Props) {
   const { store, product } = await load(params);
   const profile = parseProfile(store.profile);
   const [saved, similar, rated, viewed] = await Promise.all([
-    readWishlist(),
+    readWishlist(store.id),
     getProductPage(store.id, product.category?.isVisible ? product.category.slug : undefined),
     productReviews(store.id, product.id),
     readSeen().then((ids) => listProductsByIds(store.id, ids.filter((id) => id !== product.id))),

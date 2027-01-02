@@ -33,6 +33,7 @@ export function HeartButton({ productId, saved, large = false, className = "" }:
   return (
     <form action="/wishlist/toggle" method="post" onSubmit={submit} className={className}>
       <input type="hidden" name="productId" value={productId} />
+      <input type="hidden" name="saved" value={on ? "0" : "1"} />
       <button disabled={busy} aria-pressed={on} aria-label={on ? "Remove from wishlist" : "Add to wishlist"} title={on ? "Saved to wishlist" : "Add to wishlist"}
         className={`flex items-center justify-center rounded-full bg-white/95 text-stone-700 shadow transition-transform hover:text-[var(--shop-primary)] active:scale-90 ${large ? "h-11 w-11 border border-stone-200" : "h-9 w-9"}`}>
         <svg viewBox="0 0 24 24" aria-hidden className={`${large ? "h-6 w-6" : "h-5 w-5"} ${on ? "fill-[var(--shop-primary)] stroke-[var(--shop-primary)]" : "fill-none stroke-current"}`} strokeWidth={1.7}>

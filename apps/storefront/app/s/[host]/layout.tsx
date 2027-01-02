@@ -51,7 +51,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, categories, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
+  const [cart, categories, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), paused ? [] : readWishlist(store.id), paused ? false : hasOffers(store.id)]);
   const profile = parseProfile(store.profile);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;

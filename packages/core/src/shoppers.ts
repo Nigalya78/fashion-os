@@ -81,7 +81,7 @@ export async function findShopper(storeId: string, token: string | undefined) {
   const session = await withStore(storeId, (tx) =>
     tx.shopperSession.findFirst({
       where: { tokenHash: digest(token), expiresAt: { gt: new Date() } },
-      select: { account: { select: { id: true, name: true, phone: true, address: true } } },
+      select: { account: { select: { id: true, name: true, phone: true, address: true, wishlist: true } } },
     }));
   return session?.account ?? null;
 }
@@ -117,6 +117,21 @@ export async function changeShopperPassword(storeId: string, accountId: string, 
     await tx.shopperSession.deleteMany({ where: { accountId } });
   });
   return startSession(storeId, accountId, passwordHash);
+}
+
+/** How many products one shopper can save. */
+export const MAX_SAVED = 60;
+
+/** Adds to the front of a saved list and takes out, without repeats. */
+export const changeSaved = (list: string[], add: string[], remove: string[] = []) =>
+  [...new Set([...add, ...list])].filter((id) => isId(id) && !remove.includes(id)).slice(0, MAX_SAVED);
+
+export async function changeShopperWishlist(storeId: string, accountId: string, add: string[], remove: string[] = []) {
+  await withStore(storeId, async (tx) => {
+    // Locked, so two devices saving at once both count.
+    const [account] = await tx.$queryRaw<{ wishlist: string[] }[]>`SELECT wishlist FROM "ShopperAccount" WHERE "storeId" = ${storeId} AND id = ${accountId} FOR UPDATE`;
+    if (account) await tx.shopperAccount.updateMany({ where: { id: accountId }, data: { wishlist: changeSaved(account.wishlist, add, remove) } });
+  });
 }
 
 /** Adds an order this browser has already proved is theirs, unless someone has it. */

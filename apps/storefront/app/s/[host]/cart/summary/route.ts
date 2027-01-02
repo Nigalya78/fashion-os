@@ -7,10 +7,13 @@ import { readCoupon } from "@/lib/shopper";
 export async function GET(request: Request) {
   const store = await storeForRequest(request);
   if (!store || store.status === "PAUSED") return Response.json({ error: "Shop not found" }, { status: 404 });
-  const cart = await priceCart(store.id, store.shipping, await readCart(), await readCoupon());
+  const lines = await readCart();
+  const cart = await priceCart(store.id, store.shipping, lines, await readCoupon());
   const { freeAbovePaise } = parseShipping(store.shipping);
   const short = freeAbovePaise !== null && cart.shippingPaise > 0 ? freeAbovePaise - cart.subtotalPaise : 0;
   return Response.json({
+    // No longer sold, but still taking up room in the cart's cookie.
+    gone: lines.filter((l) => !cart.items.some((i) => i.variantId === l.variantId)).map((l) => l.variantId),
     items: cart.items.map((i) => ({
       id: i.variantId, title: i.variant.product.title, href: `/p/${i.variant.product.slug}`, choice: variantLabel(i.variant), quantity: i.quantity,
       total: formatPaise(i.totalPaise), photo: i.photoKey ? mediaUrl(i.photoKey, true) : "", stock: i.variant.stock, available: i.available,

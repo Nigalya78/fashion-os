@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { answerReturn, cancelOwnOrder, getOrder, placeCodOrder, requestReturn, setTracking, updateOrderStatus } from "../src/orders";
-import { changeShopperPassword, claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, renameShopper, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
+import { changeShopperPassword, changeShopperWishlist, claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, renameShopper, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
 import { listNewAccounts } from "../src/customers";
 import { createStore } from "../src/stores";
 
@@ -102,6 +102,25 @@ describe("account settings", () => {
     for (const old of [here, elsewhere]) expect(await findShopper(shop.id, old)).toBeNull();
     await expect(resetShopperPassword(shop.id, link, "third-password")).rejects.toThrow("expired");
     await shopperSignIn(shop.id, phone, "second-password");
+  });
+});
+
+describe("saved wishlist", () => {
+  it("keeps every device's changes, newest first, within one shop", async () => {
+    const token = await shopperSignUp(shop.id, { name: "Rani", phone: "9876500010", password: "long-enough" });
+    const { id, wishlist } = (await findShopper(shop.id, token))!;
+    expect(wishlist).toEqual([]);
+    const list = async () => (await findShopper(shop.id, token))!.wishlist;
+    await changeShopperWishlist(shop.id, id, ["a", "b"]);
+    await changeShopperWishlist(shop.id, id, ["c", "a", "not an id!"]);
+    expect(await list()).toEqual(["c", "a", "b"]);
+    await changeShopperWishlist(shop.id, id, [], ["a"]);
+    await changeShopperWishlist(other.id, id, ["elsewhere"]);
+    expect(await list()).toEqual(["c", "b"]);
+    await Promise.all(["d", "e", "f"].map((x) => changeShopperWishlist(shop.id, id, [x])));
+    expect((await list()).sort()).toEqual(["b", "c", "d", "e", "f"]);
+    await changeShopperWishlist(shop.id, id, Array.from({ length: 70 }, (_, i) => `n${i}`));
+    expect(await list()).toHaveLength(60);
   });
 });
 

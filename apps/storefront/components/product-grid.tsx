@@ -9,7 +9,7 @@ import { ProductCard } from "./product-card";
 
 export async function ProductList({ products }: { products: Awaited<ReturnType<typeof getProductPage>>["products"] }) {
   const storeId = products[0]?.storeId;
-  const [wishlist, ratings] = await Promise.all([readWishlist(), storeId ? getRatings(storeId) : null]);
+  const [wishlist, ratings] = await Promise.all(storeId ? [readWishlist(storeId), getRatings(storeId)] : [[], null]);
   const saved = new Set(wishlist);
   return (
     <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">

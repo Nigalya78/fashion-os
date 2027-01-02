@@ -545,6 +545,7 @@ model ShopperAccount {
   phone          String
   passwordHash   String
   address        Json             @default("{}")
+  wishlist       String[]         @default([])
   resetHash      String?
   resetExpiresAt DateTime?
   createdAt      DateTime         @default(now())

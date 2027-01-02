@@ -21,7 +21,7 @@ const date = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkat
 export default async function Account({ params, searchParams }: Props) {
   const store = await getStore((await params).host);
   if (store.status === "PAUSED") return null;
-  const [shopper, details, saved, cart, jar, query] = await Promise.all([getShopper(store.id), readDetails(), readWishlist(), readCart(), cookies(), searchParams]);
+  const [shopper, details, saved, cart, jar, query] = await Promise.all([getShopper(store.id), readDetails(), readWishlist(store.id), readCart(), cookies(), searchParams]);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const { whatsapp } = parseProfile(store.profile);
   const tiles = [

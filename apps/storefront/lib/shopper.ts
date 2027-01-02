@@ -1,19 +1,40 @@
-import { findShopper, isId, normaliseCode, ownsOrder } from "@fashionos/core";
+import { changeSaved, changeShopperWishlist, claimOrder, findShopper, isId, MAX_SAVED, normaliseCode, ownsOrder } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { cookieOptions } from "./cart";
 
 // What one browser remembers about one shop. Cookies are per host. An account is optional.
 
-export const MAX_SAVED = 60;
 const YEAR = 60 * 60 * 24 * 180;
 
-export async function readWishlist(): Promise<string[]> {
-  return ((await cookies()).get("wishlist")?.value ?? "").split(".").filter(isId).slice(0, MAX_SAVED);
+const savedHere = async () => ((await cookies()).get("wishlist")?.value ?? "").split(".").filter(isId).slice(0, MAX_SAVED);
+
+/** What the shopper saved: on their account when signed in, otherwise in this browser. */
+export async function readWishlist(storeId: string): Promise<string[]> {
+  const [here, shopper] = await Promise.all([savedHere(), getShopper(storeId)]);
+  return shopper ? changeSaved(shopper.wishlist, here) : here;
 }
 
-export async function writeWishlist(ids: string[]) {
-  (await cookies()).set("wishlist", ids.slice(0, MAX_SAVED).join("."), { ...cookieOptions, maxAge: YEAR });
+export async function saveToWishlist(storeId: string, productId: string, wanted: boolean) {
+  const jar = await cookies();
+  const [here, shopper] = await Promise.all([savedHere(), getShopper(storeId)]);
+  const [add, remove] = wanted ? [[productId], []] : [[], [productId]];
+  if (!shopper) return jar.set("wishlist", changeSaved(here, add, remove).join("."), { ...cookieOptions, maxAge: YEAR });
+  await changeShopperWishlist(storeId, shopper.id, [...add, ...here], remove);
+  jar.delete("wishlist");
+}
+
+/** Whether a signed-in shopper still has a list in this browser only: from before lists were kept on accounts, or because joining it failed. */
+export async function hasLooseWishlist(storeId: string): Promise<boolean> {
+  return (await savedHere()).length > 0 && !!(await getShopper(storeId));
+}
+
+/** Moves that list to the account. */
+export async function keepWishlist(storeId: string) {
+  const [here, shopper] = await Promise.all([savedHere(), getShopper(storeId)]);
+  if (!shopper || !here.length) return;
+  await changeShopperWishlist(storeId, shopper.id, here);
+  (await cookies()).delete("wishlist");
 }
 
 /** Products looked at lately, newest first. The product page's script writes it. */
@@ -53,6 +74,23 @@ export const getShopper = cache(async (storeId: string) => findShopper(storeId, 
 
 export async function writeSession(token: string) {
   (await cookies()).set(SESSION, token, { ...cookieOptions, maxAge: 60 * 60 * 24 * 60 });
+}
+
+/** Signs this browser in. What it was keeping joins the account: the order just placed or tracked, and the wishlist. */
+export async function enterAccount(storeId: string, token: string) {
+  const jar = await cookies();
+  const shopper = await findShopper(storeId, token);
+  if (shopper) {
+    const here = await savedHere();
+    const [joined] = await Promise.all([
+      // If this fails the list stays in the browser, where it still counts, and the next page tries again.
+      here.length ? changeShopperWishlist(storeId, shopper.id, here).then(() => true, () => false) : true,
+      claimOrder(storeId, shopper.id, jar.get("last_order")?.value),
+    ]);
+    if (joined) jar.delete("wishlist");
+  }
+  await writeSession(token);
+  return shopper;
 }
 
 /** Removes the session cookie and returns what was in it. */

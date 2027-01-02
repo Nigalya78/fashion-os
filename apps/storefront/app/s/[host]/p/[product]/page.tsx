@@ -47,7 +47,7 @@ export default async function ProductPage({ params }: Props) {
   const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
   // Not what is on the page already.
   const shown = new Set([product.id, ...related.map((p) => p.id)]);
-  const seen = await listProductsByIds(store.id, (await readSeen()).filter((id) => !shown.has(id)).slice(0, 4));
+  const seen = (await listProductsByIds(store.id, (await readSeen()).filter((id) => !shown.has(id)))).slice(0, 4);
   const details = Object.entries(product.attributes as Record<string, string>).filter(([, value]) => value);
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));

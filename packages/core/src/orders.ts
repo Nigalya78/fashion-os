@@ -184,6 +184,7 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
         storeId,
         orderId: order.id,
         variantId: v.id,
+        productId: v.productId,
         title: v.product.title,
         variantLabel: variantLabel(v),
         unitPricePaise: v.pricePaise,
@@ -323,15 +324,16 @@ export function answerReturn(userId: string, storeSlug: string, orderId: string,
   });
 }
 
-/** Ids of what sold most in the last 90 days, most first. Cancelled orders do not count. */
+/** Ids of what sold most in the last 90 days and can be bought now, most first. Cancelled orders do not count. */
 export async function bestsellerIds(storeId: string, take = 12): Promise<string[]> {
   const since = new Date(Date.now() - 90 * 86_400_000);
   const rows = await withStore(storeId, (tx) => tx.$queryRaw<{ id: string }[]>`
-    SELECT v."productId" AS id FROM "Order" o
+    SELECT i."productId" AS id FROM "Order" o
       JOIN "OrderItem" i ON i."storeId" = o."storeId" AND i."orderId" = o.id
-      JOIN "Variant" v ON v."storeId" = i."storeId" AND v.id = i."variantId"
-    WHERE o."storeId" = ${storeId} AND o.status <> 'CANCELLED' AND o."createdAt" >= ${since}
-    GROUP BY v."productId" ORDER BY SUM(i.quantity) DESC, v."productId" LIMIT ${take}`);
+      JOIN "Product" p ON p."storeId" = i."storeId" AND p.id = i."productId"
+    WHERE o."storeId" = ${storeId} AND o.status <> 'CANCELLED' AND o."createdAt" >= ${since} AND p.status = 'ACTIVE'
+      AND EXISTS (SELECT 1 FROM "Variant" v WHERE v."storeId" = p."storeId" AND v."productId" = p.id AND v."isActive" AND v.stock > 0)
+    GROUP BY i."productId" ORDER BY SUM(i.quantity) DESC, i."productId" LIMIT ${take}`);
   return rows.map((r) => r.id);
 }
 

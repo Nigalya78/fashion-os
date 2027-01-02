@@ -1,8 +1,8 @@
 "use server";
 
 import {
-  addPlanMonths, addShopNote, answerHelp, getDomain, isId, mailHelpAnswer, PlatformError, removeShopDomain, saveNotice, savePlan, saveSupportContact,
-  setPlatformAdmin, setShopIdentity, setShopLimits, setShopPlan, setShopStatus, settlePlanPayments, signOutPerson, turnOffTwoStep,
+  addPlanMonths, addShopNote, answerHelp, getDomain, isId, mailHelpAnswer, markDomainBought, PlatformError, refundDomain, removeShopDomain, saveDomainSales, saveNotice, savePlan, saveSupportContact,
+  setPlatformAdmin, setUpDomain, settleDomainOrders, setShopIdentity, setShopLimits, setShopPlan, setShopStatus, settlePlanPayments, signOutPerson, turnOffTwoStep,
 } from "@fashionos/core";
 import { createUserReset } from "@fashionos/core/user-reset";
 import type { FormState } from "@fashionos/ui/action-form";
@@ -79,6 +79,27 @@ export async function checkDomainAction(storeId: string): Promise<FormState> {
     if (!isId(storeId)) throw new PlatformError("Reload the page and try again");
     if (!(await getDomain(storeId))?.connected) throw new PlatformError("Not working yet. The seller still has to add the records, or they need more time.");
   });
+}
+
+export async function domainBoughtAction(orderId: string): Promise<FormState> {
+  return run((actorId) => markDomainBought(actorId, orderId));
+}
+
+export async function setUpDomainAction(orderId: string): Promise<FormState> {
+  return run((actorId) => setUpDomain(actorId, orderId));
+}
+
+export async function refundDomainAction(orderId: string, _: FormState, form: FormData) {
+  return run((actorId) => refundDomain(actorId, orderId, form.get("reason")));
+}
+
+export async function domainSalesAction(_: FormState, form: FormData) {
+  return run((actorId) => saveDomainSales(actorId, { fee: form.get("fee"), endings: form.get("endings") }));
+}
+
+/** Asks Razorpay now instead of waiting for the daily check. */
+export async function checkDomainPaymentsAction(): Promise<FormState> {
+  return run(async () => void (await settleDomainOrders()));
 }
 
 export async function removeDomainAction(storeId: string): Promise<FormState> {

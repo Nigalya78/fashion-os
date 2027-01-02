@@ -78,7 +78,8 @@ export function cleanDomain(given: string): string {
   return name;
 }
 
-async function ownShop(userId: string, storeSlug: string) {
+/** Any owner's open shop, when domains can be used at all. */
+export async function shopForDomain(userId: string, storeSlug: string) {
   const membership = await findMembership(userId, storeSlug);
   if (!membership || membership.role !== "OWNER" || membership.store.status !== "ACTIVE") throw new OrderError("Only the owner can change this");
   if (!domainsReady()) throw new OrderError("Using your own domain is not open yet");
@@ -91,23 +92,29 @@ const unreachable = (error: VercelError) => {
 };
 
 export async function connectDomain(userId: string, storeSlug: string, given: string) {
-  const store = await ownShop(userId, storeSlug);
-  const hostname = cleanDomain(given);
+  const store = await shopForDomain(userId, storeSlug);
+  const ordered = await getDb().domainOrder.findFirst({ where: { storeId: store.id, renewal: false, status: "PAID" }, select: { hostname: true } });
+  if (ordered) throw new OrderError(`We are buying ${ordered.hostname} for you. Wait for that first.`);
+  await attachDomain(store.id, cleanDomain(given));
+}
+
+/** Adds a name to a shop and to Vercel. The shop uses it once its records are right. */
+export async function attachDomain(storeId: string, hostname: string) {
   const db = getDb();
   const taken = new OrderError("That domain is connected to another shop. If it is yours, please contact FashionOS.", "domain");
   // A name that once led to another shop may still have its records, so nobody else can just pick it up.
   const names = [hostname, hostname.replace(/^www\./, ""), `www.${hostname}`];
   const before = await db.auditLog.findFirst({
-    where: { action: "domain.connected", storeId: { not: store.id }, OR: names.map((name) => ({ data: { path: ["domain"], equals: name } })) }, select: { id: true },
+    where: { action: "domain.connected", storeId: { not: storeId }, OR: names.map((name) => ({ data: { path: ["domain"], equals: name } })) }, select: { id: true },
   });
   if (before) throw taken;
   try {
     await db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${store.id} FOR UPDATE`;
-      if (await tx.domain.findFirst({ where: { storeId: store.id } })) throw new OrderError("Remove the domain you have first");
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+      if (await tx.domain.findFirst({ where: { storeId } })) throw new OrderError("Remove the domain you have first");
       await tx.domain.deleteMany({ where: { hostname: { in: names }, status: "PENDING", createdAt: { lt: new Date(Date.now() - HOLD_DAYS * 86_400_000) } } });
       if (await tx.domain.findFirst({ where: { hostname: { in: names } } })) throw taken;
-      await tx.domain.create({ data: { storeId: store.id, hostname } });
+      await tx.domain.create({ data: { storeId, hostname } });
     });
   } catch (error) {
     throw error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? taken : error;
@@ -118,7 +125,7 @@ export async function connectDomain(userId: string, storeSlug: string, given: st
     // Nice to have: without it only the name that was typed works.
     if (twin) await add(twin, hostname).catch((error) => console.error("Could not add the second name:", error instanceof Error ? error.message : error));
   } catch (error) {
-    await db.domain.deleteMany({ where: { storeId: store.id, hostname, status: "PENDING" } });
+    await db.domain.deleteMany({ where: { storeId, hostname, status: "PENDING" } });
     if (!(error instanceof VercelError)) throw error;
     if (error.status === 400 || error.status === 403) throw new OrderError("That domain cannot be used. Check the spelling.", "domain");
     if (error.status === 409) throw new OrderError("That domain is already in use somewhere else on Vercel. Remove it there first.", "domain");
@@ -130,7 +137,7 @@ export interface DnsRecord { type: string; name: string; value: string }
 export interface DomainSetup { records: DnsRecord[]; ready: boolean }
 
 /** What Vercel says about a name: whether it works, and the records it needs. */
-async function look(hostname: string): Promise<DomainSetup> {
+export async function look(hostname: string): Promise<DomainSetup> {
   let [main, mainConfig] = await Promise.all([read(hostname), config(hostname)]);
   if (!main.verified) {
     // Answers with an error while the record is missing.
@@ -153,18 +160,20 @@ async function look(hostname: string): Promise<DomainSetup> {
   };
 }
 
+export interface ShopDomain { hostname: string; connected: boolean; setup: DomainSetup | null; /** Only for a name that FashionOS bought. */ expiresAt: Date | null }
+
 /** The shop's domain and, until it works, what is left to do. Starts using it as soon as it works. */
-export async function getDomain(storeId: string): Promise<{ hostname: string; connected: boolean; setup: DomainSetup | null } | null> {
+export async function getDomain(storeId: string): Promise<ShopDomain | null> {
   const row = await getDb().domain.findFirst({ where: { storeId } });
   if (!row) return null;
-  if (row.status === "VERIFIED" || !domainsReady()) return { hostname: row.hostname, connected: row.status === "VERIFIED", setup: null };
+  if (row.status === "VERIFIED" || !domainsReady()) return { hostname: row.hostname, connected: row.status === "VERIFIED", setup: null, expiresAt: row.expiresAt };
   let setup: DomainSetup;
   try {
     setup = await look(row.hostname);
   } catch (error) {
     if (!(error instanceof VercelError)) throw error;
     console.error("Could not check a shop's domain:", error.message);
-    return { hostname: row.hostname, connected: false, setup: null };
+    return { hostname: row.hostname, connected: false, setup: null, expiresAt: row.expiresAt };
   }
   if (setup.ready) {
     await getDb().$transaction(async (tx) => {
@@ -174,11 +183,14 @@ export async function getDomain(storeId: string): Promise<{ hostname: string; co
       await tx.auditLog.create({ data: { storeId, action: "domain.connected", data: { domain: row.hostname } } });
     });
   }
-  return { hostname: row.hostname, connected: setup.ready, setup };
+  return { hostname: row.hostname, connected: setup.ready, setup, expiresAt: row.expiresAt };
 }
 
 export async function removeDomain(userId: string, storeSlug: string) {
-  await takeOff((await ownShop(userId, storeSlug)).id, userId);
+  const { id } = await shopForDomain(userId, storeSlug);
+  // It would be paid for and lead nowhere, and only we can connect it again.
+  if (await getDb().domain.findFirst({ where: { storeId: id, expiresAt: { not: null } } })) throw new OrderError("We bought this domain for you. Ask us on the Help page if you want to stop using it.");
+  await takeOff(id, userId);
 }
 
 /** For FashionOS staff, when a seller asks. */
@@ -193,7 +205,7 @@ export async function removeShopDomain(actorId: string, storeId: string) {
   }
 }
 
-async function takeOff(storeId: string, actorId: string) {
+export async function takeOff(storeId: string, actorId?: string) {
   const row = await getDb().domain.findFirst({ where: { storeId } });
   if (!row) return;
   try {

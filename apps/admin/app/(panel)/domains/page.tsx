@@ -1,9 +1,10 @@
-import { domainsReady, isId } from "@fashionos/core";
+import { countDomainOrders, domainsReady, isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { Badge, Card, EmptyState, GlobeIcon, PageHeader, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { checkDomainAction, removeDomainAction } from "@/app/actions";
+import { DomainOrders } from "@/components/domain-orders";
 import { Pager, SearchBar } from "@/components/list-controls";
 import { Tabs } from "@/components/tabs";
 import { requirePlatformAdmin } from "@/lib/auth";
@@ -16,12 +17,13 @@ export default async function Domains({ searchParams }: { searchParams: Promise<
   const params = await searchParams;
   const q = queryText(params.q);
   const waiting = params.show === "waiting";
+  const orders = params.show === "orders";
   const cursor = isId(params.cursor) ? params.cursor : undefined;
   const db = getDb();
   const last = cursor ? await db.domain.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } }) : null;
   const ready = domainsReady();
-  const [rows, open] = await Promise.all([
-    db.domain.findMany({
+  const [rows, open, toBuy] = await Promise.all([
+    orders ? [] : db.domain.findMany({
       where: {
         ...(waiting && { status: { not: "VERIFIED" } }),
         ...(last && { AND: { OR: [{ createdAt: { lt: last.createdAt } }, { createdAt: last.createdAt, id: { lt: last.id } }] } }),
@@ -30,14 +32,15 @@ export default async function Domains({ searchParams }: { searchParams: Promise<
       include: { store: { select: { id: true, name: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: PAGE + 1,
     }),
     db.domain.count({ where: { status: { not: "VERIFIED" } } }),
+    countDomainOrders(),
   ]);
   const page = rows.slice(0, PAGE);
   return (
     <>
       <PageHeader title="Domains" description="Shops that use a domain name of their own. Every shop also keeps its free address." />
-      {!ready && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Sellers cannot connect a domain yet. It opens when the Vercel key is added to the server&apos;s settings.</p>}
-      <Tabs label="Domains" name="show" value={waiting ? "waiting" : ""} tabs={[["", "All"], ["waiting", "Not working yet", open]]} />
-      <Card flush>
+      {!ready && !orders && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Sellers cannot connect a domain yet. It opens when the Vercel key is added to the server&apos;s settings.</p>}
+      <Tabs label="Domains" name="show" value={orders ? "orders" : waiting ? "waiting" : ""} tabs={[["", "All"], ["waiting", "Not working yet", open], ["orders", "Orders", toBuy]]} />
+      {orders ? <DomainOrders /> : <Card flush>
         <SearchBar q={q} placeholder="Domain or shop">{waiting && <input type="hidden" name="show" value="waiting" />}</SearchBar>
         {page.length === 0 ? <EmptyState icon={<GlobeIcon />} title="No domains found">{q || waiting ? undefined : "A seller's own domain shows up here once they add it."}</EmptyState> : (
           <Table head={["Domain", "Shop", "State", "Since", <span key="a" className="sr-only">Change</span>]}>
@@ -60,7 +63,7 @@ export default async function Domains({ searchParams }: { searchParams: Promise<
           </Table>
         )}
         <Pager path="/domains" query={{ q, show: waiting ? "waiting" : "" }} paged={!!cursor} next={rows.length > PAGE ? page.at(-1)?.id : undefined} />
-      </Card>
+      </Card>}
     </>
   );
 }

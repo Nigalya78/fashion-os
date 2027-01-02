@@ -15,7 +15,10 @@ export function proxy(request: NextRequest) {
   const root = normaliseHost(process.env.ROOT_DOMAIN ?? "localhost");
   const url = request.nextUrl.clone();
   url.pathname = `${host === root || host === `www.${root}` ? "/fashionos" : `/s/${host}`}${url.pathname === "/" ? "" : url.pathname}`;
-  return NextResponse.rewrite(url);
+  // For the layout, which sends people on to the shop's own domain. Always set here, so a visitor cannot choose it.
+  const headers = new Headers(request.headers);
+  headers.set("x-shop-path", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export const config = { matcher: ["/((?!_next/|media/|favicon.ico|icon.svg).*)"] };

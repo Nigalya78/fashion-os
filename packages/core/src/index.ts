@@ -17,6 +17,7 @@ export * from "./checkout-rules";
 export * from "./orders";
 export * from "./billing";
 export * from "./domains";
+export * from "./domain-sales";
 export * from "./email";
 export * from "./order-mail";
 export * from "./online-payment";

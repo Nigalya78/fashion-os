@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  acceptInvite, askForHelp, mailHelpRequest, cancelInvite, CatalogueError, connectDomain, OrderError, removeDomain, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
+  acceptInvite, askForHelp, mailHelpRequest, orderDomain, renewDomain, cancelInvite, CatalogueError, connectDomain, OrderError, removeDomain, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
   deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, setMessageDone, setReviewStatus, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { at } from "@/lib/base-path";
 import { shopUrl } from "@/lib/shop";
 import type { FormState } from "./catalogue-actions";
 
@@ -153,6 +154,25 @@ export async function connectDomainAction(storeSlug: string, _: FormState, form:
     if (!names(userId)) throw new OrderError("Too many tries. Wait a few minutes.");
     await connectDomain(userId, storeSlug, String(form.get("domain") ?? ""));
   });
+}
+
+/** Goes on to the payment when everything is filled in. */
+export async function orderDomainAction(storeSlug: string, hostname: string, _: FormState, form: FormData) {
+  let order = "";
+  const result = await run(`/${storeSlug}`, async (userId) => {
+    if (!names(userId)) throw new OrderError("Too many tries. Wait a few minutes.");
+    order = await orderDomain(userId, storeSlug, hostname, Object.fromEntries(form));
+  });
+  return order ? { ...result, next: at(`/${storeSlug}/domain/pay?order=${order}`) } : result;
+}
+
+export async function renewDomainAction(storeSlug: string, _: FormState) {
+  let order = "";
+  const result = await run(`/${storeSlug}`, async (userId) => {
+    if (!names(userId)) throw new OrderError("Too many tries. Wait a few minutes.");
+    order = await renewDomain(userId, storeSlug);
+  });
+  return order ? { ...result, next: at(`/${storeSlug}/domain/pay?order=${order}`) } : result;
 }
 
 export async function removeDomainAction(storeSlug: string) {

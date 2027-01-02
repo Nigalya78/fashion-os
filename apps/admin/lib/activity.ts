@@ -24,6 +24,10 @@ export function describe(action: string, data: unknown): string {
   if (action === "user.signed_out") return `Signed out everywhere: ${d.email}`;
   if (action === "user.two_step_off") return `Two-step login turned off for ${d.email}`;
   if (action === "domain.connected") return `Own domain connected: ${d.domain}`;
+  if (action === "domain.bought") return `Domain bought: ${d.domain}, the seller paid ${d.paid}`;
+  if (action === "domain.renewed") return `Domain renewed: ${d.domain}, the seller paid ${d.paid}`;
+  if (action === "domain.refused") return `Domain not bought: ${d.domain}, ${d.amount} sent back. ${d.reason}`;
+  if (action === "settings.domains") return `Selling domains changed: fee ₹${Number(d.domainFeePaise) / 100}, endings ${d.domainEndings || "none"}`;
   if (action === "domain.removed") return `Own domain removed: ${d.domain}`;
   if (action === "user.password_link") return `New password link for ${d.email}`;
   if (action === "store.appearance_changed") return "Shop appearance changed";

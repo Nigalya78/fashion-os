@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useRef, type ReactNode } fr
 import { useConfirm } from "./confirm";
 import { Button, type ButtonVariant } from "./index";
 
-export type FormState = { error?: string; field?: string; saved?: boolean };
+export type FormState = { error?: string; field?: string; saved?: boolean; /** Where to go next, with a full page load. */ next?: string };
 
 interface Props {
   action: (previous: FormState, form: FormData) => Promise<FormState>;
@@ -25,6 +25,7 @@ export function ActionForm({ action, submit, variant, children, className = "spa
   const { ask, dialog } = useConfirm();
 
   useEffect(() => {
+    if (state.next) window.location.assign(state.next);
     if (state.saved && resetOnSave) ref.current?.reset();
     // Point at the field the server rejected.
     if (state.field) {
@@ -55,8 +56,8 @@ export function ActionForm({ action, submit, variant, children, className = "spa
       {dialog}
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state.saved && !quiet && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}
-      <Button type="submit" variant={variant} disabled={busy}>{busy ? "Working…" : submit}</Button>
+      {state.saved && !quiet && !state.next && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}
+      <Button type="submit" variant={variant} disabled={busy || !!state.next}>{busy || state.next ? "Working…" : submit}</Button>
     </form>
   );
 }

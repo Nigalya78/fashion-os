@@ -1,8 +1,10 @@
-import { mediaUrl, menuLinks, parseHome, paymentWords, parseProfile, whatsappUrl } from "@fashionos/core";
+import { mediaUrl, menuLinks, parseHome, parseHost, paymentWords, parseProfile, whatsappUrl } from "@fashionos/core";
 import { parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { PageProgress } from "@/components/page-progress";
 import { KeepWishlist } from "@/components/keep-wishlist";
@@ -49,7 +51,12 @@ const looks = {
 
 // The one layout every shop shares. The template decides how it looks, the palette its colours.
 export default async function ShopLayout({ params, children }: Props) {
-  const store = await getStore((await params).host);
+  const { host } = await params;
+  const store = await getStore(host);
+  // One address for shoppers. A domain that is taken off or runs out is cleared, and the free address opens the shop again.
+  if (store.domain && parseHost(decodeURIComponent(host), process.env.ROOT_DOMAIN ?? "localhost")?.kind === "subdomain") {
+    redirect(`https://${store.domain}${(await headers()).get("x-shop-path") ?? "/"}`);
+  }
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
   const [cart, categories, saved, offers, loose] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), paused ? [] : readWishlist(store.id), paused ? false : hasOffers(store.id), paused ? false : hasLooseWishlist(store.id)]);

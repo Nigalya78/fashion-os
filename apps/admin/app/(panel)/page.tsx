@@ -1,4 +1,4 @@
-import { formatPaise, incomeByMonth, monthlyPrice } from "@fashionos/core";
+import { countDomainOrders, formatPaise, incomeByMonth, monthlyPrice } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { ArrowIcon, buttonClasses, CashIcon, Card, ChartIcon, CheckIcon, ClockIcon, EmptyState, GlobeIcon, HelpIcon, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import { Bars } from "@fashionos/ui/bars";
@@ -30,7 +30,7 @@ export default async function Dashboard() {
   const db = getDb();
   const since = monthStart();
   // Counts and groups run in the database. Prices are summed here because a shop can have a locked one.
-  const [groups, plans, newShops, users, newUsers, recent, paying, income, waiting, domains, questions, ...fees] = await Promise.all([
+  const [groups, plans, newShops, users, newUsers, recent, paying, income, waiting, domains, questions, toBuy, ...fees] = await Promise.all([
     db.store.groupBy({ by: ["planId", "status"], _count: { _all: true } }),
     db.plan.findMany({ orderBy: { pricePaise: "asc" } }),
     db.store.count({ where: { createdAt: { gte: since } } }),
@@ -42,6 +42,7 @@ export default async function Dashboard() {
     db.store.count({ where: { opensOnPayment: true } }),
     db.domain.count({ where: { status: { not: "VERIFIED" } } }),
     db.helpRequest.count({ where: { answeredAt: null } }),
+    countDomainOrders(),
     ...feeStates.map((state) => db.store.count({ where: feeWhere(state) })),
   ]);
 
@@ -55,6 +56,7 @@ export default async function Dashboard() {
 
   const attention = [
     { n: questions, href: "/requests", Icon: HelpIcon, text: count(questions, "question to answer", "questions to answer"), why: "Sellers are waiting for a reply." },
+    { n: toBuy, href: "/domains?show=orders", Icon: GlobeIcon, text: count(toBuy, "domain to buy or send money back for", "domains to buy or send money back for"), why: "The sellers have paid already." },
     { n: late, href: "/shops?fee=late", Icon: CashIcon, text: count(late, "shop has not renewed", "shops have not renewed"), why: "Their paid time is over. Call them, or pause the shop." },
     { n: soon, href: "/shops?fee=soon", Icon: ClockIcon, text: count(soon, "shop runs out this week", "shops run out this week"), why: "They see a reminder in their dashboard." },
     { n: waiting, href: "/shops?status=WAITING", Icon: StoreIcon, text: count(waiting, "new shop has not paid", "new shops have not paid"), why: "They signed up and stopped at the payment." },

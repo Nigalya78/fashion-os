@@ -74,7 +74,7 @@ describe("connecting", () => {
   it("shows the records, and goes live only when they are right", async () => {
     await connectDomain(a, a, name);
     expect(vercel.names.get(`www.${name}`)?.redirect).toBe(name);
-    expect(await getDomain(ids[a]!)).toEqual({ hostname: name, connected: false, setup: { ready: false, records: [{ type: "A", name: "@", value: "1.1.1.1" }, { type: "CNAME", name: "www", value: "abc.vercel-dns.com" }] } });
+    expect(await getDomain(ids[a]!)).toEqual({ hostname: name, connected: false, setup: { ready: false, records: [{ type: "A", name: "@", value: "1.1.1.1" }, { type: "CNAME", name: "www", value: "abc.vercel-dns.com" }] }, expiresAt: null });
     expect(await findStoreByHost(name, "fashion.test")).toBeNull();
     await expect(connectDomain(a, a, "other.in")).rejects.toThrow("Remove the domain");
     for (const taken of [name, `www.${name}`]) await expect(connectDomain(b, b, taken)).rejects.toThrow("another shop");

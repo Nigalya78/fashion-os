@@ -132,6 +132,7 @@ model Store {
   planPayments   PlanPayment[]
   helpRequests   HelpRequest[]
 
+  domainOrders  DomainOrder[]
   /// The shop's own domain name once it works. Blank means only the free address.
   domain         String         @default("")
 
@@ -177,7 +178,49 @@ model PlatformSettings {
   supportEmail String   @default("")
   /// Shown to every seller at the top of the dashboard.
   notice       String   @default("")
+  /// What FashionOS adds to Hostinger's price for a domain, each year.
+  domainFeePaise Int    @default(25000)
+  /// The endings on sale, such as "com,in". Blank when none are.
+  domainEndings  String @default("com,in")
   updatedAt    DateTime @default(now()) @updatedAt
+}
+
+enum DomainOrderStatus {
+  CREATED
+  /// The seller has paid; staff have to buy it.
+  PAID
+  BOUGHT
+  /// Could not be bought, and the money is not sent back yet.
+  FAILED
+  REFUNDED
+}
+
+/// A domain name, or another year of one, that FashionOS buys for a shop. A platform table.
+model DomainOrder {
+  id                String            @id @default(cuid())
+  storeId           String
+  hostname          String
+  renewal           Boolean           @default(false)
+  status            DomainOrderStatus @default(CREATED)
+  amountPaise       Int
+  /// What Hostinger should charge, with tax.
+  costPaise         Int
+  /// What the seller was told the next year costs.
+  renewPaise        Int
+  /// In whose name it is bought.
+  owner             Json              @default("{}")
+  providerOrderId   String            @unique
+  providerPaymentId String?           @unique
+  /// Why it could not be bought.
+  reason            String            @default("")
+  createdAt         DateTime          @default(now())
+  paidAt            DateTime?
+  doneAt            DateTime?
+  store             Store             @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+  @@index([hostname])
 }
 
 /// A seller's question to FashionOS, and the answer. A platform table.
@@ -203,6 +246,8 @@ model Domain {
   status     DomainStatus @default(PENDING)
   createdAt  DateTime     @default(now())
   verifiedAt DateTime?
+  /// Only for names that FashionOS bought.
+  expiresAt  DateTime?
   store      Store        @relation(fields: [storeId], references: [id])
 
   @@index([storeId])

@@ -19,7 +19,7 @@ const DAY = 86_400_000;
 /** How long an unfinished payment is still asked about. */
 const OPEN_DAYS = 3;
 
-function platformKeys(): RazorpayKeys | null {
+export function platformKeys(): RazorpayKeys | null {
   const { BILLING_RAZORPAY_KEY_ID: keyId, BILLING_RAZORPAY_KEY_SECRET: keySecret } = process.env;
   return keyId && keySecret ? { keyId, keySecret } : null;
 }

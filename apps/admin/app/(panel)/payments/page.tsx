@@ -56,7 +56,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
       <Card flush>
         <SearchBar q={q} placeholder="Shop, or Razorpay number">{(open || back) && <input type="hidden" name="show" value={open ? "open" : "back"} />}</SearchBar>
         {page.length === 0 ? <EmptyState icon={<CashIcon />} title={open ? "No unfinished payments" : back ? "No money sent back" : "No payments found"} /> : (
-          <Table head={["Shop", "Date", "For", open || back ? "State" : "How", <span key="n" className="block text-right">Amount</span>]}>
+          <Table amounts={4} head={["Shop", "Date", "For", open || back ? "State" : "How", "Amount"]}>
             {page.map((p) => (
               <tr key={p.id} className="hover:bg-stone-50">
                 <td><Link href={`/shops/${p.store.id}?tab=billing`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{p.store.name}</Link></td>

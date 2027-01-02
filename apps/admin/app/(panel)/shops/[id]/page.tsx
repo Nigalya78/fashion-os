@@ -138,7 +138,7 @@ export default async function ShopDetail({ params, searchParams }: { params: Pro
         )}
         {payments.length > 0 && (
           <Card flush title="What they paid">
-            <Table head={["Date", "For", "How", <span key="n" className="block text-right">Amount</span>, <span key="a" className="sr-only">Send back</span>]}>
+            <Table amounts={3} head={["Date", "For", "How", "Amount", <span key="a" className="sr-only">Send back</span>]}>
               {payments.map((p) => (
                 <tr key={p.id}>
                   <td className="whitespace-nowrap">{date(p.paidAt!)}</td>

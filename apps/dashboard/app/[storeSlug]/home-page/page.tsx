@@ -37,12 +37,12 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
         return (
           <Card key={b.id}>
             <div className="space-y-3">
-              <div className="relative flex min-h-28 items-center overflow-hidden rounded-lg bg-stone-800 py-6 text-white sm:aspect-[21/9]">
-                {banner.imageUrl && <img src={banner.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />}
-                <div className="relative w-full px-4 text-center [overflow-wrap:anywhere]">
+              <div className="flex min-h-28 overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                <div className="flex min-w-0 flex-1 flex-col justify-center p-4 [overflow-wrap:anywhere] sm:p-6">
                   <p className="text-lg font-bold sm:text-2xl">{b.heading}</p>
-                  {b.text && <p className="text-xs sm:text-sm">{b.text}</p>}
+                  {b.text && <p className="mt-1 text-sm text-stone-600">{b.text}</p>}
                 </div>
+                {banner.imageUrl && <img src={banner.imageUrl} alt="" className="w-2/5 flex-none object-cover sm:h-44" />}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Badge tone={tone}>{label}</Badge>
@@ -63,7 +63,7 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
         <Card title="Announcement and sections">
           <div className="space-y-4">
             <Field label="Message across the top of your shop" name="announcement" maxLength={100} placeholder="Free delivery this week!" hint="Leave blank to show your delivery charge." defaultValue={home.announcement} />
-            <fieldset>
+            <fieldset className="grid gap-x-6 sm:grid-cols-2">
               <legend className="mb-1 text-sm font-medium">Show on the home page</legend>
               {Object.entries(homeSections).map(([name, label]) => (
                 <label key={name} className="flex items-center gap-3 py-2 text-sm">

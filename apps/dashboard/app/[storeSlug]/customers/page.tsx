@@ -27,8 +27,8 @@ export default async function Customers({ params, searchParams }: Props) {
           <Table head={["Customer", "Orders", "Spent", ""]}>
             {customers.map((c) => (
               <tr key={c.id}>
-                <td><span className="font-semibold">{c.name}</span><a href={`tel:${c.phone}`} className="block text-xs text-stone-500 hover:underline">{c.phone}</a></td>
-                <td className="tabular-nums"><Link href={`/${store.slug}/orders?q=${c.phone}`} className="text-brand-700 hover:underline">{c.orders}</Link></td>
+                <td><span className="font-semibold">{c.name}</span><a href={`tel:${c.phone}`} className="block py-1 text-xs text-stone-500 hover:underline">{c.phone}</a></td>
+                <td className="tabular-nums"><Link href={`/${store.slug}/orders?q=${c.phone}`} className="inline-block px-2 py-1 text-brand-700 hover:underline">{c.orders}</Link></td>
                 <td className="font-medium tabular-nums">{formatPaise(c.spentPaise)}</td>
                 <td className="text-right">
                   {c.hasAccount && <PasswordLink storeSlug={store.slug} phone={c.phone} name={c.name} shopName={store.name} />}
@@ -44,7 +44,7 @@ export default async function Customers({ params, searchParams }: Props) {
           <Table head={["Name", ""]}>
             {waiting.map((a) => (
               <tr key={a.id}>
-                <td><span className="font-semibold">{a.name}</span><a href={`tel:${a.phone}`} className="block text-xs text-stone-500 hover:underline">{a.phone}</a></td>
+                <td><span className="font-semibold">{a.name}</span><a href={`tel:${a.phone}`} className="block py-1 text-xs text-stone-500 hover:underline">{a.phone}</a></td>
                 <td className="text-right"><PasswordLink storeSlug={store.slug} phone={a.phone} name={a.name} shopName={store.name} /></td>
               </tr>
             ))}

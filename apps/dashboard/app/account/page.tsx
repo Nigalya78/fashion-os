@@ -8,7 +8,7 @@ export default async function Account() {
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">
       <Wordmark />
-      <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900"><BackIcon className="h-4 w-4" /> Back</Link>
+      <Link href="/" className="inline-flex items-center gap-1.5 py-1.5 text-sm text-stone-500 hover:text-stone-900"><BackIcon className="h-4 w-4" /> Back</Link>
       <PageHeader title="Your account" description={`${user.name} · ${user.email}`} />
       <Card title="Password"><PasswordForm /></Card>
       <Card title="Two-step login" description="Optional. A code from your phone, as well as your password."><TwoStepSettings enabled={!!user.twoFactorEnabled} /></Card>

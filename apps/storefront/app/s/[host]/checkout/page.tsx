@@ -45,7 +45,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ host:
     <CheckoutDelivery shipping={parseShipping(store.shipping)} subtotalPaise={cart.subtotalPaise} discountPaise={cart.discountPaise} pincode={saved.pincode}>
       <h1 className="shop-heading text-3xl font-semibold">Checkout</h1>
       <ol aria-label="Steps" className="mb-8 mt-3 flex gap-3 text-sm">
-        <li><Link href="/cart" className="opacity-75 hover:underline">1. Cart</Link></li>
+        <li><Link href="/cart" className="-my-1 inline-block py-1 opacity-75 hover:underline">1. Cart</Link></li>
         <li aria-current="step" className="font-semibold text-[var(--shop-primary)]">2. Delivery details</li>
         <li className="opacity-75">3. Done</li>
       </ol>

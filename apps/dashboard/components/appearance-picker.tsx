@@ -43,7 +43,7 @@ export function AppearancePicker({ action, shopName, theme }: {
                   onChange={() => setStyle(s.id)} className="mt-1 accent-brand-600" />
                 <span>
                   <span className="block text-sm font-semibold">{s.name}</span>
-                  <span className="block text-sm text-stone-500">{s.description}</span>
+                  <span className="block text-sm text-stone-600">{s.description}</span>
                 </span>
               </label>
             ))}

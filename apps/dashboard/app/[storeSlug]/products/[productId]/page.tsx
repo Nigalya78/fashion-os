@@ -38,7 +38,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href={`/${store.slug}/products`} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+      <Link href={`/${store.slug}/products`} className="inline-flex items-center gap-1.5 py-1.5 text-sm text-stone-500 hover:text-stone-900">
         <BackIcon className="h-4 w-4" /> Products
       </Link>
       <PageHeader title={product.title}

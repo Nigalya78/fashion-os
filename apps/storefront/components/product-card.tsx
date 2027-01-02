@@ -46,7 +46,7 @@ export function ProductCard({ product: p, saved, rating }: { product: Product; s
       </Link>
       <div className="shop-product-info flex flex-1 flex-col pt-3">
         {p.category && <p className="text-[11px] font-medium uppercase tracking-[0.12em] opacity-75">{p.category.name}</p>}
-        <Link href={href} className="mt-1 line-clamp-2 text-sm font-semibold leading-snug hover:text-[var(--shop-primary)] sm:text-base">{p.title}</Link>
+        <Link href={href} className="line-clamp-2 py-1 text-sm font-semibold leading-snug hover:text-[var(--shop-primary)] sm:text-base">{p.title}</Link>
         {rating && <Stars value={rating.average} count={rating.count} className="mt-1 text-sm" />}
         <p className="shop-product-price mb-3 mt-1.5 flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums">
           {several && <span className="-mr-1 text-sm font-normal opacity-75">From</span>}

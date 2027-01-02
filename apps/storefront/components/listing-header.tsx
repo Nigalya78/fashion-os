@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { pieces } from "@/lib/pieces";
-import { Photo } from "./photo";
 import type { Template } from "./shop-nav";
 
 /** The top of a list of products, in the shop's template. */
-export function ListingHeader({ template, eyebrow, title, text, count, imageKey }: {
-  template: Template; eyebrow: string; title: string; text?: string; count?: number; imageKey?: string;
+export function ListingHeader({ template, eyebrow, title, text, count }: {
+  template: Template; eyebrow: string; title: string; text?: string; count?: number;
 }) {
   const look = {
-    modern: { box: "flex items-end justify-between gap-6 border-b border-current/15 pb-5", words: "", image: "h-28 w-24 rounded-[2px] sm:h-36 sm:w-28" },
-    classic: { box: "flex flex-col-reverse items-center gap-4 border-b-4 border-double border-[var(--shop-primary)]/40 pb-6 text-center", words: "", image: "h-36 w-28 rounded-t-full" },
-    soft: { box: "flex flex-col-reverse items-center gap-4 rounded-[2rem] bg-[var(--shop-primary)]/10 px-4 py-8 text-center sm:rounded-[2.5rem]", words: "", image: "h-28 w-28 rounded-full border-4 border-white" },
+    modern: { box: "flex items-end justify-between gap-6 border-b border-current/15 pb-5", words: "" },
+    classic: { box: "flex flex-col-reverse items-center gap-4 border-b-4 border-double border-[var(--shop-primary)]/40 pb-6 text-center", words: "" },
+    soft: { box: "flex flex-col-reverse items-center gap-4 rounded-[2rem] bg-[var(--shop-primary)]/10 px-4 py-8 text-center sm:rounded-[2.5rem]", words: "" },
   }[template];
   return (
     <header className="mb-6">
@@ -26,7 +25,6 @@ export function ListingHeader({ template, eyebrow, title, text, count, imageKey 
           {text && <p className="mt-2 text-sm opacity-75 sm:text-base">{text}</p>}
           {count !== undefined && <p className="mt-2 text-sm opacity-75">{pieces(count)}</p>}
         </div>
-        {imageKey && <Photo photoKey={imageKey} alt="" eager sizes="144px" className={`flex-none object-cover ${look.image}`} />}
       </div>
     </header>
   );

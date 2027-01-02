@@ -24,7 +24,7 @@ export function OrdersTable({ slug, orders }: { slug: string; orders: Order[] })
         const next = NEXT_STATUSES[o.status].find((s) => s !== "CANCELLED");
         return (
           <tr key={o.id} className="hover:bg-stone-50">
-            <td><Link href={`/${slug}/orders/${o.id}`} className="font-semibold text-brand-700 hover:underline">#{o.number}</Link></td>
+            <td><Link href={`/${slug}/orders/${o.id}`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">#{o.number}</Link></td>
             <td>{(o.shippingAddress as Record<string, string>).name}</td>
             <td className="whitespace-nowrap text-stone-500">{formatDate(o.createdAt)}</td>
             <td><Badge tone={returnLabels[o.returnStatus] ? "amber" : statusTones[o.status]}>{orderLabel(o)}</Badge></td>

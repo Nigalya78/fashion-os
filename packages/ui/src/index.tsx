@@ -147,7 +147,7 @@ export function Wordmark({ suffix }: { suffix?: string }) {
     <span className="inline-flex items-center gap-2">
       <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 font-display text-lg font-semibold text-white">F</span>
       <span className="font-display text-xl font-semibold tracking-tight">FashionOS</span>
-      {suffix && <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-stone-500">{suffix}</span>}
+      {suffix && <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-stone-600">{suffix}</span>}
     </span>
   );
 }

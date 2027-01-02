@@ -13,11 +13,11 @@ export default async function Home() {
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-2 px-4 py-3 sm:px-8">
           <Wordmark />
           <div className="flex items-center gap-1">
-          <Link href="/account" className={buttonClasses("ghost")}>Account</Link>
-          <form action={signOutAction}><Button type="submit" variant="ghost"><SignOutIcon className="h-4 w-4" /> Sign out</Button></form>
+            <Link href="/account" className={buttonClasses("ghost", "max-sm:px-2")}>Account</Link>
+            <form action={signOutAction}><Button type="submit" variant="ghost" className="max-sm:px-2"><SignOutIcon className="h-4 w-4" /> Sign out</Button></form>
           </div>
         </div>
       </header>

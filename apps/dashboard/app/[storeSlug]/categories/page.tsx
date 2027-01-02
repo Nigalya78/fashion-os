@@ -29,7 +29,7 @@ export default async function Categories({ params }: { params: Promise<{ storeSl
                       ? <p className="text-sm text-stone-500">{c._count.products} {c._count.products === 1 ? "product" : "products"}</p>
                       : <p className="text-sm text-amber-800">No products yet. Choose this category when you add or edit a product.</p>}
                     {c.description && <p className="mt-1 text-sm text-stone-600">{c.description}</p>}
-                    {c.isVisible && <a href={`${shopUrl(store.slug)}/c/${encodeURIComponent(c.slug)}`} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline">See it in your shop</a>}
+                    {c.isVisible && <a href={`${shopUrl(store.slug)}/c/${encodeURIComponent(c.slug)}`} target="_blank" rel="noreferrer" className="inline-block py-1 text-sm font-medium text-brand-700 hover:underline">See it in your shop</a>}
                   </div>
                 </div>
                 <CategoryEditor storeSlug={store.slug}

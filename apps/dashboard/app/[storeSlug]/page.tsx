@@ -58,7 +58,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
                   <span aria-hidden className={`flex h-5 w-5 flex-none items-center justify-center rounded-full ${step.done ? "bg-emerald-600 text-white" : "border-2 border-stone-300"}`}>
                     {step.done && <CheckIcon className="h-3 w-3" />}
                   </span>
-                  <span className={step.done ? "text-stone-400 line-through" : "font-medium"}>{step.label}</span>
+                  <span className={step.done ? "text-stone-500 line-through" : "font-medium"}>{step.label}</span>
                 </Link>
               </li>
             ))}

@@ -3,12 +3,12 @@
 import {
   addVariants, CatalogueError, checkImport, importProducts, type ImportCheck, createCategory, createProduct, deleteCategory, deleteProduct, deleteVariant,
   moveCategory, requireShop, updateCategory, updateProduct, type Shop,
-  addProductImage, duplicateProduct, makeMainImage, saveVariants, rateLimiter, removeProductImage, setCategoryImage, setImageVariants,
+  duplicateProduct, makeMainImage, saveVariants, rateLimiter, removeProductImage, setCategoryImage, setImageVariants,
 } from "@fashionos/core";
-import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { postedPhoto } from "@/lib/posted-photo";
 
 export type FormState = { error?: string; field?: string; saved?: boolean };
 
@@ -25,21 +25,6 @@ async function run(storeSlug: string, work: (shop: Shop) => Promise<unknown>): P
   return { saved: true };
 }
 
-const uploads = rateLimiter(60, 10 * 60_000);
-
-/** The posted photo, within the size and rate limits. */
-async function photo(shop: Shop, form: FormData): Promise<Uint8Array> {
-  const file = form.get("file");
-  if (!(file instanceof File) || !file.size) throw new CatalogueError("Choose a photo", "file");
-  if (file.size > MAX_UPLOAD_BYTES) throw new CatalogueError("Use a photo under 4 MB", "file");
-  if (!uploads(shop.id)) throw new CatalogueError("That is a lot of photos at once. Wait a few minutes.");
-  return new Uint8Array(await file.arrayBuffer());
-}
-
-export async function uploadProductImageAction(storeSlug: string, productId: string, form: FormData) {
-  return run(storeSlug, async (shop) => addProductImage(shop, productId, await photo(shop, form), form.getAll("variants").map(String)));
-}
-
 export async function removeProductImageAction(storeSlug: string, productId: string, imageId: string) {
   return run(storeSlug, (shop) => removeProductImage(shop, productId, imageId));
 }
@@ -53,7 +38,7 @@ export async function productImageVariantsAction(storeSlug: string, productId: s
 }
 
 export async function uploadCategoryImageAction(storeSlug: string, categoryId: string, form: FormData) {
-  return run(storeSlug, async (shop) => setCategoryImage(shop, categoryId, await photo(shop, form)));
+  return run(storeSlug, async (shop) => setCategoryImage(shop, categoryId, await postedPhoto(shop, form)));
 }
 
 export async function removeCategoryImageAction(storeSlug: string, categoryId: string) {

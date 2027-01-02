@@ -60,7 +60,7 @@ export function AppearancePicker({ action, shopName, theme }: {
           </fieldset>
         </Card>
         <Card title="Heading letters">
-          <fieldset className="grid gap-2 sm:grid-cols-2">
+          <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <legend className="sr-only">Heading letters</legend>
             {[{ id: "" as const, name: "The template's own", hint: "Chosen to go with it" }, ...letters].map((l) => (
               <label key={l.id} className={`${option} items-start`}>

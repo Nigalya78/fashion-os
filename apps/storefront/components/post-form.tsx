@@ -4,7 +4,7 @@ import { useConfirm } from "@fashionos/ui/confirm";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-export interface FormField {
+interface FormField {
   name: string; label: string; type?: string; value?: string; hint?: string; maxLength?: number; autoComplete?: string;
   inputMode?: "numeric" | "text"; optional?: boolean; wide?: boolean; rows?: number;
 }

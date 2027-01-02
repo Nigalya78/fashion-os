@@ -208,6 +208,25 @@ describe("photos", () => {
     expect((await localImageResponse(first!.key)).status).toBe(404);
   });
 
+  it("keeps the chosen order when photos are sent side by side", async () => {
+    const product = await createProduct(owner, { title: "Side by side" }, item("SIDE"));
+    const sizes = [100, 200, 300, 400];
+    const photos = await Promise.all(sizes.map((width) => sharp({ create: { width, height: 100, channels: 3, background: "#090" } }).png().toBuffer()));
+    await Promise.all([...photos.keys()].reverse().map((i) => addProductImage(owner, product.id, photos[i]!, [], i)));
+    const images = (await getProduct(owner.id, product.id))!.images;
+    const widths = await Promise.all(images.map(async (image) => (await sharp(Buffer.from(await (await localImageResponse(image.key)).arrayBuffer())).metadata()).width));
+    expect(widths).toEqual(sizes);
+    for (const place of [0.5, NaN, 1e9]) await expect(addProductImage(owner, product.id, photos[0]!, [], place)).rejects.toThrow("Reload");
+  });
+
+  it("never goes past eight photos, even when they are sent side by side", async () => {
+    const product = await createProduct(owner, { title: "Nine at once" }, item("NINE"));
+    const small = await sharp({ create: { width: 10, height: 10, channels: 3, background: "#000" } }).png().toBuffer();
+    const sent = await Promise.allSettled(Array.from({ length: 9 }, (_, i) => addProductImage(owner, product.id, small, [], i)));
+    expect(sent.filter((each) => each.status === "fulfilled")).toHaveLength(8);
+    expect((await getProduct(owner.id, product.id))!.images).toHaveLength(8);
+  }, 30_000);
+
   it("refuses other files, other shops, path tricks and a ninth photo", async () => {
     const product = await createProduct(owner, { title: "Refused" }, item("P2"));
     await expect(addProductImage(owner, product.id, Buffer.from("<svg onload=alert(1)>"))).rejects.toThrow("JPG");

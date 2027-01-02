@@ -6,15 +6,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { paymentChoices, paymentWords } from "../src/checkout-rules";
 import { connectRazorpay, disconnectRazorpay, expireAllUnpaid, expireUnpaid, getFreshOrder, getWebhookSecret, openSecrets, PAY_MINUTES, readRazorpayWebhook, refundOrder, sealSecrets, settleOnlineOrder, startOnlinePayment } from "../src/online-payment";
-import { cancelOwnOrder, getOrder, givePaymentRef, placeOrder, setPayment, updateOrderStatus } from "../src/orders";
+import { cancelOwnOrder, getOrder, placeOrder, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
 
 // A stand-in for api.razorpay.com that remembers orders, payments and refunds.
 interface Pay { id: string; amount: number; currency: string; status: string }
-const remote = { orders: new Map<string, Pay[]>(), refunds: new Map<string, { id: string; amount: number }>(), down: false, count: 0 };
+const remote = { orders: new Map<string, Pay[]>(), refunds: new Map<string, { id: string; amount: number; status: string }>(), refundStatus: "processed", down: false, count: 0 };
 const KEYS = { keyId: "rzp_test_abcDEF123456", keySecret: "secretSECRET123456" };
 let server: Server;
 
+const path_ = (url: string) => url.endsWith("/orders?count=1");
 const admin = createClient(process.env.TEST_ADMIN_URL!);
 const slug = `rzp-${Date.now().toString(36)}`;
 let shop: Shop;
@@ -43,6 +44,7 @@ beforeAll(async () => {
       const send = (status: number, body: unknown) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
       const no = (status: number, description: string) => send(status, { error: { description } });
       if (remote.down) return no(502, "down");
+      if (request.headers.authorization === `Basic ${Buffer.from("rzp_test_otherACCOUNT12:otherSECRET123456").toString("base64")}`) return path_(request.url!) ? send(200, { items: [] }) : no(400, "The id provided does not exist");
       if (request.headers.authorization !== `Basic ${Buffer.from(`${KEYS.keyId}:${KEYS.keySecret}`).toString("base64")}`) return no(401, "Authentication failed");
       const body = text ? JSON.parse(text) : {};
       const path = request.url!.replace("/v1", "");
@@ -54,13 +56,17 @@ beforeAll(async () => {
       }
       const payments = /^\/orders\/(\w+)\/payments$/.exec(path);
       if (payments) return remote.orders.has(payments[1]!) ? send(200, { items: remote.orders.get(payments[1]!) }) : no(400, "The id provided does not exist");
+      const known = /^\/orders\/(\w+)$/.exec(path);
+      if (known) return remote.orders.has(known[1]!) ? send(200, { id: known[1] }) : no(400, "The id provided does not exist");
+      const asked = /^\/payments\/\w+\/refunds\/(\w+)$/.exec(path);
+      if (asked) return send(200, [...remote.refunds.values()].find((r) => r.id === asked[1]));
       const [, id, what] = /^\/payments\/(\w+)\/(capture|refund)$/.exec(path) ?? [];
       const payment = [...remote.orders.values()].flat().find((p) => p.id === id);
       if (!payment) return no(400, "The id provided does not exist");
       if (what === "capture") return send(200, Object.assign(payment, { status: "captured" }));
       const key = String(request.headers["x-refund-idempotency"]);
       if (body.amount > payment.amount) return no(400, "The refund amount is too large");
-      if (!remote.refunds.has(key)) remote.refunds.set(key, { id: `rfnd_${++remote.count}`, amount: body.amount });
+      if (!remote.refunds.has(key)) remote.refunds.set(key, { id: `rfnd_${++remote.count}`, amount: body.amount, status: remote.refundStatus });
       return send(200, remote.refunds.get(key));
     });
   });
@@ -74,7 +80,7 @@ beforeAll(async () => {
   const product = await createProduct(shop, { title: "Saree", status: "ACTIVE" }, { sku: "R1", price: "500", stock: 50 });
   item = { productId: product.id, variantId: (await getProduct(shop.id, product.id))!.variants[0]!.id };
 });
-beforeEach(() => { remote.down = false; });
+beforeEach(() => { remote.down = false; remote.refundStatus = "processed"; });
 
 afterAll(async () => {
   delete process.env.RAZORPAY_API_URL;
@@ -109,11 +115,11 @@ describe("the shop's keys", () => {
     const secret = await getWebhookSecret(slug, slug);
     await connectRazorpay(slug, slug, KEYS);
     expect(await getWebhookSecret(slug, slug)).toBe(secret);
-    await setPayment(slug, slug, { cod: false });
+    await setShipping(slug, slug, { cod: false });
     const { payment } = await admin.store.findUniqueOrThrow({ where: { id: shop.id } });
     expect(paymentChoices(payment)).toEqual(["RAZORPAY"]);
     expect(paymentWords(payment).title).toBe("Pay online");
-    await setPayment(slug, slug, { cod: true });
+    await setShipping(slug, slug, { cod: true });
   });
 });
 
@@ -129,9 +135,8 @@ describe("paying online", () => {
     expect(await settleOnlineOrder(shop.id, id)).toBe("unpaid");
     pay("created");
     expect(await settleOnlineOrder(shop.id, id)).toBe("trying");
-    // The seller and the shopper cannot say so themselves.
+    // The seller cannot say so.
     await expect(updateOrderStatus(slug, slug, id, "CONFIRMED")).rejects.toThrow("already changed");
-    await expect(givePaymentRef(shop.id, id, "412345678901")).rejects.toThrow("not waiting");
     pay();
     expect(await getFreshOrder(shop.id, id)).toMatchObject({ status: "CONFIRMED", paidAt: expect.any(Date) });
     await expect(startOnlinePayment(shop.id, id)).rejects.toThrow("not waiting");
@@ -221,7 +226,7 @@ describe("sending money back", () => {
     remote.down = false;
     await expect(refundOrder(slug, slug, id, 50000)).rejects.toThrow("same amount");
     await refundOrder(`${slug}-manager`, slug, id, 42000);
-    expect(await getOrder(shop.id, id)).toMatchObject({ refundPaise: 42000, refundRef: expect.stringMatching(/^rfnd_/) });
+    expect(await getOrder(shop.id, id)).toMatchObject({ refundPaise: 42000, refundRef: expect.stringMatching(/^rfnd_/), refundStatus: "processed" });
     await expect(refundOrder(slug, slug, id, 42000)).rejects.toThrow("already sent back");
   });
 
@@ -235,6 +240,99 @@ describe("sending money back", () => {
     expect(await getFreshOrder(shop.id, id)).toMatchObject({ status: "CANCELLED", paidAt: expect.any(Date) });
     expect(await stock()).toBe(before);
     await refundOrder(slug, slug, id, 50000);
+  });
+});
+
+describe("a refund that is not finished", () => {
+  async function cancelled() {
+    const order = await open();
+    order.pay();
+    await settleOnlineOrder(shop.id, order.id);
+    await updateOrderStatus(slug, slug, order.id, "CANCELLED");
+    return order.id;
+  }
+  const last = () => [...remote.refunds.values()].at(-1)!;
+
+  it("is asked about until Razorpay says how it ended, and can be sent again only if it failed", async () => {
+    const id = await cancelled();
+    remote.refundStatus = "pending";
+    await refundOrder(slug, slug, id, 50000);
+    expect(await getFreshOrder(shop.id, id)).toMatchObject({ refundStatus: "pending", refundPaise: 50000 });
+    await expect(refundOrder(slug, slug, id, 50000)).rejects.toThrow("already sent back");
+    last().status = "failed";
+    expect(await getFreshOrder(shop.id, id)).toMatchObject({ refundStatus: "failed", refundPaise: 0 });
+    const before = remote.refunds.size;
+    remote.refundStatus = "processed";
+    await refundOrder(slug, slug, id, 45000); // a new refund, not the failed one again
+    expect(remote.refunds.size).toBe(before + 1);
+    expect(await getFreshOrder(shop.id, id)).toMatchObject({ refundStatus: "processed", refundPaise: 45000, refundRef: last().id });
+  });
+
+  it("keeps the amount when an earlier try had no answer, even after a clear no", async () => {
+    const id = await cancelled();
+    remote.down = true;
+    await expect(refundOrder(slug, slug, id, 20000)).rejects.toThrow("did not answer");
+    remote.down = false;
+    const payment = await admin.payment.findFirstOrThrow({ where: { orderId: id } });
+    await admin.payment.update({ where: { id: payment.id }, data: { providerPaymentId: `gone_${id}` } });
+    await expect(refundOrder(slug, slug, id, 20000)).rejects.toThrow("may have gone through");
+    expect((await getOrder(shop.id, id))!.refundPaise).toBe(20000);
+    await admin.payment.update({ where: { id: payment.id }, data: { providerPaymentId: payment.providerPaymentId } });
+    await refundOrder(slug, slug, id, 20000);
+  });
+});
+
+describe("closing what nobody paid", () => {
+  const late = async (count: number) => {
+    const ids = [];
+    for (let i = 0; i < count; i++) ids.push((await buy()).id);
+    await admin.order.updateMany({ where: { id: { in: ids } }, data: { createdAt: new Date(Date.now() - 2 * 3_600_000) } });
+    return ids;
+  };
+
+  it("gets past orders that cannot be checked", async () => {
+    const stuck = await late(21);
+    await admin.payment.createMany({ data: stuck.map((orderId, i) => ({ storeId: shop.id, orderId, amountPaise: 50000, providerOrderId: `order_gone_${slug}_${i}` })) });
+    const [free] = await late(1);
+    await admin.order.update({ where: { id: free }, data: { createdAt: new Date(Date.now() - 3_600_000) } });
+    expect(await expireUnpaid(shop.id)).toBe(1);
+    expect((await getOrder(shop.id, free!))!.status).toBe("CANCELLED");
+    for (const id of stuck) await cancelOwnOrder(shop.id, id).catch(() => admin.order.update({ where: { id }, data: { status: "CANCELLED" } }));
+  });
+
+  it("goes on with the other shops when one shop's keys cannot be opened", async () => {
+    await createStore(`${slug}-staff`, { name: "Broken", slug: `${slug}-broken` });
+    const broken = await admin.store.update({ where: { slug: `${slug}-broken` }, data: { payment: { razorpay: "rzp_test_abcdefgh1234" }, paymentAccount: { create: { publicKeyId: "rzp_test_abcdefgh1234", encryptedSecret: "bm90IGEgc2VjcmV0IGF0IGFsbCwgbm90IG9uZSBiaXQgb2YgaXQ=" } } } });
+    const customer = await admin.customer.create({ data: { storeId: broken.id, name: "a", phone: "9300000000" } });
+    await admin.order.create({ data: { storeId: broken.id, number: 1, customerId: customer.id, checkoutKey: randomUUID(), status: "PENDING_PAYMENT", paymentMethod: "RAZORPAY", subtotalPaise: 100, totalPaise: 100, shippingAddress: {}, createdAt: new Date(0) } });
+    const [mine] = await late(1);
+    await expireAllUnpaid();
+    expect((await getOrder(shop.id, mine!))!.status).toBe("CANCELLED");
+  });
+
+  it("finds a payment however late somebody looks, then stops asking", async () => {
+    const [found, never] = [await open(), await open()];
+    for (const { id } of [found, never]) {
+      await cancelOwnOrder(shop.id, id);
+      await age(id, 5 * 24 * 60);
+    }
+    found.pay();
+    expect((await getFreshOrder(shop.id, found.id))!.paidAt).toBeInstanceOf(Date);
+    expect((await getFreshOrder(shop.id, never.id))!.paidAt).toBeNull();
+    never.pay(); // cannot really happen: shows that nobody asks again
+    expect((await getFreshOrder(shop.id, never.id))!.paidAt).toBeNull();
+  });
+});
+
+describe("another Razorpay account", () => {
+  const other = { keyId: "rzp_test_otherACCOUNT12", keySecret: "otherSECRET123456" };
+  it("cannot be put in while somebody is paying into the old one", async () => {
+    const { id } = await open();
+    await expect(connectRazorpay(slug, slug, other)).rejects.toThrow("another Razorpay account");
+    await connectRazorpay(slug, slug, KEYS);
+    await cancelOwnOrder(shop.id, id);
+    await connectRazorpay(slug, slug, other);
+    await connectRazorpay(slug, slug, KEYS);
   });
 });
 

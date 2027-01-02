@@ -16,7 +16,7 @@ export default async function Discounts({ params }: { params: Promise<{ storeSlu
   return (
     <>
       <PageHeader title="Discount codes" description="Shoppers type the code in their cart. Delivery is not discounted." />
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_20rem]">
         <Card flush>
           {coupons.length === 0 ? (
             <EmptyState icon={<span className="text-xl font-bold">%</span>} title="No codes yet">Make one for a festival offer or for returning customers.</EmptyState>

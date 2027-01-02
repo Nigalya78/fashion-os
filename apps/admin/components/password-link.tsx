@@ -33,7 +33,7 @@ export function PasswordLink({ userId, name, email }: { userId: string; name: st
             <Button type="button" variant="secondary" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</Button>
           </div>
         </div>
-      ) : <Button type="button" variant="ghost" disabled={busy} onClick={make}>New password link</Button>}
+      ) : <Button type="button" variant="secondary" disabled={busy} onClick={make}>New password link</Button>}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     </div>
   );

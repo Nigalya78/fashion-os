@@ -1,13 +1,12 @@
 import { parseProfile, whatsappUrl } from "@fashionos/core";
-import { CashIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { policyNames } from "@/lib/policies";
 
-export type FooterLink = [href: string, label: string];
+type FooterLink = [href: string, label: string];
 
 interface Props {
   template: "modern" | "classic" | "soft"; storeName: string; logo: string; profile: ReturnType<typeof parseProfile>;
-  delivery: string; payment: { title: string; text: string }; categories: { slug: string; name: string }[]; offers: boolean; arrivals: boolean; paused: boolean;
+  categories: { slug: string; name: string }[]; offers: boolean; arrivals: boolean; paused: boolean;
 }
 
 // The footer in each template's manner.
@@ -27,7 +26,7 @@ const icons = {
   Instagram: "M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M17 7h.01",
 };
 
-export function ShopFooter({ template, storeName, logo, profile, delivery, payment, categories, offers, arrivals, paused }: Props) {
+export function ShopFooter({ template, storeName, logo, profile, categories, offers, arrivals, paused }: Props) {
   const look = looks[template];
   const year = new Date().getFullYear();
   if (paused) {
@@ -39,11 +38,6 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
     profile.email && ["Email", `mailto:${profile.email}`],
     profile.instagram && ["Instagram", `https://instagram.com/${profile.instagram}`],
   ].filter(Boolean) as [keyof typeof icons, string][];
-  const promises = [
-    [DeliveryIcon, "Delivery", delivery],
-    [CashIcon, payment.title, payment.text],
-    profile.returns ? [SizeIcon, "Returns and exchange", "See how it works"] : null,
-  ].filter(Boolean) as [typeof CashIcon, string, string][];
   const columns: [string, FooterLink[]][] = [
     ["Shop", [
       ["/shop", "All products"],
@@ -55,7 +49,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
       ...categories.slice(0, 6).map((c): FooterLink => [`/c/${c.slug}`, c.name]),
       ...(categories.length > 6 ? [["/categories", "All categories"] as FooterLink] : []),
     ]] as [string, FooterLink[]]] : []),
-    ["Your orders", [["/track", "Track order"], ["/account", "Your account"], ["/wishlist", "Wishlist"], ["/cart", "Cart"]]],
+    ["Your orders", [["/track", "Track order"], ["/account", "Your account"]]],
     ["Information", [
       ["/about", "About us"], ["/contact", "Contact us"],
       ...Object.entries(policyNames).map(([key, title]): FooterLink => [`/policies/${key}`, title]),
@@ -64,19 +58,6 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
 
   return (
     <footer className={`mt-16 pb-16 md:pb-0 ${look.footer}`}>
-      <ul className="shop-container grid gap-4 border-b border-current/15 py-7 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-        {promises.map(([Icon, title, text]) => (
-          <li key={title} className="flex items-center gap-3">
-            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full border border-current/25"><Icon className="h-5 w-5" /></span>
-            <span className="min-w-0 text-sm">
-              <span className="block font-semibold">{title}</span>
-              {title === "Returns and exchange"
-                ? <Link href="/policies/returns" className="inline-block py-0.5 opacity-70 hover:underline">{text}</Link>
-                : <span className="block opacity-70">{text}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
       <div className="shop-container grid gap-10 py-12 lg:grid-cols-[17rem_1fr] lg:gap-16 lg:py-16">
         <div className="max-w-sm">
           <Link href="/" className="flex items-center gap-3">

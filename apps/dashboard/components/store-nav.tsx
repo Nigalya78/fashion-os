@@ -18,7 +18,7 @@ const items = [
   { path: "/customers", label: "Customers", Icon: UserCheckIcon },
   { path: "/reviews", label: "Reviews", Icon: StarIcon, count: "reviews" },
   { path: "/messages", label: "Messages", Icon: ChatIcon, count: "messages" },
-  { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
+  { path: "/delivery", label: "Delivery", Icon: DeliveryIcon, needs: "manage" },
   { path: "/payment", label: "Payment", Icon: CashIcon, needs: "own" },
   { path: "/team", label: "Staff", Icon: PeopleIcon, needs: "own" },
   { path: "/plan", label: "Your plan", Icon: CardIcon, needs: "own" },

@@ -20,7 +20,7 @@ export default async function Reviews({ params, searchParams }: { params: Promis
   return (
     <>
       <PageHeader title="Reviews" description="Only people who received an order can write one. Shoppers see it after you approve it." />
-      <nav aria-label="Reviews" className="flex gap-1 overflow-x-auto">
+      <nav aria-label="Reviews" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {tabs.map(([value, label]) => (
           <Link key={label} href={value ? `?show=${value}` : "?"} aria-current={show === value ? "page" : undefined}
             className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${show === value ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>{label}</Link>

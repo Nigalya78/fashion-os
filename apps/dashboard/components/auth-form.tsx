@@ -5,10 +5,10 @@ import { AuthShell, Button, Field } from "@fashionos/ui";
 import { TwoStep } from "@fashionos/ui/two-step";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 
-export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; next?: string }) {
+export function AuthForm({ mode, next = "", help }: { mode: "sign-in" | "sign-up"; next?: string; help?: ReactNode }) {
   // Only an invite link may be returned to, so this cannot send anyone to another site.
   const then = /^\/join\/[\w-]{10,64}$/.test(next) ? next : "";
   const carry = then ? `?next=${encodeURIComponent(then)}` : "";
@@ -48,7 +48,7 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
     }
     const { data, error } = result;
     if (error) {
-      setError(error.status === 429 ? "Too many attempts. Wait a minute and try again." : error.message ?? "Something went wrong");
+      setError(error.status === 429 ? "Too many tries. Wait a few minutes and try again." : error.message ?? "Something went wrong");
       setBusy(false);
       return;
     }
@@ -78,6 +78,7 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
           {isSignUp ? "Sign in" : "Create an account"}
         </Link>
       </p>
+      {help}
     </AuthShell>
   );
 }

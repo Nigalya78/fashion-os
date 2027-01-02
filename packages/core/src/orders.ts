@@ -1,7 +1,7 @@
 import { getDb, withStore, type Order, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parsePayment, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
+import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parsePayment, parseShipping, paymentChoices, quoteDelivery, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
 import { MIN_ONLINE_PAISE, RazorpayError, settleOnlineOrder } from "./online-payment";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
@@ -95,7 +95,7 @@ interface PlaceOrder {
   couponCode?: string;
   /** The signed-in shopper, if any. */
   accountId?: string;
-  /** COD, RAZORPAY or UPI, out of what the shop offers. */
+  /** COD or RAZORPAY, out of what the shop offers. */
   payment?: string;
 }
 
@@ -262,7 +262,7 @@ export function getOrder(storeId: string, id: string) {
 }
 
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  PENDING_PAYMENT: ["CONFIRMED", "CANCELLED"], // confirmed here means the seller has the money
+  PENDING_PAYMENT: ["CANCELLED"], // only Razorpay says that an order is paid
   CONFIRMED: ["PACKED", "CANCELLED"],
   PACKED: ["SHIPPED", "CANCELLED"],
   SHIPPED: ["DELIVERED", "CANCELLED"], // cancelled here means refused or returned
@@ -271,10 +271,10 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Cancelling puts the stock back, exactly once. Call inside the shop's order lock. */
-export async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus, order: Order) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
+export async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus, order: Order) => boolean) {
   const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
   if (!order || !allowed(order.status, order)) throw new OrderError("That order has already changed. Reload the page.");
-  const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { ...extra, status } });
+  const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { status } });
   if (!count) throw new OrderError("That order has already changed. Reload the page.");
   if (status !== "CANCELLED") return;
   if (order.couponId) await tx.coupon.updateMany({ where: { id: order.couponId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
@@ -299,8 +299,7 @@ export async function updateOrderStatus(userId: string, storeSlug: string, order
   // When Razorpay cannot be asked the seller may still cancel: a payment found later is shown as money to send back.
   if (membership && (await justPaid(membership.storeId, orderId).catch(() => false))) throw new OrderError("The customer has just paid for this order. Reload the page.");
   return changeOrder(userId, storeSlug, orderId, (tx) =>
-    // Only Razorpay says that an order paid there is paid.
-    moveOrder(tx, orderId, status, (from, order) => NEXT_STATUSES[from].includes(status) && !(status === "CONFIRMED" && order.paymentMethod === "RAZORPAY"), status === "CONFIRMED" ? { paidAt: new Date() } : {}));
+    moveOrder(tx, orderId, status, (from) => NEXT_STATUSES[from].includes(status)));
 }
 
 /** Whether an order still shown as unpaid turns out to be paid. */
@@ -323,8 +322,8 @@ export function setTracking(userId: string, storeSlug: string, orderId: string, 
 // ---------- what a shopper can do to their own order ----------
 
 /** Only before it is packed, and only while no money has been sent: after that the shop has to return it. */
-export const canCancelOwn = (order: { status: string; paymentMethod: string; paymentRef: string; totalPaise: number }) =>
-  (order.status === "CONFIRMED" && (order.paymentMethod === "COD" || !order.totalPaise)) || (order.status === "PENDING_PAYMENT" && !order.paymentRef);
+export const canCancelOwn = (order: { status: string; paymentMethod: string; totalPaise: number }) =>
+  (order.status === "CONFIRMED" && (order.paymentMethod === "COD" || !order.totalPaise)) || order.status === "PENDING_PAYMENT";
 
 /** The caller has checked that the order is theirs. */
 export async function cancelOwnOrder(storeId: string, orderId: string) {
@@ -336,19 +335,6 @@ export async function cancelOwnOrder(storeId: string, orderId: string) {
   await withStore(storeId, async (tx) => {
     await lockOrders(tx, storeId);
     await moveOrder(tx, orderId, "CANCELLED", (_, order) => canCancelOwn(order));
-  });
-}
-
-/** The shopper says they have paid. The seller still checks their own account before packing. */
-export async function givePaymentRef(storeId: string, orderId: string, given: string) {
-  const paymentRef = given.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z0-9]{8,35}$/.test(paymentRef)) throw new OrderError("Enter the UPI reference number from your payment app, usually 12 digits", "paymentRef");
-  await withStore(storeId, async (tx) => {
-    await lockOrders(tx, storeId);
-    const used = await tx.order.findFirst({ where: { paymentRef, id: { not: orderId } }, select: { id: true } });
-    if (used) throw new OrderError("That number was given for another order. Check it and try again.", "paymentRef");
-    const { count } = await tx.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT", paymentMethod: "UPI" }, data: { paymentRef } });
-    if (!count) throw new OrderError("This order is not waiting for payment. Reload the page.");
   });
 }
 
@@ -392,6 +378,8 @@ export interface DeliveryInput {
   /** The charge outside the places. */
   flat?: string; elsewhere?: boolean; places?: { name?: string; areas?: string; flat?: string }[];
   freeAbove?: string; minDays?: string; maxDays?: string;
+  /** Cash on delivery. Left out, it stays as it is. */
+  cod?: boolean;
 }
 
 /** `where` starts the message, so the seller knows which place is meant. */
@@ -417,6 +405,9 @@ export async function setShipping(userId: string, storeSlug: string, input: Deli
   if (!membership || membership.role === "STAFF" || membership.store.status !== "ACTIVE") {
     throw new OrderError("You cannot change this shop");
   }
+  const { cod } = input;
+  if (cod !== undefined && typeof cod !== "boolean") throw new OrderError("Reload the page and try again");
+  if (cod !== undefined && membership.role !== "OWNER") throw new OrderError("Only the owner can change cash on delivery");
   const given = Array.isArray(input.places) ? input.places : [];
   if (given.length > MAX_PLACES) throw new OrderError(`Use at most ${MAX_PLACES} places`);
   const owners = new Map<string, string>();
@@ -441,22 +432,21 @@ export async function setShipping(userId: string, storeSlug: string, input: Deli
     flatPaise: elsewhere ? readAmount(input.flat, "flat") : 0, elsewhere, places,
     freeAbovePaise: String(input.freeAbove ?? "").trim() ? readAmount(input.freeAbove, "freeAbove") : null, minDays, maxDays,
   };
-  await getDb().store.update({ where: { id: membership.storeId }, data: { shipping } });
+  await withStore(membership.storeId, async (tx) => {
+    if (cod !== undefined) {
+      const { razorpay } = await changePayment(tx, membership.storeId, { cod });
+      if (!cod && !razorpay) throw new OrderError("Connect Razorpay under Payment first. Without cash on delivery, nobody could pay you.", "cod");
+    }
+    await tx.store.update({ where: { id: membership.storeId }, data: { shipping } });
+  });
 }
 
 // ---------- payment ----------
 
-export interface PaymentInput { cod?: boolean; upiId?: string; upiName?: string }
-
-/** Only the owner: this decides where shoppers send their money. */
-export async function setPayment(userId: string, storeSlug: string, input: PaymentInput) {
-  const membership = await findMembership(userId, storeSlug);
-  if (!membership || membership.role !== "OWNER" || membership.store.status !== "ACTIVE") throw new OrderError("Only the owner can change this");
-  const [upiId, upiName] = [input.upiId, input.upiName].map((v) => String(v ?? "").trim()) as [string, string];
-  if (upiId && !upiPattern.test(upiId)) throw new OrderError("That is not a UPI ID. It looks like name@bank.", "upiId");
-  if (upiName.length > 60) throw new OrderError("Use at most 60 characters", "upiName");
-  const cod = input.cod === true;
-  const { razorpay } = parsePayment(membership.store.payment);
-  if (!cod && !upiId && !razorpay) throw new OrderError("Turn on cash on delivery or add a UPI ID, so people can order", "upiId");
-  await getDb().store.update({ where: { id: membership.storeId }, data: { payment: { cod, upiId, upiName, razorpay } } });
+/** Changes only what is given. Locked, as cash and Razorpay are changed on different pages. Returns what now holds. */
+export async function changePayment(tx: Tx, storeId: string, change: { cod?: boolean; razorpay?: string }) {
+  const [row] = await tx.$queryRaw<{ payment: unknown }[]>`SELECT "payment" FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+  const payment = { ...parsePayment(row?.payment), ...change };
+  await tx.store.update({ where: { id: storeId }, data: { payment } });
+  return payment;
 }

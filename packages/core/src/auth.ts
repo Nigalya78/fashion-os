@@ -3,7 +3,10 @@ import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { twoFactor } from "better-auth/plugins";
+import { allowTry, forgetTries } from "./tries";
 import { PASSWORD_MAX, PASSWORD_MIN, personName } from "./validation";
+
+const emailKey = (body: unknown) => `enter:${String((body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase()}`;
 
 interface AuthOptions {
   /** Keeps dashboard and admin sessions apart (localhost ports share cookies). */
@@ -44,9 +47,17 @@ export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOpti
         },
       },
     },
-    // A session signed in with only a password must not survive the account gaining a second step.
     hooks: {
+      // Guesses are counted for the account or the sign-in being tried, whatever address they come from.
+      before: createAuthMiddleware(async (ctx) => {
+        const unfinished = /two_factor=([^;]+)/.exec(ctx.headers?.get("cookie") ?? "")?.[1];
+        const key = ctx.path === "/sign-in/email" ? emailKey(ctx.body)
+          : ctx.path.startsWith("/two-factor/verify") && unfinished ? `code:${unfinished}` : "";
+        if (key && !(await allowTry(key, 10, 15))) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries. Wait 15 minutes and try again." });
+      }),
       after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/email" && ctx.context.newSession) await forgetTries(emailKey(ctx.body));
+        // A session signed in with only a password must not survive the account gaining a second step.
         const before = ctx.context.session;
         const after = ctx.context.newSession;
         // Only when a correct code has just turned the second step on.

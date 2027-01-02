@@ -1,7 +1,8 @@
 "use client";
 
-import { MAX_PLACES, type Shipping } from "@fashionos/core/checkout-rules";
+import { MAX_PLACES, type PaymentSettings, type Shipping } from "@fashionos/core/checkout-rules";
 import { Button, Card, Field, Select } from "@fashionos/ui";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { setShippingAction } from "@/app/order-actions";
 import { states } from "@/lib/states";
@@ -11,7 +12,8 @@ interface Place { key: number; name: string; areas: string; flat: string }
 const rupees = (paise: number | null) => (paise === null ? "" : String(paise / 100));
 
 /** What each place costs, then the few things that hold for every order. Saved together. */
-export function DeliveryEditor({ storeSlug, shipping }: { storeSlug: string; shipping: Shipping }) {
+export function DeliveryEditor({ storeSlug, shipping, payment }: { storeSlug: string; shipping: Shipping; /** Only for the owner, who decides on cash. */ payment: PaymentSettings | null }) {
+  const [cod, setCod] = useState(payment?.cod ?? true);
   const [places, setPlaces] = useState<Place[]>(() => shipping.places.map((p, key) => ({ key, name: p.name, areas: p.areas.join(", "), flat: rupees(p.flatPaise) })));
   const [nextKey, setNextKey] = useState(shipping.places.length);
   const [elsewhere, setElsewhere] = useState(shipping.elsewhere);
@@ -32,7 +34,7 @@ export function DeliveryEditor({ storeSlug, shipping }: { storeSlug: string; shi
   const everywhere = elsewhere || !places.length;
   const save = () => start(async () => {
     try {
-      const result = await setShippingAction(storeSlug, { ...shop, elsewhere: everywhere, places: places.map(({ key: _, ...p }) => p) });
+      const result = await setShippingAction(storeSlug, { ...shop, ...(payment && { cod }), elsewhere: everywhere, places: places.map(({ key: _, ...p }) => p) });
       setMessage(result.error ? { error: result.error } : { saved: true });
     } catch {
       setMessage({ error: "Something went wrong. Check your connection and try again." });
@@ -80,8 +82,20 @@ export function DeliveryEditor({ storeSlug, shipping }: { storeSlug: string; shi
         </div>
       </Card>
 
+      {payment && (
+        <Card title="Cash on delivery">
+          <label className={`flex items-start gap-3 text-sm ${payment.razorpay ? "cursor-pointer" : ""}`}>
+            <input type="checkbox" checked={cod} disabled={!payment.razorpay} onChange={(e) => { setMessage({}); setCod(e.target.checked); }} className="mt-0.5 h-4 w-4 flex-none accent-brand-600" />
+            <span>
+              <span className="block font-medium text-stone-900">Take cash when the order is delivered</span>
+              <span className="text-stone-500">{payment.razorpay ? "Untick it if you want to be paid before you send anything." : <>On until you <Link href={`/${storeSlug}/payment`} className="font-semibold text-brand-700 hover:underline">connect online payment</Link>, so people can always order.</>}</span>
+            </span>
+          </label>
+        </Card>
+      )}
+
       {message.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{message.error}</p>}
-      {message.saved && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">Saved. Your shop uses these charges now.</p>}
+      {message.saved && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">Saved. Your shop uses this now.</p>}
       <Button type="button" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save delivery"}</Button>
     </div>
   );

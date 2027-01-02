@@ -6,12 +6,12 @@ import type { ReactNode } from "react";
 export function SearchBar({ q, placeholder, children }: { q: string; placeholder: string; children?: ReactNode }) {
   return (
     <form className="flex flex-wrap items-center gap-2 border-b border-stone-100 px-5 py-4" role="search">
-      <label className="min-w-48 flex-1">
+      <label className="min-w-40 flex-1 max-lg:has-[~label]:basis-full">
         <span className="sr-only">Search</span>
         <input className={`${controlClasses} !mt-0`} type="search" name="q" defaultValue={q} maxLength={60} placeholder={placeholder} />
       </label>
       {children}
-      <Button type="submit" variant="secondary"><SearchIcon className="h-4 w-4" /> Search</Button>
+      <Button type="submit" variant="secondary"><SearchIcon className="h-4 w-4" /> <span className="max-sm:sr-only">Search</span></Button>
     </form>
   );
 }

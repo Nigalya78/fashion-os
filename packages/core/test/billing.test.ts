@@ -102,7 +102,10 @@ describe("paying", () => {
     pay(next.providerOrderId);
     await settlePlanPayments(storeId);
     expect(await until()).toEqual(addMonths(before, 12));
-    expect(await listPlanPayments(storeId)).toHaveLength(2);
+    // Queued: the later one starts on the very day the one before it ends.
+    const [later, earlier] = await listPlanPayments(storeId);
+    expect(later!.fromDate).toEqual(earlier!.untilDate);
+    expect(later!.untilDate).toEqual(addMonths(earlier!.untilDate!, 12));
   });
 
   it("lets a paused shop pay", async () => {

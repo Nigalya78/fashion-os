@@ -96,7 +96,7 @@ export default async function ShopLayout({ params, children }: Props) {
       </main>
       {loose && <KeepWishlist />}
       <ShopFooter template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} profile={profile}
-        payment={paymentWords(store.payment)} delivery={deliveryLine(store.shipping)} categories={categories} offers={offers} arrivals={home.sections.newArrivals} paused={paused} />
+        categories={categories} offers={offers} arrivals={home.sections.newArrivals} paused={paused} />
       {!paused && profile.whatsapp && (
         <a href={whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
           className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg hover:scale-105 md:bottom-6 md:right-6">

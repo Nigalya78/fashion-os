@@ -10,7 +10,7 @@ import { at } from "@/lib/base-path";
 import { date } from "@/lib/format";
 
 const searches = rateLimiter(20, 10 * 60_000);
-const STAGES = ["Paid", "Being bought", "Connecting", "Ready"];
+const STAGES = ["Paid", "Buying", "Connecting", "Ready"];
 
 /** How far a bought name is. */
 function Stages({ now }: { now: number }) {

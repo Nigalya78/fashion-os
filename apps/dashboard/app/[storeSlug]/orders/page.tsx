@@ -27,7 +27,7 @@ export default async function Orders({ params, searchParams }: Props) {
       <RefreshOnReturn />
       <PageHeader title="Orders" description="Newest first. Use the button on each row to move it along." />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Order status" className="flex gap-1 overflow-x-auto">
+        <nav aria-label="Order status" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
           {shown.map(([value, label]) => (
             <Link key={label} href={`?${new URLSearchParams({ ...(value && { status: value }), ...(q && { q: String(q) }) })}`} aria-current={status === value ? "page" : undefined}
               className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${status === value ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>
@@ -35,9 +35,9 @@ export default async function Orders({ params, searchParams }: Props) {
             </Link>
           ))}
         </nav>
-        <form className="flex gap-2" role="search">
+        <form className="flex gap-2 max-sm:w-full" role="search">
           {status && <input type="hidden" name="status" value={String(status)} />}
-          <input type="search" name="q" defaultValue={q} maxLength={20} aria-label="Order number or phone" placeholder="Order no. or phone" className={`${controlClasses} !mt-0 !w-48 !py-1.5`} />
+          <input type="search" name="q" defaultValue={q} maxLength={20} aria-label="Order number or phone" placeholder="Order no. or phone" className={`${controlClasses} !mt-0 !py-1.5 sm:!w-48`} />
           <Button type="submit" variant="secondary">Find</Button>
         </form>
       </div>

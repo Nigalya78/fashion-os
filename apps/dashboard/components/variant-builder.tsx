@@ -204,7 +204,7 @@ export function VariantBuilder({ types: initial = [], optionName: savedName = ""
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-stone-800">Price and stock</h3>
-        <div className="grid grid-cols-3 gap-3 rounded-lg bg-stone-50 p-4">
+        <div className="grid grid-cols-2 gap-3 rounded-lg bg-stone-50 p-4 sm:grid-cols-3">
           <Field label="Price (₹)" inputMode="decimal" required={!several} pattern={PRICE_PATTERN} value={all.price} onChange={(e) => setAll({ ...all, price: e.target.value })} />
           <Field label="MRP (₹)" inputMode="decimal" placeholder="Optional" pattern={PRICE_PATTERN} value={all.mrp} onChange={(e) => setAll({ ...all, mrp: e.target.value })} />
           <Field label={several ? "Stock of each" : "Stock"} type="number" min={0} value={all.stock} onChange={(e) => setAll({ ...all, stock: e.target.value })} />

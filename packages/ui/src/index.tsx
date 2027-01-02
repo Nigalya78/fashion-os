@@ -100,7 +100,7 @@ const tones = {
 export type Tone = keyof typeof tones;
 
 export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${tones[tone]}`}>{children}</span>;
 }
 
 export function EmptyState({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
@@ -134,12 +134,12 @@ export const stackLabels = (labels: unknown[]) =>
   Object.fromEntries(labels.map((label, i) => [`--c${i + 1}`, typeof label === "string" && label ? JSON.stringify(label) : "none"])) as CSSProperties;
 
 /** A table that becomes a list of cards on a phone. Style cells with `th` and `td`. */
-export function Table({ head, children, amounts, className = "" }: { head: ReactNode[]; /** Which column holds amounts, counted from 0. Its name sits on the right, over them. */ amounts?: number; children: ReactNode; className?: string }) {
+export function Table({ head, children, amounts, spare = [], className = "" }: { head: ReactNode[]; /** Columns that only a wide screen has room for. Give their cells `stack-skip max-xl:hidden`. */ spare?: number[]; /** Which column holds amounts, counted from 0. Its name sits on the right, over them. */ amounts?: number; children: ReactNode; className?: string }) {
   return (
     <div className="relative overflow-x-auto">
       <table style={stackLabels(["", ...head.slice(1)])} className={`stack-table w-full text-left text-sm [&_td]:px-3 [&_td]:py-3.5 [&_th]:px-3 [&_th]:py-3 xl:[&_td]:px-5 xl:[&_th]:px-5 ${className}`}>
         <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
-          <tr>{head.map((h, i) => <th key={i} scope="col" className={`font-semibold ${i === amounts ? "text-right" : ""}`}>{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={i} scope="col" className={`font-semibold ${i === amounts ? "whitespace-nowrap text-right" : ""} ${spare.includes(i) ? "max-xl:hidden" : ""}`}>{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-stone-100">{children}</tbody>
       </table>

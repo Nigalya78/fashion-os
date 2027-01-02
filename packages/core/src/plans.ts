@@ -7,10 +7,6 @@ const limitsSchema = z.object({
   staffLogins: z.number().int(),
   /** Room for photos, in MB. */
   photoMb: z.number().int(),
-  themes: z.number().int(), // -1 means all
-  allPages: z.boolean(),
-  versionHistory: z.boolean(),
-  whatsapp: z.boolean(),
   fullReports: z.boolean(),
 });
 

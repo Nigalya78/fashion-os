@@ -1,7 +1,7 @@
 import { billingReady, domainSalesReady, domainsReady, emailReady, getDomainSales, getPlatformSettings } from "@fashionos/core";
-import { Badge, buttonClasses, Card, Field, PageHeader, TextArea, type Tone } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, Field, PageHeader, type Tone } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
-import { domainSalesAction, noticeAction, supportContactAction } from "@/app/actions";
+import { domainSalesAction, supportContactAction } from "@/app/actions";
 import { requirePlatformAdmin } from "@/lib/auth";
 
 export default async function Settings() {
@@ -20,11 +20,6 @@ export default async function Settings() {
     <>
       <PageHeader title="Settings" description="For the whole platform." />
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title="Notice to all sellers" description="Shown at the top of every seller's dashboard. Leave it blank for none.">
-          <ActionForm action={noticeAction} submit="Save notice">
-            <TextArea label="Notice" name="notice" rows={3} maxLength={300} defaultValue={settings.notice} placeholder="We are closed for Pongal from 14 to 16 January." />
-          </ActionForm>
-        </Card>
         <Card title="How sellers reach you" description="Shown on their Help page and when they forget their password.">
           <ActionForm action={supportContactAction} submit="Save contact">
             <Field label="WhatsApp number" name="supportPhone" inputMode="tel" maxLength={16} defaultValue={settings.supportPhone} placeholder="9876543210" />

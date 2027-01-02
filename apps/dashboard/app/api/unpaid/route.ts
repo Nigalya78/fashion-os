@@ -1,4 +1,4 @@
-import { expireAllUnpaid } from "@fashionos/core";
+import { clearOldTries, expireAllUnpaid } from "@fashionos/core";
 import { isScheduled } from "@/lib/cron";
 
 /**
@@ -7,5 +7,6 @@ import { isScheduled } from "@/lib/cron";
  */
 export async function GET(request: Request) {
   if (!isScheduled(request)) return new Response("Not found", { status: 404 });
+  await clearOldTries();
   return Response.json({ cancelled: await expireAllUnpaid() });
 }

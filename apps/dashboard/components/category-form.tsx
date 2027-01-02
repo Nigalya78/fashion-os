@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { createCategoryAction, removeCategoryImageAction, updateCategoryAction, uploadCategoryImageAction } from "@/app/catalogue-actions";
 import { Picker, send } from "./photos";
 
-export interface EditedCategory { id: string; name: string; description: string; isVisible: boolean; image: string }
+interface EditedCategory { id: string; name: string; description: string; isVisible: boolean; image: string }
 
 /** Everything about a category in one place, for a new one and for changing one. */
 function CategoryForm({ storeSlug, category, onDone }: {

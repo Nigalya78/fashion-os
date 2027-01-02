@@ -9,7 +9,7 @@ import {
 import { Optional } from "./optional";
 import { Picker, send } from "./photos";
 
-export interface EditorBanner {
+interface EditorBanner {
   id: string;
   heading: string;
   text: string;

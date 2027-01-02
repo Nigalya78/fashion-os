@@ -1,6 +1,7 @@
 import { billingReady, listStoresForUser } from "@fashionos/core";
 import { ArrowIcon, Badge, Button, buttonClasses, Card, EmptyState, PageHeader, SignOutIcon, StoreIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
+import { HelpLine } from "@/components/help-line";
 import { NewStoreForm } from "@/components/new-store-form";
 import { requireUser } from "@/lib/auth";
 import { shopUrl } from "@/lib/shop";
@@ -36,8 +37,8 @@ export default async function Home() {
                         {Array.from(store.name)[0]}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{store.name}</span>
-                        <span className="block truncate text-sm text-stone-500">{shopUrl(store.slug, store.domain).replace(/^https?:\/\//, "")}</span>
+                        <span className="block break-words font-semibold">{store.name}</span>
+                        <span className="block text-sm text-stone-500 [overflow-wrap:anywhere]">{shopUrl(store.slug, store.domain).replace(/^https?:\/\//, "")}</span>
                       </span>
                       <Badge>{role.toLowerCase()}</Badge>
                       <ArrowIcon className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-1" />
@@ -49,6 +50,7 @@ export default async function Home() {
           </Card>
           {!ownsShop && <NewStoreForm payFirst={billingReady()} host={shopUrl("x").replace(/^https?:\/\/x\./, "")} />}
         </div>
+        {!ownsShop && <HelpLine message="Hello, I need help opening my shop on FashionOS. " />}
       </main>
     </>
   );

@@ -25,7 +25,7 @@ export async function ShopProducts({ shop, q, cursor }: { shop: { id: string; na
               <td>
                 {p.blockedReason ? <ActionForm action={freeProductAction.bind(null, shop.id, p.id)} submit="Allow it again" variant="secondary" quiet confirm={`Allow ${p.title} again? It stays a draft until the seller puts it on sale.`} /> : (
                   <details className="text-sm">
-                    <summary className="cursor-pointer py-1 font-semibold text-stone-600">Take off sale</summary>
+                    <summary className="cursor-pointer whitespace-nowrap py-1 font-semibold text-stone-600">Take off sale</summary>
                     <ActionForm action={holdProductAction.bind(null, shop.id, p.id)} submit="Take off sale" variant="danger" quiet className="mt-2 space-y-3" confirm={`Take ${p.title} off sale? ${shop.name} sees your reason and cannot sell it until you allow it.`}>
                       <Field label="Why, for the seller" name="reason" required maxLength={200} placeholder="The photos belong to another brand." />
                     </ActionForm>

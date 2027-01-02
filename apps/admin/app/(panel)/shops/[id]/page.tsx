@@ -143,7 +143,7 @@ export default async function ShopDetail({ params, searchParams }: { params: Pro
                 <tr key={p.id}>
                   <td className="whitespace-nowrap">{date(p.paidAt!)}</td>
                   <td>{paidFor(p)}{p.untilDate && <span className="block text-xs text-stone-500">until {date(p.untilDate)}</span>}</td>
-                  <td className="break-all">{p.note || <span className="text-stone-500">Razorpay {p.providerPaymentId}</span>}</td>
+                  <td className="[overflow-wrap:anywhere]">{p.note || <span className="text-stone-500">Razorpay <span className="inline-block whitespace-nowrap">{p.providerPaymentId}</span></span>}</td>
                   <td className="text-right font-semibold tabular-nums">{p.amountPaise ? formatPaise(p.amountPaise) : "Free"}</td>
                   <td>{p.providerPaymentId && <Refund action={refundPaymentAction.bind(null, p.id)} label="Send back" confirm={`Send ${formatPaise(p.amountPaise)} back to ${shop.name}? ${p.months ? "The time it paid for is taken off." : "The shop stays on its plan: change that here too."}`} />}</td>
                 </tr>

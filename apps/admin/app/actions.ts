@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  addPlanMonths, addShopNote, answerHelp, correctPerson, createPlan, giveShopTo, holdProduct, refundPlanPayment, setPaidUntil, getDomain, isId, mailHelpAnswer, markDomainBought, PlatformError, refundDomain, removeShopDomain, saveDomainSales, saveNotice, savePlan, saveSupportContact,
+  addPlanMonths, addShopNote, answerHelp, correctPerson, createPlan, giveShopTo, holdProduct, refundPlanPayment, setPaidUntil, getDomain, isId, mailHelpAnswer, markDomainBought, PlatformError, refundDomain, removeShopDomain, saveDomainSales, savePlan, saveSupportContact,
   setPlatformAdmin, setUpDomain, settleDomainOrders, setShopIdentity, setShopLimits, setShopPlan, setShopStatus, settlePlanPayments, signOutPerson, turnOffTwoStep,
 } from "@fashionos/core";
 import { createUserReset } from "@fashionos/core/user-reset";
@@ -115,10 +115,6 @@ export async function answerHelpAction(requestId: string, _: FormState, form: Fo
 
 export async function supportContactAction(_: FormState, form: FormData) {
   return run((actorId) => saveSupportContact(actorId, Object.fromEntries(form)));
-}
-
-export async function noticeAction(_: FormState, form: FormData) {
-  return run((actorId) => saveNotice(actorId, Object.fromEntries(form)));
 }
 
 export async function signOutPersonAction(userId: string): Promise<FormState> {

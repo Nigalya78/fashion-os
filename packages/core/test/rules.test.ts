@@ -18,12 +18,12 @@ describe("parseHost", () => {
 
 describe("plan limits", () => {
   const store = {
-    plan: { limits: { products: 2, staffLogins: 1, themes: -1, allPages: false, versionHistory: false, whatsapp: false, fullReports: false } },
-    planOverrides: { whatsapp: true, lockedPricePaise: 49900 },
+    plan: { limits: { products: 2, staffLogins: 1, fullReports: false } },
+    planOverrides: { fullReports: true, lockedPricePaise: 49900 },
   };
   it("applies per-shop overrides", () => {
-    expect(can(store, "whatsapp")).toBe(true);
-    expect(can(store, "fullReports")).toBe(false);
+    expect(can(store, "fullReports")).toBe(true);
+    expect(can({ ...store, planOverrides: {} }, "fullReports")).toBe(false);
   });
   it("fills in limits an older plan row does not have", () => {
     expect(hasRoom(store, "categories", 49)).toBe(true);
@@ -32,7 +32,7 @@ describe("plan limits", () => {
   it("counts limits, with -1 meaning unlimited", () => {
     expect(hasRoom(store, "products", 1)).toBe(true);
     expect(hasRoom(store, "products", 2)).toBe(false);
-    expect(hasRoom(store, "themes", 999)).toBe(true);
+    expect(hasRoom({ ...store, planOverrides: { products: -1 } }, "products", 999)).toBe(true);
   });
 });
 

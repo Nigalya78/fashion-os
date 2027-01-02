@@ -1,4 +1,4 @@
-import { feeFor, formatPaise, getLimits, shopUrl, showMb } from "@fashionos/core";
+import { feeFor, formatPaise, getLimits, getPlatformSettings, shopUrl, showMb, whatsappUrl } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { CheckIcon, Wordmark } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -20,6 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const offered = ttlCache<{ name: string; pricePaise: number; limits: unknown }[]>(5 * 60_000);
 const getPlans = () => offered("plans", () => getDb().plan.findMany({ where: { isPublic: true }, orderBy: { pricePaise: "asc" }, select: { name: true, pricePaise: true, limits: true } }));
 
+const contact = ttlCache<Awaited<ReturnType<typeof getPlatformSettings>>>(60_000);
+const hello = "Hello, I have a question about opening a shop on FashionOS. ";
+
 const dashboard = process.env.DASHBOARD_URL ?? "http://localhost:3001";
 const signUp = `${dashboard}/sign-up`, signIn = `${dashboard}/sign-in`;
 
@@ -32,7 +35,7 @@ const steps = [
 const features = [
   ["Your website", ["Three designs, any colour", "Sale banners on the days you choose", "Search by name or product code", "Made for phones"]],
   ["Products", ["Sizes and colours with their own stock", "Your own categories", "Add hundreds from Excel", "A warning when stock runs low"]],
-  ["Payment", ["Cash on delivery", "Your UPI ID", "Cards and net banking with Razorpay", "Money goes straight to you"]],
+  ["Payment", ["Cash on delivery", "UPI, cards and net banking with Razorpay", "Money goes straight to you"]],
   ["Delivery", ["A price for each place you send to", "Free above an amount you set", "Pincode check before ordering", "Tracking number on every order"]],
   ["Shoppers", ["Order without an account", "Discount codes", "Returns and reviews", "A WhatsApp button"]],
   ["Your business", ["Daily sales and best sellers", "Printed bills", "Logins for your staff", "Orders as a file for your accountant"]],
@@ -57,7 +60,11 @@ const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 const heading = "text-balance font-display text-3xl font-semibold tracking-tight sm:text-4xl";
 
 export default async function Website() {
-  const plans = await getPlans();
+  const [plans, { supportPhone, supportEmail }] = await Promise.all([getPlans(), contact("main", getPlatformSettings)]);
+  const asks = [
+    ...(supportPhone ? [["WhatsApp us", whatsappUrl(supportPhone, hello)]] : []),
+    ...(supportEmail ? [["Email us", `mailto:${supportEmail}?subject=${encodeURIComponent("Question about FashionOS")}`]] : []),
+  ] as [string, string][];
   return (
     <div className="bg-white font-[family-name:var(--font-ui)] text-stone-900">
       <header className="bg-brand-50">
@@ -147,7 +154,7 @@ export default async function Website() {
                       <p className="mt-2"><span className="font-display text-5xl font-semibold">{formatPaise(plan.pricePaise)}</span> <span className="text-stone-600">a month</span></p>
                       <p className="mt-2 text-stone-600">or {formatPaise(feeFor({ plan, planOverrides: {}, paidUntil: null }, 12))} a year: two months free</p>
                       <ul className="mb-8 mt-6 space-y-3">
-                        {[many(limits.products, "product", "products"), `${limits.photoMb === -1 ? "Unlimited room" : showMb(limits.photoMb)} for photos`, "All three designs", "Cash on delivery, UPI and Razorpay", `You and ${many(limits.staffLogins, "staff login", "staff logins")}`, ...(limits.fullReports ? ["Sales reports for the whole year"] : [])].map((line) => (
+                        {[many(limits.products, "product", "products"), `${limits.photoMb === -1 ? "Unlimited room" : showMb(limits.photoMb)} for photos`, "All three designs", "Cash on delivery and online payment", `You and ${many(limits.staffLogins, "staff login", "staff logins")}`, ...(limits.fullReports ? ["Sales reports for the whole year"] : [])].map((line) => (
                           <li key={line} className="flex gap-3"><CheckIcon className="mt-1 h-4 w-4 flex-none text-brand-600" /> {line}</li>
                         ))}
                       </ul>
@@ -162,7 +169,17 @@ export default async function Website() {
 
         <section id="questions" className="scroll-mt-4 bg-stone-50 py-16 sm:py-24">
           <div className={`${wrap} grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16`}>
-            <h2 className={heading}>Questions</h2>
+            <div>
+              <h2 className={heading}>Questions</h2>
+              {asks.length > 0 && (
+                <>
+                  <p className="mt-3 text-lg text-stone-600">Ask us anything before you start.</p>
+                  <p className="mt-5 flex flex-wrap gap-3">
+                    {asks.map(([name, href]) => <a key={name} href={href} target="_blank" rel="noreferrer" className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-white">{name}</a>)}
+                  </p>
+                </>
+              )}
+            </div>
             <div className="divide-y divide-stone-200 border-y border-stone-200">
               {questions.map(([question, answer]) => (
                 <details key={question} className="group">
@@ -196,6 +213,7 @@ export default async function Website() {
             <a href="#questions" className="py-2 hover:text-brand-700">Questions</a>
             <a href={signUp} className="py-2 hover:text-brand-700">Open your shop</a>
             <a href={signIn} className="py-2 hover:text-brand-700">Sign in</a>
+            {asks.map(([name, href]) => <a key={name} href={href} target="_blank" rel="noreferrer" className="py-2 hover:text-brand-700">{name}</a>)}
           </nav>
         </div>
       </footer>

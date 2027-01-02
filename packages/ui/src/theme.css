@@ -23,6 +23,7 @@
   .stack-table tr { padding: 0.75rem 1rem; }
   .stack-table td { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: 0.25rem 0 !important; text-align: right; white-space: normal; }
   .stack-table td:first-child { justify-content: flex-start; text-align: left; }
+  .stack-table:not(.stack-compact) td:first-child { display: block; }
   .stack-table td:empty, .stack-table td.stack-skip { display: none; }
   .stack-table td::before { margin-right: auto; color: #78716c; font-size: 0.75rem; font-weight: 500; }
   .stack-table td:nth-child(1)::before { content: var(--c1, none); }

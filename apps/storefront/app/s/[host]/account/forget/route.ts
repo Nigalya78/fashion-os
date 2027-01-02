@@ -7,5 +7,6 @@ export async function POST(request: Request) {
   const jar = await cookies();
   jar.delete("details");
   jar.delete("last_order");
+  jar.delete("pincode");
   return seeOther("/account");
 }

@@ -1,8 +1,8 @@
 import { allowedRanges, formatPaise, readRange, reportRanges, salesReport } from "@fashionos/core";
 import { buttonClasses, Card, ChartIcon, EmptyState, PageHeader, Stat, Table } from "@fashionos/ui";
+import { Bars } from "@fashionos/ui/bars";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SalesBars } from "@/components/sales-bars";
 import { requireUser } from "@/lib/auth";
 import { getMembership } from "@/lib/shop";
 import { at } from "@/lib/base-path";
@@ -34,7 +34,7 @@ export default async function Reports({ params, searchParams }: { params: Promis
           <Link key={value} href={`?days=${value}`} aria-current={value === days ? "page" : undefined}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium ${value === days ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>{reportRanges[value]}</Link>
         ))}
-        {ranges.length < Object.keys(reportRanges).length && <span className="px-2 text-sm text-stone-500">Longer periods come with the Business plan.</span>}
+        {ranges.length < Object.keys(reportRanges).length && <span className="px-2 text-sm text-stone-500">Longer periods come with a bigger pack.</span>}
       </nav>
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Sales" value={formatPaise(report.paise)} detail={compare(report.paise, report.previous.paise, range)} />
@@ -45,7 +45,7 @@ export default async function Reports({ params, searchParams }: { params: Promis
         <Card flush><EmptyState icon={<ChartIcon />} title="Nothing sold in this period">Choose a longer period, or share your shop to get orders.</EmptyState></Card>
       ) : (
         <>
-          <Card title={days === 365 ? "Sales by month" : "Sales by day"}><SalesBars bars={report.bars} /></Card>
+          <Card title={days === 365 ? "Sales by month" : "Sales by day"}><Bars bars={report.bars.map((b) => ({ key: b.key, count: b.orders, paise: b.paise }))} format={formatPaise} one="order" many="orders" /></Card>
           <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
             <Card title="Sold most" flush>
               <Table head={["Product", "Pieces", "Amount"]}>

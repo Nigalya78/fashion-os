@@ -1,11 +1,13 @@
 import { getDb, Prisma } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { emailReady, sendEmail } from "./email";
+import { todayInIndia } from "./home-rules";
 import { formatPaise } from "./money";
 import { askRazorpay, findPaid, RazorpayError, type RazorpayKeys } from "./online-payment";
 import { OrderError } from "./orders";
 import { monthlyPrice, type PlanSource } from "./plans";
 import { change, PlatformError } from "./platform";
+import { csvCell } from "./reports";
 import { findMembership } from "./stores";
 
 // The monthly fee, paid ahead into FashionOS's own Razorpay account. Nothing is taken by itself, and a
@@ -209,4 +211,28 @@ export async function remindAboutFees(now = Date.now()): Promise<number> {
     if (done) sent++;
   }
   return sent;
+}
+
+// ---------- for FashionOS staff ----------
+
+export interface MonthBar { key: string; count: number; paise: number }
+
+/** What came in, month by month up to this one, in India's time. Months without a payment are zero. */
+export async function incomeByMonth(months = 12, now = new Date()): Promise<MonthBar[]> {
+  const india = new Date(now.getTime() + 5.5 * 3_600_000);
+  const keys = Array.from({ length: months }, (_, i) => new Date(Date.UTC(india.getUTCFullYear(), india.getUTCMonth() - (months - 1) + i, 1)).toISOString().slice(0, 7));
+  const from = new Date(Date.parse(`${keys[0]}-01T00:00:00+05:30`));
+  const rows = await getDb().$queryRaw<{ key: string; count: number; paise: bigint }[]>`
+    SELECT left(("paidAt" + interval '330 minutes')::date::text, 7) AS key, count(*)::int AS count, sum("amountPaise")::bigint AS paise
+    FROM "PlanPayment" WHERE status = 'PAID' AND "amountPaise" > 0 AND "paidAt" >= ${from} GROUP BY 1`;
+  const found = new Map(rows.map((r) => [r.key, r]));
+  return keys.map((key) => ({ key, count: found.get(key)?.count ?? 0, paise: Number(found.get(key)?.paise ?? 0) }));
+}
+
+/** Every payment that arrived, newest first, as a file for Excel. */
+export async function planPaymentsCsv(): Promise<string> {
+  const rows = await getDb().planPayment.findMany({ where: { status: "PAID" }, orderBy: { paidAt: "desc" }, take: 10_000, include: { store: { select: { name: true, slug: true } }, plan: { select: { name: true } } } });
+  const head = ["Date", "Shop", "Web address", "Pack", "Months", "Amount", "Paid until", "Razorpay payment", "Note"];
+  const lines = rows.map((p) => [todayInIndia(p.paidAt!), p.store.name, p.store.slug, p.plan?.name ?? "", p.months, (p.amountPaise / 100).toFixed(2), p.untilDate ? todayInIndia(p.untilDate) : "", p.providerPaymentId ?? "", p.note]);
+  return `\uFEFF${[head, ...lines].map((line) => line.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }

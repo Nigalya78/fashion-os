@@ -4,7 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { emailReady, sendEmail } from "./email";
 import { isId } from "./ids";
-import { PlatformError } from "./platform";
+import { PlatformError, requireStaff } from "./platform";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./validation";
 
 // A new password for a seller or staff member who forgot theirs. It goes to the address they sign in with:
@@ -22,10 +22,9 @@ const passwordSchema = z.string({ message: "Enter a new password" })
 
 /** Makes a link's secret. Any earlier link for the same person stops working. */
 export async function createUserReset(actorId: string, userId: string): Promise<{ token: string; email: string }> {
-  if (!isId(actorId) || !isId(userId)) throw new PlatformError("Reload the page and try again");
+  if (!isId(userId)) throw new PlatformError("Reload the page and try again");
   return getDb().$transaction(async (tx) => {
-    const actor = await tx.user.findUnique({ where: { id: actorId }, select: { isPlatformAdmin: true } });
-    if (!actor?.isPlatformAdmin) throw new PlatformError("Only FashionOS staff can do this");
+    await requireStaff(tx, actorId);
     const user = await tx.user.findUnique({ where: { id: userId }, select: { email: true, isPlatformAdmin: true } });
     if (!user) throw new PlatformError("That person no longer has an account");
     // One admin must not be able to take over another.

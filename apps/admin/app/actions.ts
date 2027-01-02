@@ -1,11 +1,15 @@
 "use server";
 
-import { addPlanMonths, PlatformError, setShopLimits, setShopPlan, setShopStatus } from "@fashionos/core";
+import {
+  addPlanMonths, addShopNote, answerHelp, getDomain, isId, mailHelpAnswer, PlatformError, removeShopDomain, saveNotice, savePlan, saveSupportContact,
+  setPlatformAdmin, setShopIdentity, setShopLimits, setShopPlan, setShopStatus, settlePlanPayments, signOutPerson, turnOffTwoStep,
+} from "@fashionos/core";
 import { createUserReset } from "@fashionos/core/user-reset";
 import type { FormState } from "@fashionos/ui/action-form";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getAuth, requirePlatformAdmin } from "@/lib/auth";
 
 export async function signOutAction() {
@@ -48,4 +52,62 @@ export async function shopLimitsAction(storeId: string, _: FormState, form: Form
 
 export async function shopFeeAction(storeId: string, _: FormState, form: FormData) {
   return run((actorId) => addPlanMonths(actorId, storeId, { months: form.get("months"), amount: form.get("amount"), note: form.get("note") }));
+}
+
+export async function shopIdentityAction(storeId: string, _: FormState, form: FormData) {
+  return run((actorId) => setShopIdentity(actorId, storeId, { name: form.get("name"), slug: form.get("slug") }));
+}
+
+export async function shopNoteAction(storeId: string, _: FormState, form: FormData) {
+  return run((actorId) => addShopNote(actorId, storeId, form.get("note")));
+}
+
+export async function planAction(planId: string, _: FormState, form: FormData) {
+  return run((actorId) => savePlan(actorId, planId, Object.fromEntries(form)));
+}
+
+/** Asks Razorpay about payments that were started and not finished. */
+export async function checkPaymentsAction(storeId: string | undefined): Promise<FormState> {
+  return run(async () => {
+    if (storeId !== undefined && !isId(storeId)) throw new PlatformError("Reload the page and try again");
+    await settlePlanPayments(storeId);
+  });
+}
+
+export async function checkDomainAction(storeId: string): Promise<FormState> {
+  return run(async () => {
+    if (!isId(storeId)) throw new PlatformError("Reload the page and try again");
+    if (!(await getDomain(storeId))?.connected) throw new PlatformError("Not working yet. The seller still has to add the records, or they need more time.");
+  });
+}
+
+export async function removeDomainAction(storeId: string): Promise<FormState> {
+  return run((actorId) => removeShopDomain(actorId, storeId));
+}
+
+export async function answerHelpAction(requestId: string, _: FormState, form: FormData) {
+  return run(async (actorId) => {
+    const answered = await answerHelp(actorId, requestId, form.get("answer"));
+    after(() => mailHelpAnswer(answered));
+  });
+}
+
+export async function supportContactAction(_: FormState, form: FormData) {
+  return run((actorId) => saveSupportContact(actorId, Object.fromEntries(form)));
+}
+
+export async function noticeAction(_: FormState, form: FormData) {
+  return run((actorId) => saveNotice(actorId, Object.fromEntries(form)));
+}
+
+export async function signOutPersonAction(userId: string): Promise<FormState> {
+  return run((actorId) => signOutPerson(actorId, userId));
+}
+
+export async function turnOffTwoStepAction(userId: string): Promise<FormState> {
+  return run((actorId) => turnOffTwoStep(actorId, userId));
+}
+
+export async function platformAdminAction(userId: string, allowed: boolean): Promise<FormState> {
+  return run((actorId) => setPlatformAdmin(actorId, userId, allowed === true));
 }

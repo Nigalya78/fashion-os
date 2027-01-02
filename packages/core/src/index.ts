@@ -31,3 +31,5 @@ export * from "./home";
 export * from "./platform";
 export * from "./shoppers";
 export * from "./feedback";
+export * from "./people";
+export * from "./support";

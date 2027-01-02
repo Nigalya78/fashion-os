@@ -1,4 +1,4 @@
-// 26 product models + 3 Better Auth tables (Session, Account, Verification).
+// 28 product models + 3 Better Auth tables (Session, Account, Verification).
 // Money is always whole paise (Int).
 //
 // Every shop-owned model has `storeId`, is protected by row-level security, and links
@@ -130,6 +130,7 @@ model Store {
   messages       ContactMessage[]
   storedPhotos   StoredPhoto[]
   planPayments   PlanPayment[]
+  helpRequests   HelpRequest[]
 
   /// The shop's own domain name once it works. Blank means only the free address.
   domain         String         @default("")
@@ -169,6 +170,32 @@ model PlanPayment {
   @@index([status, createdAt])
 }
 
+/// One row, for the whole platform.
+model PlatformSettings {
+  id           String   @id @default("main")
+  supportPhone String   @default("")
+  supportEmail String   @default("")
+  /// Shown to every seller at the top of the dashboard.
+  notice       String   @default("")
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+/// A seller's question to FashionOS, and the answer. A platform table.
+model HelpRequest {
+  id         String    @id @default(cuid())
+  storeId    String
+  userId     String?
+  question   String
+  answer     String    @default("")
+  createdAt  DateTime  @default(now())
+  answeredAt DateTime?
+  store      Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([storeId, createdAt])
+  @@index([answeredAt, createdAt])
+}
+
 model Domain {
   id         String       @id @default(cuid())
   storeId    String
@@ -195,6 +222,7 @@ model User {
   accounts        Account[]
   twoFactorEnabled Boolean     @default(false)
   twoFactors      TwoFactor[]
+  helpRequests    HelpRequest[]
 }
 
 model TwoFactor {

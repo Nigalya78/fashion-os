@@ -6,7 +6,8 @@ import { date } from "@/lib/format";
 const tones = { ACTIVE: "green", READ_ONLY: "amber", PAUSED: "red" } as const;
 export const statusLabels = { ACTIVE: "Active", READ_ONLY: "Read-only", PAUSED: "Paused" } as const;
 
-export function StatusBadge({ status }: { status: keyof typeof tones }) {
+export function StatusBadge({ status, waiting }: { status: keyof typeof tones; /** Closed until the first payment. */ waiting?: boolean }) {
+  if (waiting) return <Badge tone="amber">Waiting to pay</Badge>;
   return <Badge tone={tones[status]}>{statusLabels[status]}</Badge>;
 }
 
@@ -22,6 +23,7 @@ export interface ShopRow {
   name: string;
   slug: string;
   status: keyof typeof tones;
+  opensOnPayment: boolean;
   createdAt: Date;
   paidUntil: Date | null;
   planOverrides: unknown;
@@ -38,7 +40,7 @@ export function ShopTable({ shops }: { shops: ShopRow[] }) {
             <span className="block text-stone-500">{shop.slug}</span>
           </td>
           <td>{shop.plan.name}</td>
-          <td><StatusBadge status={shop.status} /></td>
+          <td><StatusBadge status={shop.status} waiting={shop.opensOnPayment} /></td>
           <td className="whitespace-nowrap text-stone-500">{date(shop.createdAt)}</td>
           <td><FeeBadge state={feeState(shop.paidUntil)} /></td>
           <td className="text-right tabular-nums">{formatPaise(monthlyPrice(shop))}</td>

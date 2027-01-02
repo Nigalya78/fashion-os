@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const labels: Record<string, string> = { shops: "Shops", users: "Users", plans: "Plans", activity: "Activity" };
+const labels: Record<string, string> = {
+  shops: "Shops", users: "Users", plans: "Plans", activity: "Activity", payments: "Payments", domains: "Domains", requests: "Help requests", settings: "Settings",
+};
 
 export function Breadcrumbs() {
   const [section, detail] = usePathname().split("/").filter(Boolean);

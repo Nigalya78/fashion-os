@@ -10,3 +10,7 @@ export function monthStart(now = new Date()): Date {
 
 /** A single search box value; repeated query parameters are ignored. */
 export const queryText = (value: string | string[] | undefined) => (typeof value === "string" ? value.trim().slice(0, 60) : "");
+
+/** "Growth, 1 month", or what else a payment was for. */
+export const paidFor = (p: { months: number; plan: { name: string } | null }) =>
+  `${p.plan ? `${p.plan.name}, ` : ""}${p.months === 0 ? "moved up" : p.months === 1 ? "1 month" : `${p.months} months`}`;

@@ -42,7 +42,7 @@ export default function AdminSignIn() {
 
   return (
     <AuthShell title="Platform admin" subtitle="Restricted to FashionOS staff." suffix="Admin"
-      headline="Every shop, at a glance." points={["Shops, plans and status in one list"]}>
+      headline="Every shop, at a glance." points={["Shops, plans and payments", "Questions from sellers", "Who changed what"]}>
       {needsCode ? <TwoStep verify={verify} /> : <form onSubmit={submit} method="post" className="space-y-4">
         <Field label="Email" name="email" type="email" required maxLength={254} autoComplete="email" />
         <Field label="Password" name="password" type="password" required maxLength={128} autoComplete="current-password" />

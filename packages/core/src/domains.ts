@@ -1,5 +1,7 @@
 import { getDb, Prisma } from "@fashionos/db";
+import { isId } from "./ids";
 import { OrderError } from "./orders";
+import { PlatformError, requireStaff } from "./platform";
 import { findMembership } from "./stores";
 
 // A shop's own domain name. Vercel serves it and makes its certificate; we tell the seller which
@@ -176,8 +178,23 @@ export async function getDomain(storeId: string): Promise<{ hostname: string; co
 }
 
 export async function removeDomain(userId: string, storeSlug: string) {
-  const store = await ownShop(userId, storeSlug);
-  const row = await getDb().domain.findFirst({ where: { storeId: store.id } });
+  await takeOff((await ownShop(userId, storeSlug)).id, userId);
+}
+
+/** For FashionOS staff, when a seller asks. */
+export async function removeShopDomain(actorId: string, storeId: string) {
+  if (!isId(storeId)) throw new PlatformError("Reload the page and try again");
+  await requireStaff(getDb(), actorId);
+  if (!domainsReady()) throw new PlatformError("Own domains are not set up yet");
+  try {
+    await takeOff(storeId, actorId);
+  } catch (error) {
+    throw error instanceof OrderError ? new PlatformError(error.message) : error;
+  }
+}
+
+async function takeOff(storeId: string, actorId: string) {
+  const row = await getDb().domain.findFirst({ where: { storeId } });
   if (!row) return;
   try {
     const here = await read(row.hostname).catch((error) => {
@@ -193,8 +210,8 @@ export async function removeDomain(userId: string, storeSlug: string) {
   }
   await getDb().$transaction(async (tx) => {
     await tx.domain.deleteMany({ where: { id: row.id } });
-    await tx.store.update({ where: { id: store.id }, data: { domain: "" } });
-    await tx.auditLog.create({ data: { actorId: userId, storeId: store.id, action: "domain.removed", data: { domain: row.hostname } } });
+    await tx.store.update({ where: { id: storeId }, data: { domain: "" } });
+    await tx.auditLog.create({ data: { actorId, storeId, action: "domain.removed", data: { domain: row.hostname } } });
   });
 }
 

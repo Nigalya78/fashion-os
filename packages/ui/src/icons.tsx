@@ -32,3 +32,7 @@ export const CashIcon = icon(<><path d="M3 6h18v12H3z" /><circle cx="12" cy="12"
 export const ChartIcon = icon(<><path d="M4 4v16h16" /><path d="M8 16v-4M12 16V8M16 16v-6" /></>);
 export const SizeIcon = icon(<><path d="M3 8h18v8H3z" /><path d="M7 8v3M11 8v4M15 8v3M19 8v4" /></>);
 export const UserCheckIcon = icon(<><circle cx="10" cy="8" r="4" /><path d="M3 21a7 7 0 0 1 11-5.7M15 18l2 2 4-4" /></>);
+export const HelpIcon = icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M10 8.7a2 2 0 1 1 2.6 2c-.4.2-.6.4-.6.8M12 13.4h.01" /></>);
+export const GlobeIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" /></>);
+export const SettingsIcon = icon(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>);
+export const ClockIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>);

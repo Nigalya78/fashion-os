@@ -1,4 +1,4 @@
-import { emailReady, whatsappUrl } from "@fashionos/core";
+import { emailReady, getPlatformSettings, whatsappUrl } from "@fashionos/core";
 import { AuthShell, buttonClasses } from "@fashionos/ui";
 import Link from "next/link";
 import { ForgotForm } from "@/components/forgot-form";
@@ -6,9 +6,8 @@ import { ForgotForm } from "@/components/forgot-form";
 // Read on each visit, so it can be changed without building again.
 export const dynamic = "force-dynamic";
 
-export default function Forgot() {
-  const phone = /^[6-9]\d{9}$/.test(process.env.SUPPORT_WHATSAPP ?? "") ? process.env.SUPPORT_WHATSAPP! : "";
-  const email = process.env.SUPPORT_EMAIL ?? "";
+export default async function Forgot() {
+  const { supportPhone: phone, supportEmail: email } = await getPlatformSettings();
   return (
     <AuthShell title="Forgot your password?" subtitle="We send a link to the email you sign in with. You choose a new password there."
       headline="Your boutique, open online." points={["Your own shop address", "Products with sizes, colours and stock", "Orders and payments in one place"]}>

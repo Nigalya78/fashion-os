@@ -1,12 +1,13 @@
 "use server";
 
 import {
-  acceptInvite, cancelInvite, CatalogueError, connectDomain, OrderError, removeDomain, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
+  acceptInvite, askForHelp, mailHelpRequest, cancelInvite, CatalogueError, connectDomain, OrderError, removeDomain, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
   deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, setMessageDone, setReviewStatus, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { shopUrl } from "@/lib/shop";
 import type { FormState } from "./catalogue-actions";
@@ -156,4 +157,11 @@ export async function connectDomainAction(storeSlug: string, _: FormState, form:
 
 export async function removeDomainAction(storeSlug: string) {
   return run(`/${storeSlug}`, (userId) => removeDomain(userId, storeSlug));
+}
+
+export async function askForHelpAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(`/${storeSlug}`, async (userId) => {
+    const asked = await askForHelp(userId, storeSlug, form.get("question"));
+    after(() => mailHelpRequest(asked));
+  });
 }

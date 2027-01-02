@@ -1,11 +1,11 @@
 import { RAISABLE, type Raisable } from "@fashionos/core";
-import { getDb } from "@fashionos/db";
+import { getDb, type Prisma } from "@fashionos/db";
 import { statusLabels } from "@/components/shop-table";
 import { date } from "./format";
 
 /** An audit entry in words. */
 export function describe(action: string, data: unknown): string {
-  const d = (data ?? {}) as Record<string, string | number>;
+  const d = (data ?? {}) as Record<string, string | number | boolean>;
   const status = (value: unknown) => statusLabels[value as keyof typeof statusLabels] ?? String(value);
   if (action === "store.created") return `Shop opened on the ${d.plan} plan`;
   if (action === "store.status") return `Status: ${status(d.from)} to ${status(d.to)}${d.reason ? `. ${d.reason}` : ""}`;
@@ -15,16 +15,29 @@ export function describe(action: string, data: unknown): string {
     return set.length ? `Extra room: ${set.join(", ")}` : "Limits back to what the plan allows";
   }
   if (action === "store.fee") return `${d.months} ${d.months === 1 ? "month" : "months"} added, ${d.amount}, paid until ${date(new Date(String(d.until)))}. ${d.note}`;
+  if (action === "store.identity") return [d.name && `Name: ${d.oldName} to ${d.name}`, d.slug && `Web address: ${d.oldSlug} to ${d.slug}`].filter(Boolean).join(". ");
+  if (action === "store.note") return `Note: ${d.note}`;
+  if (action === "plan.saved") return `Plan ${d.plan} changed: ${d.oldPrice ? `${d.oldPrice} to ` : ""}${d.price} a month${d.offered === false ? ", not offered" : ""}`;
+  if (action === "help.answered") return "Answered a question";
+  if (action === "settings.support") return "Support contact changed";
+  if (action === "settings.notice") return d.notice ? `Notice to sellers: ${d.notice}` : "Notice to sellers taken down";
+  if (action === "user.signed_out") return `Signed out everywhere: ${d.email}`;
+  if (action === "user.two_step_off") return `Two-step login turned off for ${d.email}`;
   if (action === "domain.connected") return `Own domain connected: ${d.domain}`;
   if (action === "domain.removed") return `Own domain removed: ${d.domain}`;
   if (action === "user.password_link") return `New password link for ${d.email}`;
   if (action === "store.appearance_changed") return "Shop appearance changed";
-  if (action === "platform_admin.granted") return "Made a platform admin";
+  if (action === "platform_admin.granted") return d.email ? `Made ${d.email} a platform admin` : "Made a platform admin";
+  if (action === "platform_admin.removed") return `Took admin access from ${d.email}`;
   return action;
 }
 
+/** Kinds of entries, to look through one at a time. Each is how the action's name starts. */
+export const kinds = { shops: ["Shops", "store."], domains: ["Domains", "domain."], people: ["Users", "user.", "platform_admin."], platform: ["Plans and settings", "plan.", "settings."], help: ["Help", "help."] } as const;
+export const ofKind = (kind: keyof typeof kinds) => ({ OR: kinds[kind].slice(1).map((start) => ({ action: { startsWith: start } })) });
+
 /** Entries with the name of whoever did each one. */
-export async function listActivity(where: { storeId?: string }, take: number, cursor?: string) {
+export async function listActivity(where: Prisma.AuditLogWhereInput, take: number, cursor?: string) {
   const db = getDb();
   const rows = await db.auditLog.findMany({
     where,

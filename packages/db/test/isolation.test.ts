@@ -93,7 +93,7 @@ describe("database guard rails", () => {
       WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
         AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
       ORDER BY 1`;
-    expect(unprotected.map((r) => r.name)).toEqual(["AuditLog", "Domain", "Invite", "Membership", "PlanPayment"]);
+    expect(unprotected.map((r) => r.name)).toEqual(["AuditLog", "Domain", "HelpRequest", "Invite", "Membership", "PlanPayment"]);
   });
 
   it("does not let the app edit plans, rewrite the audit log or make platform admins", async () => {

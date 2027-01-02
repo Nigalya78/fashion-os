@@ -1,9 +1,10 @@
 import { countWaiting, feeState } from "@fashionos/core";
-import { SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
+import { HelpIcon, SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
+import { PlatformNotice } from "@/components/platform-notice";
 import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
 import { date } from "@/lib/format";
@@ -24,7 +25,10 @@ export default async function StoreLayout({ params, children }: Props) {
         <header className="border-b border-stone-200 bg-white">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3">
             <Link href="/"><Wordmark /></Link>
-            <form action={signOutAction}><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100"><SignOutIcon /> Sign out</button></form>
+            <div className="flex items-center">
+              <Link href={`/${store.slug}/help`} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100"><HelpIcon /> Help</Link>
+              <form action={signOutAction}><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100"><SignOutIcon /> Sign out</button></form>
+            </div>
           </div>
         </header>
         <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">{children}</main>
@@ -38,6 +42,9 @@ export default async function StoreLayout({ params, children }: Props) {
 
   const extras = (
     <>
+      <Link href={`/${store.slug}/help`} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+        <HelpIcon /> Help
+      </Link>
       <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
         <UserCheckIcon /> Account
       </Link>
@@ -65,6 +72,7 @@ export default async function StoreLayout({ params, children }: Props) {
       </aside>
       <main className="min-w-0 px-4 pb-24 pt-6 sm:px-8 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-5xl space-y-6">
+          <Suspense><PlatformNotice /></Suspense>
           {store.status !== "ACTIVE" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {store.status === "PAUSED" ? "This shop is paused. Shoppers cannot see it." : "This shop is read-only at the moment."}

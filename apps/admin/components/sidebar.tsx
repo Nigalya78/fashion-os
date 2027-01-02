@@ -1,25 +1,46 @@
 "use client";
 
-import { BackIcon, ArrowIcon, CashIcon, CloseIcon, HomeIcon, MenuIcon, OrderIcon, SignOutIcon, StoreIcon, UserCheckIcon } from "@fashionos/ui";
+import {
+  ArrowIcon, BackIcon, CashIcon, CategoryIcon, ClockIcon, CloseIcon, GlobeIcon, HelpIcon, HomeIcon, MenuIcon, SettingsIcon, SignOutIcon, StoreIcon, UserCheckIcon,
+} from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions";
 
 const groups = [
   { label: "Overview", items: [{ href: "/", label: "Dashboard", Icon: HomeIcon }] },
   {
-    label: "Platform",
+    label: "Sellers",
     items: [
       { href: "/shops", label: "Shops", Icon: StoreIcon },
+      { href: "/requests", label: "Help requests", Icon: HelpIcon, counted: true },
+      { href: "/domains", label: "Domains", Icon: GlobeIcon },
       { href: "/users", label: "Users", Icon: UserCheckIcon },
-      { href: "/plans", label: "Plans", Icon: CashIcon },
-      { href: "/activity", label: "Activity", Icon: OrderIcon },
     ],
   },
-];
+  {
+    label: "Money",
+    items: [
+      { href: "/payments", label: "Payments", Icon: CashIcon },
+      { href: "/plans", label: "Plans", Icon: CategoryIcon },
+    ],
+  },
+  {
+    label: "Platform",
+    items: [
+      { href: "/settings", label: "Settings", Icon: SettingsIcon },
+      { href: "/activity", label: "Activity", Icon: ClockIcon },
+    ],
+  },
+] satisfies { label: string; items: { href: string; label: string; Icon: typeof HomeIcon; counted?: boolean }[] }[];
 
-export function Sidebar({ name, email }: { name: string; email: string }) {
+function Waiting({ count, dot }: { count: Promise<number>; dot: boolean }) {
+  const open = use(count);
+  return open ? <span className={`ml-auto rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold tabular-nums text-white ${dot ? "lg:hidden" : ""}`}>{open}<span className="sr-only"> waiting</span></span> : null;
+}
+
+export function Sidebar({ name, email, requests }: { name: string; email: string; requests: Promise<number> }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -72,7 +93,7 @@ export function Sidebar({ name, email }: { name: string; email: string }) {
             <div key={group.label}>
               <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-stone-500 ${wide}`}>{group.label}</p>
               <ul className="space-y-0.5">
-                {group.items.map(({ href, label, Icon }) => {
+                {group.items.map(({ href, label, Icon, ...item }) => {
                   const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
                   return (
                     <li key={href}>
@@ -80,6 +101,7 @@ export function Sidebar({ name, email }: { name: string; email: string }) {
                         className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${centre} ${active ? "bg-brand-600 text-white" : "text-stone-400 hover:bg-white/5 hover:text-white"}`}>
                         <Icon className="h-4 w-4 shrink-0" />
                         <span className={wide}>{label}</span>
+                        {"counted" in item && <Suspense><Waiting count={requests} dot={collapsed} /></Suspense>}
                       </Link>
                     </li>
                   );

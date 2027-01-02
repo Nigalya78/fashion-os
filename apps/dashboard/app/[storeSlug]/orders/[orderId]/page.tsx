@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { answerReturnAction, setTrackingAction, updateStatusAction } from "@/app/order-actions";
 import { ActionForm } from "@/components/action-form";
 import { PrintButton } from "@/components/print-button";
-import { actionLabels, formatDate, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
+import { actionLabels, formatDate, paidQuestion, returnLabels, statusLabels, statusTones } from "@/lib/order-labels";
 import { requireShopPage } from "@/lib/shop";
 
 const steps = ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const;
@@ -15,6 +15,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
   const order = await getOrder(store.id, (await params).orderId);
   if (!order) notFound();
   const to = order.shippingAddress as Record<string, string>;
+  const upi = order.paymentMethod === "UPI";
+  const unpaid = order.status === "PENDING_PAYMENT";
   const reached = steps.findIndex((s) => s === order.status);
 
   return (
@@ -30,7 +32,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
           {NEXT_STATUSES[order.status].map((next) => (
             <ActionForm className="print:hidden" key={next} action={updateStatusAction.bind(null, store.slug, order.id, next)}
               submit={actionLabels[next as keyof typeof actionLabels]} variant={next === "CANCELLED" ? "danger" : "primary"}
-              confirm={next === "CANCELLED" ? "Cancel this order? The items go back into stock." : undefined} />
+              confirm={next === "CANCELLED" ? `Cancel this order? The items go back into stock.${order.paidAt || order.paymentRef ? ` If the customer has paid, send ${formatPaise(order.totalPaise)} back yourself.` : ""}`
+                : next === "CONFIRMED" ? paidQuestion(order.number, formatPaise(order.totalPaise)) : undefined} />
           ))}
         </>} />
 
@@ -44,6 +47,16 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
           ))}
         </ol>
       ) : <Badge tone={statusTones[order.status]}>{statusLabels[order.status]}</Badge>}
+
+      {upi && order.totalPaise > 0 && !(order.status === "CANCELLED" && !order.paymentRef && !order.paidAt) && (
+        <Card title={order.paidAt ? "Paid by UPI" : order.paymentRef ? "Customer says they have paid" : "Waiting for the customer to pay"}>
+          <p className="text-sm text-stone-600">
+            {order.paymentRef && <>Reference number <strong className="select-all break-all font-mono text-stone-900">{order.paymentRef}</strong>. </>}
+            {order.paidAt ? `You marked ${formatPaise(order.totalPaise)} as received on ${formatDate(order.paidAt)}.`
+              : unpaid ? `Look for ${formatPaise(order.totalPaise)} in your own bank or UPI app, then press Payment received. The items are kept aside until then.` : ""}
+          </p>
+        </Card>
+      )}
 
       {order.returnStatus && (
         <Card title={returnLabels[order.returnStatus]}>
@@ -80,7 +93,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
             <div className="flex justify-between"><dt className="text-stone-500">Items</dt><dd className="tabular-nums">{formatPaise(order.subtotalPaise)}</dd></div>
             {order.discountPaise > 0 && <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd className="tabular-nums">-{formatPaise(order.discountPaise)}</dd></div>}
             <div className="flex justify-between"><dt className="text-stone-500">Delivery</dt><dd className="tabular-nums">{formatPaise(order.shippingPaise)}</dd></div>
-            <div className="flex justify-between text-base font-semibold"><dt>Collect in cash</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
+            <div className="flex justify-between text-base font-semibold"><dt>{!order.totalPaise ? "Nothing to pay" : !upi ? "Collect in cash" : order.paidAt ? "Paid by UPI" : "To be paid by UPI"}</dt><dd className="tabular-nums">{formatPaise(order.totalPaise)}</dd></div>
           </dl>
         </Card>
         <Card title="Deliver to">

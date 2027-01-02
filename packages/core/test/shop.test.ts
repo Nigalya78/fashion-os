@@ -7,7 +7,7 @@ import { bannerState, homePoints, parseHome, priceSteps } from "../src/home-rule
 import { createCoupon, listCoupons, setCouponActive } from "../src/coupons";
 import { couponDiscount } from "../src/coupon-rules";
 import { listCustomers } from "../src/customers";
-import { countOrders, findOrderForShopper, listOrders, placeCodOrder, priceCart, updateOrderStatus } from "../src/orders";
+import { countOrders, findOrderForShopper, listOrders, placeOrder, priceCart, updateOrderStatus } from "../src/orders";
 import { setShopLimits, setShopPlan, setShopStatus } from "../src/platform";
 import { getLimits, monthlyPrice } from "../src/plans";
 import { updateProfile } from "../src/profile";
@@ -87,7 +87,7 @@ describe("discount codes, tracking and customers", () => {
     expect([cart.coupon, cart.discountPaise, cart.totalPaise]).toEqual(["NEW10", 20000, 180000]);
 
     const address = { name: "Asha", phone: "9876501234", address: "12 Main Road", city: "Salem", state: "Tamil Nadu", pincode: "636001" };
-    const place = () => placeCodOrder({ storeId: shop.id, lines, address, checkoutKey: randomUUID(), expectedTotalPaise: 180000, couponCode: "NEW10" });
+    const place = () => placeOrder({ storeId: shop.id, lines, address, checkoutKey: randomUUID(), expectedTotalPaise: 180000, couponCode: "NEW10" });
     const order = await place();
     expect(order.discountPaise).toBe(20000);
     await expect(place()).rejects.toThrow("used up");

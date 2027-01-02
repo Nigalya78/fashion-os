@@ -16,7 +16,7 @@ export async function listCustomers(storeId: string, { cursor, search }: { curso
     const page = rows.slice(0, CUSTOMER_PAGE_SIZE);
     const totals = await tx.order.groupBy({
       by: ["customerId"],
-      where: { customerId: { in: page.map((c) => c.id) }, status: { not: "CANCELLED" } },
+      where: { customerId: { in: page.map((c) => c.id) }, status: { notIn: ["CANCELLED", "PENDING_PAYMENT"] } },
       _count: true,
       _sum: { totalPaise: true },
     });

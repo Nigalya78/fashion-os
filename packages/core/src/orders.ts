@@ -1,7 +1,7 @@
-import { getDb, withStore, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
+import { getDb, withStore, type Order, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, quoteDelivery, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine, type Rate } from "./checkout-rules";
+import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine, type Rate } from "./checkout-rules";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
@@ -94,14 +94,16 @@ interface PlaceOrder {
   couponCode?: string;
   /** The signed-in shopper, if any. */
   accountId?: string;
+  /** COD or UPI, out of what the shop offers. */
+  payment?: string;
 }
 
 async function lockOrders(tx: Tx, storeId: string) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"orders:" + storeId}))::text`;
 }
 
-/** Cash on delivery: stock is taken and the order confirmed in one transaction. */
-export async function placeCodOrder({ storeId, lines, address, checkoutKey, expectedTotalPaise, couponCode, accountId }: PlaceOrder) {
+/** Stock is taken and the order recorded in one transaction. A UPI order then waits until the seller has the money. */
+export async function placeOrder({ storeId, lines, address, checkoutKey, expectedTotalPaise, couponCode, accountId, payment = "COD" }: PlaceOrder) {
   const parsed = addressSchema.safeParse(address);
   if (!parsed.success) throw new OrderError(parsed.error.issues[0]?.message ?? "Check your details", undefined, fieldErrors(parsed.error));
   const { name, phone } = parsed.data;
@@ -121,7 +123,9 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
     await lockOrders(tx, storeId);
     const existing = await tx.order.findFirst({ where: { checkoutKey } });
     if (existing) return existing;
-    // After the line above: an order already placed stands, even if the shop has since stopped delivering there.
+    // After the line above: an order already placed stands, even if the shop has since changed what it offers.
+    const paymentMethod = paymentChoices(store.payment).find((choice) => choice === payment);
+    if (!paymentMethod) throw new OrderError("This shop has changed how it takes payment. Choose again.");
     const rate = rateFor(parseShipping(store.shipping), parsed.data.pincode);
     if (!rate) {
       const message = "This shop does not deliver to that pincode";
@@ -175,8 +179,8 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
         customerId: customer.id,
         accountId,
         checkoutKey,
-        status: "CONFIRMED",
-        paymentMethod: "COD",
+        status: paymentMethod === "COD" || !totalPaise ? "CONFIRMED" : "PENDING_PAYMENT",
+        paymentMethod,
         subtotalPaise,
         shippingPaise,
         discountPaise,
@@ -254,7 +258,7 @@ export function getOrder(storeId: string, id: string) {
 }
 
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  PENDING_PAYMENT: ["CANCELLED"],
+  PENDING_PAYMENT: ["CONFIRMED", "CANCELLED"], // confirmed here means the seller has the money
   CONFIRMED: ["PACKED", "CANCELLED"],
   PACKED: ["SHIPPED", "CANCELLED"],
   SHIPPED: ["DELIVERED", "CANCELLED"], // cancelled here means refused or returned
@@ -263,9 +267,9 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Cancelling puts the stock back, exactly once. Call inside the shop's order lock. */
-async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
+async function moveOrder(tx: Tx, orderId: string, status: OrderStatus, allowed: (from: OrderStatus, order: Order) => boolean, extra: Prisma.OrderUpdateManyMutationInput = {}) {
   const order = await tx.order.findFirst({ where: { id: orderId }, include: { items: { orderBy: { variantId: "asc" } } } });
-  if (!order || !allowed(order.status)) throw new OrderError("That order has already changed. Reload the page.");
+  if (!order || !allowed(order.status, order)) throw new OrderError("That order has already changed. Reload the page.");
   const { count } = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { ...extra, status } });
   if (!count) throw new OrderError("That order has already changed. Reload the page.");
   if (status !== "CANCELLED") return;
@@ -287,7 +291,8 @@ async function changeOrder(userId: string, storeSlug: string, orderId: string, c
 }
 
 export function updateOrderStatus(userId: string, storeSlug: string, orderId: string, status: OrderStatus) {
-  return changeOrder(userId, storeSlug, orderId, (tx) => moveOrder(tx, orderId, status, (from) => NEXT_STATUSES[from].includes(status)));
+  return changeOrder(userId, storeSlug, orderId, (tx) =>
+    moveOrder(tx, orderId, status, (from) => NEXT_STATUSES[from].includes(status), status === "CONFIRMED" ? { paidAt: new Date() } : {}));
 }
 
 /** The courier and its number, shown to the shopper. Blank clears it. */
@@ -303,11 +308,28 @@ export function setTracking(userId: string, storeSlug: string, orderId: string, 
 
 // ---------- what a shopper can do to their own order ----------
 
-/** Only before it is packed. The caller has checked that the order is theirs. */
+/** Only before it is packed, and only while no money has been sent: after that the shop has to return it. */
+export const canCancelOwn = (order: { status: string; paymentMethod: string; paymentRef: string; totalPaise: number }) =>
+  (order.status === "CONFIRMED" && (order.paymentMethod === "COD" || !order.totalPaise)) || (order.status === "PENDING_PAYMENT" && !order.paymentRef);
+
+/** The caller has checked that the order is theirs. */
 export async function cancelOwnOrder(storeId: string, orderId: string) {
   await withStore(storeId, async (tx) => {
     await lockOrders(tx, storeId);
-    await moveOrder(tx, orderId, "CANCELLED", (from) => from === "CONFIRMED");
+    await moveOrder(tx, orderId, "CANCELLED", (_, order) => canCancelOwn(order));
+  });
+}
+
+/** The shopper says they have paid. The seller still checks their own account before packing. */
+export async function givePaymentRef(storeId: string, orderId: string, given: string) {
+  const paymentRef = given.replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{8,35}$/.test(paymentRef)) throw new OrderError("Enter the UPI reference number from your payment app, usually 12 digits", "paymentRef");
+  await withStore(storeId, async (tx) => {
+    await lockOrders(tx, storeId);
+    const used = await tx.order.findFirst({ where: { paymentRef, id: { not: orderId } }, select: { id: true } });
+    if (used) throw new OrderError("That number was given for another order. Check it and try again.", "paymentRef");
+    const { count } = await tx.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT" }, data: { paymentRef } });
+    if (!count) throw new OrderError("This order is not waiting for payment. Reload the page.");
   });
 }
 
@@ -331,14 +353,14 @@ export function answerReturn(userId: string, storeSlug: string, orderId: string,
   });
 }
 
-/** Ids of what sold most in the last 90 days and can be bought now, most first. Cancelled orders do not count. */
+/** Ids of what sold most in the last 90 days and can be bought now, most first. Cancelled and unpaid orders do not count. */
 export async function bestsellerIds(storeId: string, take = 12): Promise<string[]> {
   const since = new Date(Date.now() - 90 * 86_400_000);
   const rows = await withStore(storeId, (tx) => tx.$queryRaw<{ id: string }[]>`
     SELECT i."productId" AS id FROM "Order" o
       JOIN "OrderItem" i ON i."storeId" = o."storeId" AND i."orderId" = o.id
       JOIN "Product" p ON p."storeId" = i."storeId" AND p.id = i."productId"
-    WHERE o."storeId" = ${storeId} AND o.status <> 'CANCELLED' AND o."createdAt" >= ${since} AND p.status = 'ACTIVE'
+    WHERE o."storeId" = ${storeId} AND o.status NOT IN ('CANCELLED', 'PENDING_PAYMENT') AND o."createdAt" >= ${since} AND p.status = 'ACTIVE'
       AND EXISTS (SELECT 1 FROM "Variant" v WHERE v."storeId" = p."storeId" AND v."productId" = p.id AND v."isActive" AND v.stock > 0)
     GROUP BY i."productId" ORDER BY SUM(i.quantity) DESC, i."productId" LIMIT ${take}`);
   return rows.map((r) => r.id);
@@ -398,4 +420,20 @@ export async function setShipping(userId: string, storeSlug: string, input: Deli
   if (!elsewhere && !places.length) throw new OrderError("Add a place you deliver to, or deliver everywhere");
   const shipping = { ...readRate(elsewhere ? input : {}, places.length ? "Everywhere else" : ""), elsewhere, places };
   await getDb().store.update({ where: { id: membership.storeId }, data: { shipping } });
+}
+
+// ---------- payment ----------
+
+export interface PaymentInput { cod?: boolean; upiId?: string; upiName?: string }
+
+/** Only the owner: this decides where shoppers send their money. */
+export async function setPayment(userId: string, storeSlug: string, input: PaymentInput) {
+  const membership = await findMembership(userId, storeSlug);
+  if (!membership || membership.role !== "OWNER" || membership.store.status !== "ACTIVE") throw new OrderError("Only the owner can change this");
+  const [upiId, upiName] = [input.upiId, input.upiName].map((v) => String(v ?? "").trim()) as [string, string];
+  if (upiId && !upiPattern.test(upiId)) throw new OrderError("That is not a UPI ID. It looks like name@bank.", "upiId");
+  if (upiName.length > 60) throw new OrderError("Use at most 60 characters", "upiName");
+  const cod = input.cod === true;
+  if (!cod && !upiId) throw new OrderError("Turn on cash on delivery or add a UPI ID, so people can order", "upiId");
+  await getDb().store.update({ where: { id: membership.storeId }, data: { payment: { cod, upiId, upiName } } });
 }

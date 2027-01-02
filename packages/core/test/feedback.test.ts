@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { deliveryDays, parseShipping, quoteDelivery, rateFor } from "../src/checkout-rules";
 import { addReview, countWaiting, listMessages, listRatings, listReviews, productReviews, reviewableProducts, sendMessage, setMessageDone, setReviewStatus } from "../src/feedback";
-import { placeCodOrder, setShipping, updateOrderStatus } from "../src/orders";
+import { placeOrder, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
 
 const admin = createClient(process.env.TEST_ADMIN_URL!);
@@ -14,7 +14,7 @@ let other: Shop;
 let productId: string;
 let variantId: string;
 const address = { name: "Meena Rajan", phone: "9876511111", address: "12 Main Road", city: "Madurai", state: "Tamil Nadu", pincode: "625001" };
-const order = (pincode = "625001", checkoutKey: string = randomUUID(), name = address.name) => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, name, pincode }, checkoutKey, expectedTotalPaise: 50000 });
+const order = (pincode = "625001", checkoutKey: string = randomUUID(), name = address.name) => placeOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, name, pincode }, checkoutKey, expectedTotalPaise: 50000 });
 
 beforeAll(async () => {
   for (const id of [slug, `${slug}-b`]) {
@@ -113,7 +113,7 @@ describe("delivery by place", () => {
     expect(["625001", "625501", "641001", "110001"].map((p) => rateFor(shipping, p)!.flatPaise)).toEqual([0, 9000, 6000, 12000]);
     expect(quoteDelivery(shipping, "", 50000)).toMatchObject({ paise: null, refused: false });
     expect(quoteDelivery(shipping, "641001", 200000).paise).toBe(0);
-    const buy = (pincode: string, total: number) => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, pincode }, checkoutKey: randomUUID(), expectedTotalPaise: total });
+    const buy = (pincode: string, total: number) => placeOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, pincode }, checkoutKey: randomUUID(), expectedTotalPaise: total });
     expect(await buy("625001", 50000)).toMatchObject({ shippingPaise: 0 });
     await expect(buy("110001", 50000)).rejects.toThrow("Prices have changed");
     expect(await buy("110001", 62000)).toMatchObject({ shippingPaise: 12000 });

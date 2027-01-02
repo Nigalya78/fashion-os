@@ -1,4 +1,4 @@
-import { bannerState, homeSections, homeWords, listCategories, MAX_BANNERS, mediaUrl, parseHome, standardPoints, type HomeWord } from "@fashionos/core";
+import { bannerState, homeSections, homeWords, listCategories, MAX_BANNERS, mediaUrl, parseHome, paymentWords, standardPoints, type HomeWord } from "@fashionos/core";
 import { Badge, Card, Field, PageHeader } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { saveHomeAction } from "@/app/shop-actions";
@@ -82,7 +82,7 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
         </Card>
         <Card title="Four points below it" description="Leave a point empty to keep the standard one. You can hide all four above.">
           <div className="space-y-4">
-            {standardPoints("Your delivery charge").map((point, i) => (
+            {standardPoints("Your delivery charge", paymentWords(store.payment)).map((point, i) => (
               <div key={i} className="grid gap-3 sm:grid-cols-2">
                 {word(`point${i + 1}Title` as HomeWord, `Point ${i + 1}`, point.title)}
                 {word(`point${i + 1}Text` as HomeWord, "Details", point.text)}

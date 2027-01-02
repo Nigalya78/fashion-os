@@ -64,7 +64,7 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
       title={isSignUp ? "Create your account" : "Welcome back"}
       subtitle={isSignUp ? "Set up your boutique's online shop." : "Sign in to manage your shop."}
       headline="Your boutique, open online."
-      points={["Your own shop address", "Products with sizes, colours and stock", "Cash on delivery orders in one place"]}
+      points={["Your own shop address", "Products with sizes, colours and stock", "Orders and payments in one place"]}
     >
       {needsCode ? <TwoStep verify={verify} /> : <form onSubmit={submit} method="post" className="space-y-4">
         {isSignUp && <Field label="Your name" name="name" required minLength={2} maxLength={80} autoComplete="name" />}

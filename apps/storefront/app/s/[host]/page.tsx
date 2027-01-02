@@ -1,4 +1,4 @@
-import { bannerState, homePoints, mediaUrl, parseHome, parseProfile, percentOff, priceSteps, whatsappUrl } from "@fashionos/core";
+import { bannerState, homePoints, mediaUrl, paymentWords, parseHome, parseProfile, percentOff, priceSteps, whatsappUrl } from "@fashionos/core";
 import { parseTheme } from "@fashionos/themes";
 import { ArrowIcon } from "@fashionos/ui";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export default async function ShopHome({ params }: Props) {
   const to = dearest.products[0]?.variants[0]?.pricePaise;
   const steps = show.prices && from !== undefined && to !== undefined ? priceSteps(from, to) : [];
 
-  const assurances = <Assurances template={template} points={homePoints(words, deliveryLine(store.shipping))} />;
+  const assurances = <Assurances template={template} points={homePoints(words, deliveryLine(store.shipping), paymentWords(store.payment))} />;
 
   return (
     <div className="-mt-8 sm:-mt-12">

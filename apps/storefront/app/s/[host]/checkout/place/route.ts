@@ -1,4 +1,4 @@
-import { addressSchema, OrderError, parseCart, placeCodOrder, rateLimiter, saveShopperAddress } from "@fashionos/core";
+import { addressSchema, OrderError, parseCart, placeOrder, rateLimiter, saveShopperAddress } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cookieOptions } from "@/lib/cart";
 import { clientIp, isSameOrigin, readForm, storeForRequest } from "@/lib/request";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!form) return fail("Bad request", 400);
   const shopper = await getShopper(store.id);
   try {
-    const order = await placeCodOrder({
+    const order = await placeOrder({
       storeId: store.id,
       // What the checkout page listed, so nothing is added or left out without the shopper seeing it.
       lines: parseCart(String(form.get("items") ?? "")),
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       expectedTotalPaise: Number(form.get("expectedTotal")),
       couponCode: String(form.get("coupon") ?? ""),
       accountId: shopper?.id,
+      payment: String(form.get("payment") ?? "COD"),
     });
     const jar = await cookies();
     jar.delete("cart");

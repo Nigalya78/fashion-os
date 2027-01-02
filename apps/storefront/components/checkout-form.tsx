@@ -1,6 +1,6 @@
 "use client";
 
-import { deliveryDays, quoteDelivery, type Shipping } from "@fashionos/core/checkout-rules";
+import { deliveryDays, quoteDelivery, type PaymentChoice, type Shipping } from "@fashionos/core/checkout-rules";
 import { formatPaise } from "@fashionos/core/money";
 import { addressSchema, fieldErrors } from "@fashionos/core/validation";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,11 @@ export function CheckoutTotals() {
   );
 }
 
+const payWords: Record<PaymentChoice, { title: string; text: string }> = {
+  COD: { title: "Cash on delivery", text: "Pay in cash when your order arrives." },
+  UPI: { title: "Pay by UPI", text: "Any UPI app. The shop's UPI ID is shown after you order, and it packs your order once the payment arrives." },
+};
+
 const noDelivery = "This shop does not deliver to that pincode";
 
 function Input({ label, name, errors, wide, ...props }:
@@ -49,8 +54,8 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, items, coupon, saved, signedIn }: {
-  checkoutKey: string; items: string; coupon: string; saved: Record<string, string>; signedIn: boolean;
+export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, signedIn }: {
+  checkoutKey: string; items: string; coupon: string; payments: PaymentChoice[]; saved: Record<string, string>; signedIn: boolean;
 }) {
   const router = useRouter();
   const { pincode, setPincode, quote, totalPaise } = useDelivery();
@@ -58,6 +63,9 @@ export function CheckoutForm({ checkoutKey, items, coupon, saved, signedIn }: {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [chosen, setChosen] = useState(payments[0]!);
+  // The shop can change what it takes while this page is open.
+  const payment = payments.includes(chosen) ? chosen : payments[0]!;
   // Kept across refreshes: if the reply is lost, trying again must not order twice.
   const [key] = useState(checkoutKey);
   useEffect(() => setReady(true), []);
@@ -118,9 +126,18 @@ export function CheckoutForm({ checkoutKey, items, coupon, saved, signedIn }: {
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-[var(--shop-primary)]" />
         {signedIn ? "Save this address to my account" : "Remember my details on this device for next time"}
       </label>
+      <fieldset className="mt-2 grid min-w-0 gap-2 sm:col-span-2">
+        <legend className="mb-2 font-semibold">Payment</legend>
+        {payments.map((method) => (
+          <label key={method} className={`flex gap-3 rounded-lg border p-3 text-sm ${payment === method ? "border-[var(--shop-primary)] bg-[var(--shop-primary)]/5" : "border-stone-300"}`}>
+            <input type="radio" name="payment" value={method} checked={payment === method} onChange={() => setChosen(method)} className="mt-0.5 h-4 w-4 flex-none accent-[var(--shop-primary)]" />
+            <span><span className="block font-semibold">{payWords[method].title}</span><span className="block text-stone-600">{payWords[method].text}</span></span>
+          </label>
+        ))}
+      </fieldset>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="shop-button w-full sm:col-span-2">
-        {busy ? "Placing order…" : quote.paise === null ? "Place order" : `Place order, pay ${formatPaise(totalPaise)} on delivery`}
+        {busy ? "Placing order…" : quote.paise === null ? "Place order" : `Place order, pay ${formatPaise(totalPaise)} ${payment === "UPI" ? "by UPI" : "on delivery"}`}
       </button>
     </form>
   );

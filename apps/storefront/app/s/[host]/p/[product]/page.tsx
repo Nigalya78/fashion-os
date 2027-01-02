@@ -1,4 +1,4 @@
-import { formatPaise, listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
+import { formatPaise, listProductsByIds, MAX_QUANTITY, mediaUrl, parseProfile, parseShipping, paymentWords, productReviews, whatsappUrl, type SizeRow } from "@fashionos/core";
 import { CashIcon, CloseIcon, DeliveryIcon, SizeIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -125,7 +125,7 @@ export default async function ProductPage({ params }: Props) {
 
           <ul className="mt-6 space-y-2 rounded-xl bg-[var(--shop-primary)]/5 p-4 text-sm">
             <li className="flex items-center gap-3"><DeliveryIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {deliveryLine(store.shipping)}</li>
-            <li className="flex items-center gap-3"><CashIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> Cash on delivery</li>
+            <li className="flex items-center gap-3"><CashIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {paymentWords(store.payment).title}</li>
             {profile.returns && <li className="flex items-center gap-3"><SizeIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> <Link href="/policies/returns" className="inline-block py-0.5 underline">Returns and exchange</Link></li>}
           </ul>
           <div className="mt-4"><ShareButtons title={product.title} /></div>

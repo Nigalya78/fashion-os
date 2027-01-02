@@ -1,6 +1,17 @@
 @import "tailwindcss";
 @source "../../../packages/ui/src";
 
+/* FashionOS's own colours, for its website at the root address. Shops use their theme instead. */
+@theme {
+  --color-brand-50: #fdf4f7;
+  --color-brand-100: #fbe8ef;
+  --color-brand-200: #f6cfdd;
+  --color-brand-600: #8f2a55;
+  --color-brand-700: #742044;
+  --color-brand-900: #3f0f26;
+  --font-display: var(--font-display-face), Georgia, "Noto Serif Tamil", serif;
+}
+
 /* Shop pieces. Colours and corner radius come from the owner's theme. */
 @layer components {
   :root { --shop-button-radius: 0.75rem; }

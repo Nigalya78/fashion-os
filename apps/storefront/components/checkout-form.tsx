@@ -99,7 +99,11 @@ export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, sign
     const body = await response?.json().catch(() => null);
     if (response?.ok) return window.location.assign(body?.kept ? "/order/placed?kept=1" : "/order/placed");
     setBusy(false);
-    if (body?.fields) return showErrors(form, body.fields);
+    if (body?.fields) {
+      // The shop may have changed where it delivers since this page was opened.
+      router.refresh();
+      return showErrors(form, body.fields);
+    }
     setError(body?.error ?? "Could not place the order. Check your connection and try again.");
     // Without a whole answer we may be offline, where a refresh would reload the page and lose the address.
     if (body) router.refresh(); // show current prices and stock

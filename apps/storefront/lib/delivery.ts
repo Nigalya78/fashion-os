@@ -11,7 +11,9 @@ export function deliveryLine(value: unknown) {
     return freeAbovePaise !== null ? `Free delivery on orders of ${formatPaise(freeAbovePaise)} or more` : `Delivery ${formatPaise(flatPaise)} per order`;
   }
   // The charge depends on where: say the best of it, and never more than is true.
-  const free = shipping.places.filter((p) => !p.flatPaise).map((p) => p.name);
+  // A place counts as free only if part of it has no dearer place inside.
+  const paid = shipping.places.filter((p) => p.flatPaise).flatMap((p) => p.areas);
+  const free = shipping.places.filter((p) => !p.flatPaise && p.areas.some((area) => !paid.some((inner) => inner.startsWith(area)))).map((p) => p.name);
   if (free.length) return `Free delivery in ${free.length > 2 ? `${free.slice(0, 2).join(", ")} and more places` : free.join(" and ")}`;
   const least = Math.min(...rates.map((r) => r.flatPaise));
   return least ? `Delivery from ${formatPaise(least)}` : "Delivery charge depends on your pincode";

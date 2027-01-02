@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
-import { deliversTo, deliveryDays, parseShipping } from "../src/checkout-rules";
+import { deliveryDays, parseShipping, quoteDelivery, rateFor } from "../src/checkout-rules";
 import { addReview, countWaiting, listMessages, listRatings, listReviews, productReviews, reviewableProducts, sendMessage, setMessageDone, setReviewStatus } from "../src/feedback";
 import { placeCodOrder, setShipping, updateOrderStatus } from "../src/orders";
 import { createStore } from "../src/stores";
@@ -80,28 +80,55 @@ describe("messages", () => {
   });
 });
 
-describe("delivery areas", () => {
-  it("are read from the shop's settings and enforced at checkout", async () => {
-    expect(deliversTo(parseShipping({}), "110001")).toBe(true);
+describe("delivery by place", () => {
+  const save = (input: Parameters<typeof setShipping>[2]) => setShipping(slug, slug, input);
+  const saved = async () => parseShipping((await admin.store.findUniqueOrThrow({ where: { slug } })).shipping);
+
+  it("says how long it takes, and still reads what was saved before places", () => {
+    expect(rateFor(parseShipping({}), "110001")).toMatchObject({ flatPaise: 0 });
     expect(deliveryDays(parseShipping({}))).toBe("");
     expect(deliveryDays(parseShipping({ minDays: 3, maxDays: 5 }))).toBe("3 to 5 working days");
     expect(deliveryDays(parseShipping({ maxDays: 1 }))).toBe("1 working day");
-    await expect(setShipping(slug, slug, "0", "", { areas: "625, abc" })).rejects.toThrow("not a pincode");
-    await expect(setShipping(slug, slug, "0", "", { minDays: "5", maxDays: "2" })).rejects.toThrow("less than");
-    await expect(setShipping(slug, slug, "0", "", { minDays: "0" })).rejects.toThrow("1 to 60");
-    await setShipping(slug, slug, "0", "", { minDays: "2", maxDays: "4", areas: "625 626001, 625" });
-    const store = await admin.store.findUniqueOrThrow({ where: { slug } });
-    expect(parseShipping(store.shipping)).toMatchObject({ minDays: 2, maxDays: 4, areas: ["625", "626001"] });
+    const old = parseShipping({ flatPaise: 5000, areas: ["625"] });
+    expect([rateFor(old, "625001")?.flatPaise, rateFor(old, "110001")]).toEqual([5000, null]);
+  });
+
+  it("refuses what cannot be right", async () => {
+    await expect(save({ places: [{ name: "Near", areas: "625, abc" }] })).rejects.toThrow('Near: "abc" is not a pincode');
+    await expect(save({ places: [{ name: "", areas: "625" }] })).rejects.toThrow("name");
+    await expect(save({ places: [{ name: "Near", areas: " " }] })).rejects.toThrow("add its pincodes");
+    await expect(save({ places: [{ name: "A", areas: "625" }, { name: "B", areas: "626 625" }] })).rejects.toThrow("both A and B");
+    await expect(save({ places: [{ name: "A", areas: "625", flat: "-4" }] })).rejects.toThrow("A: ");
+    await expect(save({ elsewhere: false, places: [] })).rejects.toThrow("Add a place");
+    await expect(save({ minDays: "5", maxDays: "2" })).rejects.toThrow("less than");
+    await expect(save({ minDays: "0" })).rejects.toThrow("1 to 60");
+  });
+
+  it("charges by the closest place, at checkout too", async () => {
+    await save({ flat: "120", places: [
+      { name: "Tamil Nadu", areas: "60, 61, 62, 63, 64", flat: "60", freeAbove: "2000", minDays: "2", maxDays: "4" },
+      { name: "Madurai", areas: "625 625", flat: "0" }, { name: "Hills", areas: "625501", flat: "90" },
+    ] });
+    const shipping = await saved();
+    expect(["625001", "625501", "641001", "110001"].map((p) => rateFor(shipping, p)!.flatPaise)).toEqual([0, 9000, 6000, 12000]);
+    expect(quoteDelivery(shipping, "", 50000)).toMatchObject({ paise: null, refused: false });
+    expect(quoteDelivery(shipping, "641001", 200000).paise).toBe(0);
+    const buy = (pincode: string, total: number) => placeCodOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, pincode }, checkoutKey: randomUUID(), expectedTotalPaise: total });
+    expect(await buy("625001", 50000)).toMatchObject({ shippingPaise: 0 });
+    await expect(buy("110001", 50000)).rejects.toThrow("Prices have changed");
+    expect(await buy("110001", 62000)).toMatchObject({ shippingPaise: 12000 });
+  });
+
+  it("is refused outside the shop's places, but a placed order stands", async () => {
+    await save({ elsewhere: false, places: [{ name: "Near", areas: "625 626001", flat: "0" }] });
+    expect(quoteDelivery(await saved(), "", 50000).paise).toBe(0);
     await expect(order("110001")).rejects.toMatchObject({ fields: { pincode: expect.stringContaining("does not deliver") } });
-    await order("625020");
-    await order("626001");
     // A retry after a lost answer gets its order back, even if the area has been dropped since.
     const key = randomUUID();
     const placed = await order("626001", key);
-    await setShipping(slug, slug, "0", "", { areas: "625" });
+    await save({ elsewhere: false, places: [{ name: "Near", areas: "625", flat: "0" }] });
     expect((await order("626001", key)).id).toBe(placed.id);
     await expect(order("626001")).rejects.toThrow("does not deliver");
-    await setShipping(slug, slug, "0", "");
-    await order("110001");
+    await save({});
   });
 });

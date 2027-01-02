@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Garment } from "@/components/garment";
 import { Photo } from "@/components/photo";
 import { TidyCart } from "@/components/tidy-cart";
+import { PincodeCheck } from "@/components/pincode-check";
 import { Totals } from "@/components/totals";
 import { readCart } from "@/lib/cart";
-import { readCoupon } from "@/lib/shopper";
+import { readCoupon, readPincode } from "@/lib/shopper";
 import { getStore } from "@/lib/store";
 
 // Fixed messages: the address bar only chooses one.
@@ -27,7 +28,8 @@ export default async function CartPage({ params, searchParams }: Props) {
   const store = await getStore((await params).host);
   const code = await readCoupon();
   const lines = await readCart();
-  const cart = await priceCart(store.id, store.shipping, lines, code);
+  const pincode = await readPincode(store.id);
+  const cart = await priceCart(store.id, store.shipping, lines, code, pincode);
   const gone = lines.filter((l) => !cart.items.some((i) => i.variantId === l.variantId)).map((l) => l.variantId);
   const tidy = gone.length > 0 && <TidyCart gone={gone} />;
   const key = (await searchParams).notice ?? "";
@@ -47,8 +49,8 @@ export default async function CartPage({ params, searchParams }: Props) {
       </div>
     );
   }
-  const free = parseShipping(store.shipping).freeAbovePaise;
-  const short = free !== null && cart.shippingPaise > 0 ? free - cart.subtotalPaise : 0;
+  const shipping = parseShipping(store.shipping);
+  const short = cart.shortPaise;
   const step = "flex h-9 w-9 items-center justify-center text-lg disabled:opacity-30";
 
   return (
@@ -119,7 +121,9 @@ export default async function CartPage({ params, searchParams }: Props) {
               {cart.couponError && <p role="alert" className="mt-1.5 text-sm text-red-700">{cart.couponError}</p>}
             </form>
           )}
-          <Totals {...cart} />
+          <Totals {...cart} unknown={cart.refused ? "Not available" : undefined} />
+          {cart.refused && <p role="alert" className="mt-3 text-sm text-red-700">This shop does not deliver to {pincode} yet.</p>}
+          {shipping.places.length > 0 && <PincodeCheck shipping={shipping} pincode={pincode} inCart />}
           {cart.canCheckout
             ? <Link href="/checkout" className="shop-button mt-6 w-full">Checkout</Link>
             : <p className="mt-4 text-sm text-red-700">Fix the items marked above to check out.</p>}

@@ -9,7 +9,7 @@ import { postInTurn } from "@/lib/queue";
 import { Garment } from "./garment";
 
 interface Item { id: string; title: string; href: string; choice: string; quantity: number; total: string; photo: string; stock: number; available: boolean }
-interface Cart { gone: string[]; items: Item[]; subtotal: string; discount: string; delivery: string; total: string; short: string; canCheckout: boolean }
+interface Cart { gone: string[]; items: Item[]; subtotal: string; discount: string; delivery: string; settled: boolean; total: string; short: string; canCheckout: boolean }
 
 /** Opens the panel from anywhere, for example after adding something. */
 export const openCart = () => window.dispatchEvent(new Event("opencart"));
@@ -129,7 +129,7 @@ export function CartDrawer({ count, className }: { count: number; className: str
               <dl className="space-y-1 text-sm tabular-nums">
                 {cart.discount && <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd>-{cart.discount}</dd></div>}
                 <div className="flex justify-between text-stone-500"><dt>Delivery</dt><dd>{cart.delivery}</dd></div>
-                <div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd>{cart.total}</dd></div>
+                <div className="flex justify-between text-lg font-semibold"><dt>{cart.settled ? "Total" : "Total before delivery"}</dt><dd>{cart.total}</dd></div>
               </dl>
               {cart.canCheckout ? <Link href="/checkout" className="shop-button mt-4 w-full">Checkout</Link> : <p className="mt-3 text-sm text-red-700">Change the items marked above to check out.</p>}
               <Link href="/cart" className="mt-2 block py-2 text-center text-sm font-semibold underline underline-offset-4">View cart and add a discount code</Link>

@@ -1,10 +1,40 @@
 "use client";
 
+import { deliveryDays, quoteDelivery, type Shipping } from "@fashionos/core/checkout-rules";
+import { formatPaise } from "@fashionos/core/money";
 import { addressSchema, fieldErrors } from "@fashionos/core/validation";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { Totals } from "./totals";
 
 type Errors = Record<string, string>;
+
+interface Delivery { pincode: string; setPincode: (value: string) => void; quote: ReturnType<typeof quoteDelivery>; subtotalPaise: number; discountPaise: number; totalPaise: number }
+const DeliveryContext = createContext<Delivery | null>(null);
+const useDelivery = () => useContext(DeliveryContext)!;
+
+/** Shares the pincode being typed between the form and the summary, so the charge is right before ordering. The server works it out again. */
+export function CheckoutDelivery({ shipping, subtotalPaise, discountPaise, pincode: first = "", children }: {
+  shipping: Shipping; subtotalPaise: number; discountPaise: number; pincode?: string; children: ReactNode;
+}) {
+  const [pincode, setPincode] = useState(first);
+  const quote = quoteDelivery(shipping, pincode.trim(), subtotalPaise);
+  const totalPaise = subtotalPaise - discountPaise + (quote.paise ?? 0);
+  return <DeliveryContext value={{ pincode, setPincode, quote, subtotalPaise, discountPaise, totalPaise }}>{children}</DeliveryContext>;
+}
+
+export function CheckoutTotals() {
+  const { quote, subtotalPaise, discountPaise, totalPaise } = useDelivery();
+  const days = quote.rate && deliveryDays(quote.rate);
+  return (
+    <div aria-live="polite">
+      <Totals subtotalPaise={subtotalPaise} discountPaise={discountPaise} shippingPaise={quote.paise} totalPaise={totalPaise} unknown={quote.refused ? "Not available" : "Enter your pincode"} />
+      {days && <p className="mt-3 text-sm">Arrives in {days}</p>}
+    </div>
+  );
+}
+
+const noDelivery = "This shop does not deliver to that pincode";
 
 function Input({ label, name, errors, wide, ...props }:
   React.ComponentProps<"input"> & { label: string; name: string; errors: Errors; wide?: boolean }) {
@@ -19,10 +49,11 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved, signedIn }: {
-  checkoutKey: string; items: string; total: number; label: string; coupon: string; saved: Record<string, string>; signedIn: boolean;
+export function CheckoutForm({ checkoutKey, items, coupon, saved, signedIn }: {
+  checkoutKey: string; items: string; coupon: string; saved: Record<string, string>; signedIn: boolean;
 }) {
   const router = useRouter();
+  const { pincode, setPincode, quote, totalPaise } = useDelivery();
   const [error, setError] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -51,6 +82,7 @@ export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved, 
     // The same rules the server applies, so most mistakes never leave the phone.
     const checked = addressSchema.safeParse(Object.fromEntries(data));
     if (!checked.success) return showErrors(form, fieldErrors(checked.error));
+    if (quote.refused) return showErrors(form, { pincode: noDelivery });
 
     setErrors({});
     setBusy(true);
@@ -70,21 +102,21 @@ export function CheckoutForm({ checkoutKey, items, total, label, coupon, saved, 
     <form method="post" action="/checkout/place" onSubmit={submit} onChange={change} noValidate className="grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="checkoutKey" value={key} />
       <input type="hidden" name="items" value={items} />
-      <input type="hidden" name="expectedTotal" value={total} />
+      <input type="hidden" name="expectedTotal" value={totalPaise} />
       <input type="hidden" name="coupon" value={coupon} />
       <Input errors={errors} label="Full name" name="name" defaultValue={saved.name} autoComplete="name" maxLength={80} />
       <Input errors={errors} label="Mobile number" name="phone" defaultValue={saved.phone} type="tel" inputMode="numeric" autoComplete="tel" maxLength={16} />
       <Input errors={errors} wide label="House, street and area" name="address" defaultValue={saved.address} autoComplete="street-address" maxLength={300} />
       <Input errors={errors} label="City or town" name="city" defaultValue={saved.city} autoComplete="address-level2" maxLength={80} />
       <Input errors={errors} label="State" name="state" autoComplete="address-level1" defaultValue={saved.state ?? "Tamil Nadu"} maxLength={60} />
-      <Input errors={errors} label="Pincode" name="pincode" defaultValue={saved.pincode} inputMode="numeric" autoComplete="postal-code" maxLength={6} />
+      <Input errors={quote.refused ? { pincode: noDelivery, ...errors } : errors} label="Pincode" name="pincode" value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" autoComplete="postal-code" maxLength={6} />
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-[var(--shop-primary)]" />
         {signedIn ? "Save this address to my account" : "Remember my details on this device for next time"}
       </label>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="shop-button w-full sm:col-span-2">
-        {busy ? "Placing order…" : `Place order, pay ${label} on delivery`}
+        {busy ? "Placing order…" : quote.paise === null ? "Place order" : `Place order, pay ${formatPaise(totalPaise)} on delivery`}
       </button>
     </form>
   );

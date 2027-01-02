@@ -87,8 +87,7 @@ export async function deleteImage(key: string): Promise<boolean> {
   const remote = r2();
   const gone = await Promise.all([key, key.replace(/\.webp$/, "-s.webp")].map(async (each) => {
     try {
-      // Tried twice, so a moment's trouble does not leave a file taking up space.
-      if (remote) await remote("DELETE", each).catch(() => remote("DELETE", each));
+      if (remote) await remote("DELETE", each);
       else await rm(localPath(each), { force: true });
       return true;
     } catch (error) {

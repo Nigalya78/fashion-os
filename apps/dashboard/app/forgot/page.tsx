@@ -1,6 +1,7 @@
-import { whatsappUrl } from "@fashionos/core";
+import { emailReady, whatsappUrl } from "@fashionos/core";
 import { AuthShell, buttonClasses } from "@fashionos/ui";
 import Link from "next/link";
+import { ForgotForm } from "@/components/forgot-form";
 
 // Read on each visit, so it can be changed without building again.
 export const dynamic = "force-dynamic";
@@ -11,7 +12,8 @@ export default function Forgot() {
   return (
     <AuthShell title="Forgot your password?" subtitle="We send a link to the email you sign in with. You choose a new password there."
       headline="Your boutique, open online." points={["Your own shop address", "Products with sizes, colours and stock", "Orders and payments in one place"]}>
-      <p className="text-sm leading-relaxed text-stone-600">Ask FashionOS support for a new password link, and tell us your shop&apos;s name and your sign-in email. Your shop stays open meanwhile.</p>
+      {emailReady() && <div className="mb-6"><ForgotForm /></div>}
+      <p className="text-sm leading-relaxed text-stone-600">{emailReady() ? "No longer have that email? " : ""}Ask FashionOS support for a new password link, and tell us your shop&apos;s name and your sign-in email. Your shop stays open meanwhile.</p>
       {(phone || email) && (
         <div className="mt-5 flex flex-wrap gap-2">
           {phone && <a href={whatsappUrl(phone, "Hello, I forgot my FashionOS password. My shop is: ")} target="_blank" rel="noreferrer" className={buttonClasses()}>Ask on WhatsApp</a>}

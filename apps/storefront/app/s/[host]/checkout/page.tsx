@@ -1,4 +1,4 @@
-import { formatPaise, parseShipping, paymentChoices, priceCart, serialiseCart, variantLabel } from "@fashionos/core";
+import { emailReady, formatPaise, parseShipping, paymentChoices, priceCart, serialiseCart, variantLabel } from "@fashionos/core";
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -55,7 +55,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ host:
             <h2 className="font-semibold">Delivery details</h2>
             {!shopper && <Link href="/account?next=/checkout" className="text-sm font-semibold text-[var(--shop-primary)] underline underline-offset-4">Have an account? Sign in</Link>}
           </div>
-          <CheckoutForm checkoutKey={randomUUID()} items={serialiseCart(cart.items.map(({ variantId, quantity }) => ({ variantId, quantity })))} coupon={cart.coupon} payments={paymentChoices(store.payment)} saved={saved} signedIn={!!shopper} />
+          <CheckoutForm checkoutKey={randomUUID()} items={serialiseCart(cart.items.map(({ variantId, quantity }) => ({ variantId, quantity })))} coupon={cart.coupon} payments={paymentChoices(store.payment)} saved={saved} signedIn={!!shopper} askEmail={emailReady()} />
         </section>
         <aside className="shop-panel order-first text-stone-900 lg:order-none lg:sticky lg:top-40">
           <h2 className="mb-4 font-semibold">Order summary</h2>

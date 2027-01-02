@@ -152,7 +152,7 @@ export async function ownsOrder(storeId: string, accountId: string, orderId: str
 }
 
 // ---------- forgotten passwords ----------
-// There is no email or SMS yet. The seller sends a one-time link to the customer's own number.
+// Shoppers sign in with a phone number, and there is no SMS yet. The seller sends a one-time link to the customer's own number.
 
 export async function createShopperReset(userId: string, storeSlug: string, phone: string): Promise<string> {
   const membership = await findMembership(userId, storeSlug);

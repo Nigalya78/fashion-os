@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, ti
 import { getDb, withStore, type Tx } from "@fashionos/db";
 import { parsePayment } from "./checkout-rules";
 import { isId } from "./ids";
+import { mailOrder } from "./order-mail";
 import { getOrder, lockOrders, moveOrder, OrderError } from "./orders";
 import { findMembership } from "./stores";
 
@@ -170,6 +171,8 @@ export async function settleOnlineOrder(storeId: string, orderId: string): Promi
     // Paid after it was cancelled: the date makes it show up as money to send back.
     await tx.order.updateMany({ where: { id: orderId, paidAt: null }, data: { paidAt } });
   });
+  // Here, because a payment can be noticed from many places and in some of them nobody is looking.
+  await mailOrder(storeId, orderId);
   return "paid";
 }
 

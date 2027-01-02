@@ -29,6 +29,8 @@ export const addressSchema = z.object({
   city: required("city or town", 80).regex(hasLetter, "Enter your city or town"),
   state: required("state", 60).regex(hasLetter, "Enter your state"),
   pincode: z.string({ message: "Enter a 6-digit pincode" }).trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit pincode"),
+  /** For news about the order, when the shop can send it. */
+  email: z.string().trim().toLowerCase().max(254).refine((v) => !v || z.email().safeParse(v).success, "Enter an email such as name@gmail.com, or leave it blank").default(""),
 });
 
 /** A shopper's password. Shorter than a seller's: it guards one shop's order history. */

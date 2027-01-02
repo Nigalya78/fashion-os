@@ -19,3 +19,9 @@ export function parseHost(host: string, rootDomain: string): HostTarget | null {
   }
   return { kind: "custom", hostname: name };
 }
+
+/** The public address of a shop. */
+export function shopUrl(slug: string): string {
+  const root = process.env.ROOT_DOMAIN ?? "localhost";
+  return root === "localhost" ? `http://${slug}.localhost:${process.env.STOREFRONT_PORT ?? 3000}` : `https://${slug}.${root}`;
+}

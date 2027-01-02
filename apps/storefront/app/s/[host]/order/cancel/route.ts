@@ -1,4 +1,5 @@
-import { cancelOwnOrder, OrderError, ownsOrder, rateLimiter } from "@fashionos/core";
+import { cancelOwnOrder, mailOrder, OrderError, ownsOrder, rateLimiter } from "@fashionos/core";
+import { after } from "next/server";
 import { answerForm } from "@/lib/request";
 import { getShopper } from "@/lib/shopper";
 
@@ -11,6 +12,7 @@ export async function POST(request: Request) {
     const shopper = await getShopper(store.id);
     if (!shopper || !(await ownsOrder(store.id, shopper.id, orderId))) throw new OrderError("Sign in and open the order from your account");
     await cancelOwnOrder(store.id, orderId);
+    after(() => mailOrder(store.id, orderId, "shopper"));
     return { next: `/account/orders/${orderId}` };
   });
 }

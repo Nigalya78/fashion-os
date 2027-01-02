@@ -1,4 +1,4 @@
-import { addressSchema, expireUnpaid, OrderError, parseCart, placeOrder, rateLimiter, saveShopperAddress } from "@fashionos/core";
+import { addressSchema, expireUnpaid, mailOrder, OrderError, parseCart, placeOrder, rateLimiter, saveShopperAddress } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { cookieOptions } from "@/lib/cart";
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const saved = order.shippingAddress as Record<string, unknown>;
     const kept = Object.entries(typed).some(([field, value]) => saved[field] !== value);
     // Items of people who never paid go back on sale for the next shopper.
-    after(() => expireUnpaid(store.id));
+    after(() => Promise.all([mailOrder(store.id, order.id), expireUnpaid(store.id)]));
     return Response.json({ ok: true, kept, pay: order.paymentMethod === "RAZORPAY" && order.status === "PENDING_PAYMENT" });
   } catch (error) {
     if (error instanceof OrderError) return Response.json({ error: error.message, fields: error.fields }, { status: 422 });

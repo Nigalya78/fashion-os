@@ -486,6 +486,8 @@ model Order {
   /// Blank, REQUESTED, APPROVED, DECLINED or RETURNED.
   returnStatus    String        @default("")
   returnReason    String        @default("")
+  /// The last status told by email. Blank means none yet.
+  mailedStatus    String        @default("")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   store           Store         @relation(fields: [storeId], references: [id])

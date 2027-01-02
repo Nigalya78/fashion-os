@@ -33,7 +33,7 @@ export async function readCoupon(): Promise<string> {
   return normaliseCode((await cookies()).get("coupon")?.value ?? "");
 }
 
-const FIELDS = ["name", "phone", "address", "city", "state", "pincode"] as const;
+const FIELDS = ["name", "phone", "address", "city", "state", "pincode", "email"] as const;
 
 /** The delivery details used last time, so a returning shopper does not retype them. */
 export async function readDetails(): Promise<Record<string, string>> {

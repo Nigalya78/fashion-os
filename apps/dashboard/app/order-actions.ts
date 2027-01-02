@@ -1,8 +1,9 @@
 "use server";
 
-import { answerReturn, CatalogueError, connectRazorpay, disconnectRazorpay, OrderError, refundOrder, rupeesToPaise, setPayment, setShipping, setTracking, updateOrderStatus, type DeliveryInput, type ReturnAnswer } from "@fashionos/core";
+import { answerReturn, CatalogueError, connectRazorpay, disconnectRazorpay, findMembership, mailOrder, OrderError, refundOrder, rupeesToPaise, setPayment, setShipping, setTracking, updateOrderStatus, type DeliveryInput, type ReturnAnswer } from "@fashionos/core";
 import type { OrderStatus } from "@fashionos/db";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "./catalogue-actions";
 
@@ -19,7 +20,13 @@ async function run(storeSlug: string, work: (userId: string) => Promise<unknown>
 }
 
 export async function updateStatusAction(storeSlug: string, orderId: string, status: OrderStatus) {
-  return run(storeSlug, (userId) => updateOrderStatus(userId, storeSlug, orderId, status));
+  return run(storeSlug, async (userId) => {
+    await updateOrderStatus(userId, storeSlug, orderId, status);
+    after(async () => {
+      const membership = await findMembership(userId, storeSlug);
+      if (membership) await mailOrder(membership.storeId, orderId);
+    });
+  });
 }
 
 export async function setTrackingAction(storeSlug: string, orderId: string, _: FormState, form: FormData) {

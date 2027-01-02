@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { requireUser } from "./auth";
 
+export { shopUrl } from "@fashionos/core/host";
+
 /** Looked up once per request. */
 export const getMembership = cache(findMembership);
 
@@ -12,12 +14,4 @@ export async function requireShopPage(params: Promise<{ storeSlug: string }>) {
   const membership = await getMembership(user.id, (await params).storeSlug);
   if (!membership) notFound();
   return membership.store;
-}
-
-/** The public address of a shop. */
-export function shopUrl(slug: string) {
-  const root = process.env.ROOT_DOMAIN ?? "localhost";
-  return root === "localhost"
-    ? `http://${slug}.localhost:${process.env.STOREFRONT_PORT ?? 3000}`
-    : `https://${slug}.${root}`;
 }

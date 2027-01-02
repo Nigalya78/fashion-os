@@ -54,8 +54,8 @@ function Input({ label, name, errors, wide, ...props }:
   );
 }
 
-export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, signedIn }: {
-  checkoutKey: string; items: string; coupon: string; payments: PaymentChoice[]; saved: Record<string, string>; signedIn: boolean;
+export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, signedIn, askEmail }: {
+  checkoutKey: string; items: string; coupon: string; payments: PaymentChoice[]; saved: Record<string, string>; signedIn: boolean; askEmail: boolean;
 }) {
   const router = useRouter();
   const { pincode, setPincode, quote, totalPaise } = useDelivery();
@@ -118,6 +118,7 @@ export function CheckoutForm({ checkoutKey, items, coupon, payments, saved, sign
       <Input errors={errors} label="City or town" name="city" defaultValue={saved.city} autoComplete="address-level2" maxLength={80} />
       <Input errors={errors} label="State" name="state" autoComplete="address-level1" defaultValue={saved.state ?? "Tamil Nadu"} maxLength={60} />
       <Input errors={quote.refused ? { pincode: noDelivery, ...errors } : errors} label="Pincode" name="pincode" value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" autoComplete="postal-code" maxLength={6} />
+      {askEmail && <Input errors={errors} wide label="Email for order updates (optional)" name="email" type="email" required={false} defaultValue={saved.email} autoComplete="email" maxLength={254} />}
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-[var(--shop-primary)]" />
         {signedIn ? "Save this address to my account" : "Remember my details on this device for next time"}

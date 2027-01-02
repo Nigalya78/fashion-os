@@ -11,6 +11,7 @@ export const RAISABLE = {
   categories: "Categories",
   variantsPerProduct: "Sizes and colours per product",
   staffLogins: "Staff logins",
+  photoMb: "Photo storage in MB (1024 is 1 GB)",
 } as const;
 export type Raisable = keyof typeof RAISABLE;
 

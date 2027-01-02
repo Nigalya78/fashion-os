@@ -46,7 +46,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
                   {user.memberships.length === 0 ? <span className="text-stone-400">None</span> : (
                     <span className="flex flex-wrap gap-x-3">
                       {user.memberships.map(({ store }) => (
-                        <Link key={store.id} href={`/shops/${store.id}`} className="text-brand-700 hover:underline">{store.name}</Link>
+                        <Link key={store.id} href={`/shops/${store.id}`} className="inline-block py-1 text-brand-700 hover:underline">{store.name}</Link>
                       ))}
                       {user._count.memberships > user.memberships.length && <span className="text-stone-500">and {user._count.memberships - user.memberships.length} more</span>}
                     </span>

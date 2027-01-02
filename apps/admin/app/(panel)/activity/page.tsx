@@ -20,7 +20,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
             {entries.map((e) => (
               <tr key={e.id}>
                 <td className="whitespace-nowrap text-stone-500">{date(e.createdAt)}</td>
-                <td>{e.store ? <Link href={`/shops/${e.store.id}`} className="font-semibold text-brand-700 hover:underline">{e.store.name}</Link> : "Platform"}</td>
+                <td>{e.store ? <Link href={`/shops/${e.store.id}`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{e.store.name}</Link> : "Platform"}</td>
                 <td>{e.what}</td>
                 <td className="text-stone-500">{e.who}</td>
               </tr>

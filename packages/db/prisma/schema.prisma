@@ -127,6 +127,7 @@ model Store {
   shopperSessions ShopperSession[]
   reviews        Review[]
   messages       ContactMessage[]
+  storedPhotos   StoredPhoto[]
 
   @@index([planId])
 }
@@ -597,6 +598,17 @@ model Review {
   @@unique([storeId, orderId, productId])
   @@index([storeId, productId, status, createdAt])
   @@index([storeId, status, createdAt])
+}
+
+/// One row for each photo in storage, with the size of both its files. Removed when the files are.
+model StoredPhoto {
+  key       String   @id
+  storeId   String
+  bytes     Int
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, bytes])
 }
 
 model ContactMessage {

@@ -1,4 +1,4 @@
-import { formatPaise } from "@fashionos/core";
+import { formatPaise, showMb } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { Badge, Card, PageHeader } from "@fashionos/ui";
 import { requirePlatformAdmin } from "@/lib/auth";
@@ -8,6 +8,7 @@ const limitLabels: Record<string, string> = {
   categories: "Categories",
   variantsPerProduct: "Sizes and colours per product",
   staffLogins: "Staff logins",
+  photoMb: "Photo storage",
   themes: "Themes",
   allPages: "All pages",
   versionHistory: "Version history",
@@ -34,7 +35,7 @@ export default async function Plans() {
               {Object.entries(plan.limits as Record<string, unknown>).map(([key, value]) => (
                 <div key={key} className="flex justify-between">
                   <dt className="text-stone-500">{limitLabels[key] ?? key}</dt>
-                  <dd className="font-medium">{show(value)}</dd>
+                  <dd className="font-medium">{key === "photoMb" && typeof value === "number" && value > 0 ? showMb(value) : show(value)}</dd>
                 </div>
               ))}
             </dl>

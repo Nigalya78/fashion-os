@@ -25,7 +25,7 @@ export function ShopTable({ shops }: { shops: ShopRow[] }) {
       {shops.map((shop) => (
         <tr key={shop.id} className="hover:bg-stone-50">
           <td>
-            <Link href={`/shops/${shop.id}`} className="font-semibold text-brand-700 hover:underline">{shop.name}</Link>
+            <Link href={`/shops/${shop.id}`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">{shop.name}</Link>
             <span className="block text-stone-500">{shop.slug}</span>
           </td>
           <td>{shop.plan.name}</td>

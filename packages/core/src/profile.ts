@@ -1,6 +1,7 @@
 import { getDb } from "@fashionos/db";
 import { z } from "zod";
-import { deleteImage, ImageError, saveImage } from "./media";
+import { ImageError } from "./media";
+import { deletePhoto, savePhoto } from "./photos";
 import { parseProfile, profileSchema, type Profile } from "./profile-rules";
 import { findMembership } from "./stores";
 import { fieldErrors } from "./validation";
@@ -52,7 +53,7 @@ export async function setProfileImage(userId: string, storeSlug: string, which: 
   let key = "";
   if (bytes) {
     try {
-      key = await saveImage(store.id, bytes);
+      key = await savePhoto(store, bytes);
     } catch (error) {
       if (error instanceof ImageError) throw new ProfileError(error.message, "file");
       throw error;
@@ -65,8 +66,8 @@ export async function setProfileImage(userId: string, storeSlug: string, which: 
       return { profile: { ...profile, [field]: key } };
     });
   } catch (error) {
-    if (key) await deleteImage(key);
+    if (key) await deletePhoto(store.id, key);
     throw error;
   }
-  if (old) await deleteImage(old);
+  if (old) await deletePhoto(store.id, old);
 }

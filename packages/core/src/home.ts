@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "@fashionos/db";
 import { bannerSchema, homeSections, homeWords, MAX_BANNERS, menuLinks, parseHome, type Home, type HomeWord, type MenuLink } from "./home-rules";
-import { deleteImage, ImageError, saveImage } from "./media";
+import { ImageError } from "./media";
+import { deletePhoto, savePhoto } from "./photos";
 import { ProfileError, requireManager } from "./profile";
 import { fieldErrors } from "./validation";
 
@@ -68,12 +69,13 @@ export async function updateBanner(userId: string, storeSlug: string, bannerId: 
 }
 
 export async function deleteBanner(userId: string, storeSlug: string, bannerId: string) {
+  const store = await requireManager(userId, storeSlug);
   const key = await change(userId, storeSlug, (home) => {
     const { imageKey } = found(home, bannerId);
     home.banners = home.banners.filter((b) => b.id !== bannerId);
     return imageKey;
   });
-  if (key) await deleteImage(key);
+  if (key) await deletePhoto(store.id, key);
 }
 
 /** Sets a banner's picture, or removes it when `bytes` is null. */
@@ -83,7 +85,7 @@ export async function setBannerImage(userId: string, storeSlug: string, bannerId
   let key = "";
   if (bytes) {
     try {
-      key = await saveImage(store.id, bytes);
+      key = await savePhoto(store, bytes);
     } catch (error) {
       if (error instanceof ImageError) throw new ProfileError(error.message, "file");
       throw error;
@@ -98,8 +100,8 @@ export async function setBannerImage(userId: string, storeSlug: string, bannerId
       return previous;
     });
   } catch (error) {
-    if (key) await deleteImage(key);
+    if (key) await deletePhoto(store.id, key);
     throw error;
   }
-  if (old) await deleteImage(old);
+  if (old) await deletePhoto(store.id, old);
 }

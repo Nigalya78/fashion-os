@@ -47,8 +47,8 @@ function looksLikePhoto(bytes: Buffer) {
     || (bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP");
 }
 
-/** Re-encodes to WebP in two sizes, which also strips location and camera data. Returns the key. */
-export async function saveImage(storeId: string, input: Uint8Array): Promise<string> {
+/** Re-encodes to WebP in two sizes, which also strips location and camera data. Shops save theirs with savePhoto, which also counts the size. */
+export async function saveImage(storeId: string, input: Uint8Array): Promise<{ key: string; bytes: number }> {
   const bytes = Buffer.from(input);
   if (bytes.length > MAX_UPLOAD_BYTES) throw new ImageError("Use a photo under 4 MB");
   if (!looksLikePhoto(bytes)) throw new ImageError("Use a JPG, PNG or WebP photo");
@@ -71,22 +71,25 @@ export async function saveImage(storeId: string, input: Uint8Array): Promise<str
     await deleteImage(key);
     throw failed.reason;
   }
-  return key;
+  return { key, bytes: large.length + small.length };
 }
 
-/** Best effort: a file left behind costs a little space, not a failed request. */
-export async function deleteImage(key: string): Promise<void> {
-  if (!KEY.test(key)) return;
+/** Best effort: a file left behind costs a little space, not a failed request. Says whether both files are gone. */
+export async function deleteImage(key: string): Promise<boolean> {
+  if (!KEY.test(key)) return false;
   const remote = r2();
-  await Promise.all([key, key.replace(/\.webp$/, "-s.webp")].map(async (each) => {
+  const gone = await Promise.all([key, key.replace(/\.webp$/, "-s.webp")].map(async (each) => {
     try {
       // Tried twice, so a moment's trouble does not leave a file taking up space.
       if (remote) await remote("DELETE", each).catch(() => remote("DELETE", each));
       else await rm(localPath(each), { force: true });
+      return true;
     } catch (error) {
       console.error("Could not delete a photo", error);
+      return false;
     }
   }));
+  return gone.every(Boolean);
 }
 
 /** Serves a photo from the local folder. With R2 the browser goes to MEDIA_PUBLIC_URL instead. */

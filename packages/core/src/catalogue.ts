@@ -2,7 +2,8 @@ import { Prisma, withStore, type Tx } from "@fashionos/db";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { isId } from "./ids";
-import { deleteImage, ImageError, saveImage } from "./media";
+import { ImageError } from "./media";
+import { deletePhoto, savePhoto } from "./photos";
 import { getLimits, hasRoom, type PlanSource } from "./plans";
 import { LOW_STOCK } from "./reports";
 import { findMembership } from "./stores";
@@ -256,7 +257,7 @@ export async function deleteCategory(shop: Shop, categoryId: string) {
     await tx.category.deleteMany({ where: { id: categoryId } });
     return current?.imageKey;
   });
-  if (imageKey) await deleteImage(imageKey);
+  if (imageKey) await deletePhoto(shop.id, imageKey);
 }
 
 export function listCategories(storeId: string, { activeOnly = false } = {}) {
@@ -507,14 +508,14 @@ export async function deleteProduct(shop: Shop, productId: string) {
     await tx.product.deleteMany({ where: { id: productId } });
     return product.images.map((image) => image.key);
   });
-  await Promise.all(keys.map(deleteImage));
+  await deletePhoto(shop.id, ...keys);
 }
 
 // ---------- photos ----------
 
 async function store(shop: Shop, bytes: Uint8Array) {
   try {
-    return await saveImage(shop.id, bytes);
+    return await savePhoto(shop, bytes);
   } catch (error) {
     if (error instanceof ImageError) throw new CatalogueError(error.message, "file");
     throw error;
@@ -544,7 +545,7 @@ export async function addProductImage(shop: Shop, productId: string, bytes: Uint
       await tx.productImage.create({ data: { storeId: shop.id, productId, key, variants: ticked, position: (last._max.position ?? -1) + 1 } });
     });
   } catch (error) {
-    await deleteImage(key);
+    await deletePhoto(shop.id, key);
     throw error;
   }
 }
@@ -557,7 +558,7 @@ export async function removeProductImage(shop: Shop, productId: string, imageId:
     if (image) await tx.productImage.deleteMany({ where: { id: imageId } });
     return image?.key;
   });
-  if (key) await deleteImage(key);
+  if (key) await deletePhoto(shop.id, key);
 }
 
 /** The first photo is the one shown in listings. */
@@ -599,10 +600,10 @@ export async function setCategoryImage(shop: Shop, categoryId: string, bytes: Ui
       return current.imageKey;
     });
   } catch (error) {
-    if (imageKey) await deleteImage(imageKey);
+    if (imageKey) await deletePhoto(shop.id, imageKey);
     throw error;
   }
-  if (old) await deleteImage(old);
+  if (old) await deletePhoto(shop.id, old);
 }
 
 // ---------- reading ----------

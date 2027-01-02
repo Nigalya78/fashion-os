@@ -1,4 +1,4 @@
-import { formatPaise, getLimits, isId, monthlyPrice, parseProfile, RAISABLE, whatsappUrl, type Raisable } from "@fashionos/core";
+import { formatPaise, getLimits, isId, monthlyPrice, parseProfile, photoMbUsed, RAISABLE, showMb, whatsappUrl, type Raisable } from "@fashionos/core";
 import { getDb, withStore } from "@fashionos/db";
 import { buttonClasses, Card, Field, PageHeader, Select, Stat, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
@@ -23,7 +23,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
   });
   if (!shop) notFound();
   // Counts only: the admin panel does not show a shop's customers or orders.
-  const [[products, onSale, orders, lastOrder], plans, history] = await Promise.all([
+  const [[products, onSale, orders, lastOrder], plans, history, photoMb] = await Promise.all([
     withStore(shop.id, async (tx) => [
       await tx.product.count(),
       await tx.product.count({ where: { status: "ACTIVE" } }),
@@ -32,6 +32,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
     ] as const),
     getDb().plan.findMany({ orderBy: { pricePaise: "asc" } }),
     listActivity({ storeId: shop.id }, 10),
+    photoMbUsed(shop.id),
   ]);
   const profile = parseProfile(shop.profile);
   const phone = profile.whatsapp || profile.phone;
@@ -50,10 +51,11 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader title={shop.name} description={`${shop.slug} · opened ${date(shop.createdAt)}`} actions={<StatusBadge status={shop.status} />} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Plan" value={shop.plan.name} detail={`${formatPaise(monthlyPrice(shop))} a month`} />
         <Stat label="Products" value={products} detail={`${onSale} on sale, of ${limits.products} allowed`} />
         <Stat label="Orders" value={orders} detail={lastOrder ? `Last on ${date(lastOrder.createdAt)}` : "None yet"} />
+        <Stat label="Photos" value={showMb(photoMb)} detail={limits.photoMb === -1 ? "No limit" : `of ${showMb(limits.photoMb)} allowed`} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Getting started" description={`${setup.filter(([, done]) => done).length} of ${setup.length} done`}>

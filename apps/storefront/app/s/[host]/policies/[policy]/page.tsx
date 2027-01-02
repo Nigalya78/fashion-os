@@ -36,7 +36,7 @@ export default async function Policy({ params }: Props) {
         <div className="mt-6 space-y-6">
           {policy(name, store).map((s) => (
             <section key={s.title}>
-              <h2 className="font-semibold">{s.title}</h2>
+              {s.title && <h2 className="font-semibold">{s.title}</h2>}
               <p className="mt-1 whitespace-pre-line break-words leading-relaxed opacity-80">{s.text}</p>
             </section>
           ))}

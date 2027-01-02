@@ -16,6 +16,8 @@ export type Template = "modern" | "classic" | "soft";
 interface Props {
   template: Template; storeName: string; logo: string; categories: Category[]; items: number; saved: number;
   tagline: string; phone: string; whatsapp: string;
+  /** Links the seller added. */
+  more: { label: string; href: string }[];
 }
 
 const iconButton = "relative flex h-10 w-10 flex-none items-center justify-center rounded-[var(--shop-button-radius)] hover:bg-[var(--shop-primary)]/10 hover:text-[var(--shop-primary)]";
@@ -44,7 +46,7 @@ const Thumb = ({ c, className }: { c: Category; className: string }) => c.image
   : <Garment names={[c.name]} seed={c.id} className={`flex-none ${className}`} />;
 
 /** One line: the shop, Shop, Categories and Contact, then search, wishlist, account and cart. The template sets the manner. */
-export function ShopNav({ template, storeName, logo, categories, items, saved, tagline, phone, whatsapp }: Props) {
+export function ShopNav({ template, storeName, logo, categories, items, saved, tagline, phone, whatsapp, more }: Props) {
   // Route segments, not the pathname: the proxy rewrite makes the server's path differ from the browser's.
   const [section, slug] = useSelectedLayoutSegments();
   const [open, setOpen] = useState<"menu" | "categories" | "search" | null>(null);
@@ -105,6 +107,11 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
       <button type="button" onClick={() => toggle("categories")} aria-expanded={open === "categories"} className={link(!!currentCategory)}>
         Categories <ArrowIcon className={`h-3 w-3 transition-transform ${open === "categories" ? "-rotate-90" : "rotate-90"}`} />
       </button>
+      {more.map(({ label, href }) => {
+        // Offers are part of the Shop page, so only Shop is marked there.
+        const here = href === `/${section}`;
+        return <Link key={href} href={href} onClick={close} className={link(here)} aria-current={current(here)}>{label}</Link>;
+      })}
       <Link href="/contact" onClick={close} className={link(section === "contact")} aria-current={current(section === "contact")}>Contact</Link>
     </nav>
   );
@@ -191,6 +198,7 @@ export function ShopNav({ template, storeName, logo, categories, items, saved, t
         <nav aria-label="Menu" className="flex-1 overflow-y-auto px-5 py-3">
           <ul className="text-sm font-semibold">
             <li><Link href="/shop" onClick={close} className="block py-3">Shop</Link></li>
+            {more.filter((m) => m.href !== "/about").map(({ label, href }) => <li key={href}><Link href={href} onClick={close} className="block py-3">{label}</Link></li>)}
           </ul>
           {categories.length > 0 && (
             <>

@@ -10,11 +10,12 @@ export type PolicyName = keyof typeof policyNames;
 /** Plain statements of what this website does and what the seller has set. Nothing the seller has not said is promised for them. */
 export function policy(name: PolicyName, shop: Shop): Section[] {
   const shipping = parseShipping(shop.shipping);
-  const { returns } = parseProfile(shop.profile);
+  const { returns, deliveryNote, privacy, terms } = parseProfile(shop.profile);
   const choices = paymentChoices(shop.payment);
   const days = deliveryDays(shipping);
   if (name === "shipping") {
     return [
+      ...(deliveryNote ? [{ title: "From the shop", text: deliveryNote }] : []),
       { title: "Delivery charge", text: `${deliveryTerms(shop.shipping)} The exact charge is shown before you order.` },
       ...(days ? [{ title: "How long it takes", text: `Orders usually arrive in ${days}.` }] : []),
       { title: "Where we deliver", text: shipping.elsewhere ? "We deliver to pincodes across India." : "We deliver to selected pincodes. Check yours on any product page." },
@@ -34,6 +35,7 @@ export function policy(name: PolicyName, shop: Shop): Section[] {
     ];
   }
   if (name === "privacy") {
+    if (privacy) return [{ title: "", text: privacy }];
     return [
       { title: "What we keep", text: "Your name, mobile number and delivery address when you order; your name, number and message when you write to us; your stars and words when you review something you bought; the reference number if you pay by UPI; for online payment, the payment number Razorpay gives us, never your card or bank details; and, if you create an account, your saved address, wishlist and orders. Passwords are stored scrambled, so nobody can read them." },
       { title: "What it is for", text: "Only to deliver your order, answer you, show reviews and keep the records a shop needs. A review we approve is shown to everyone on this website with your first name. Your details are seen by the shop, by the service that runs this website, and by the courier who delivers to you." },
@@ -41,6 +43,7 @@ export function policy(name: PolicyName, shop: Shop): Section[] {
       { title: "Your choices", text: "You can remove details saved on your device from the account page. To see, correct or delete what the shop holds about you, contact us." },
     ];
   }
+  if (terms) return [{ title: "", text: terms }];
   return [
     { title: "Ordering", text: `When you place an order you agree to buy the items from ${shop.name} at the price shown at checkout. We may cancel an order we cannot fulfil, and will tell you if we do.` },
     { title: "Prices and stock", text: "Prices and stock can change until you place your order. After that, your price stays the same." },

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "@fashionos/db";
-import { bannerSchema, homeSections, homeWords, MAX_BANNERS, parseHome, type Home, type HomeWord } from "./home-rules";
+import { bannerSchema, homeSections, homeWords, MAX_BANNERS, menuLinks, parseHome, type Home, type HomeWord, type MenuLink } from "./home-rules";
 import { deleteImage, ImageError, saveImage } from "./media";
 import { ProfileError, requireManager } from "./profile";
 import { fieldErrors } from "./validation";
@@ -36,6 +36,7 @@ export async function saveHomeSettings(userId: string, storeSlug: string, input:
     home.announcement = announcement;
     for (const [name, value] of words) home.words[name] = value;
     for (const name of Object.keys(homeSections) as (keyof typeof homeSections)[]) home.sections[name] = input[name] === "on";
+    home.menu = (Object.keys(menuLinks) as MenuLink[]).filter((name) => input[`menu-${name}`] === "on");
   });
 }
 

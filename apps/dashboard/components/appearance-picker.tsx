@@ -1,6 +1,6 @@
 "use client";
 
-import { palettes, styles, type PaletteId, type StyleId, type Theme } from "@fashionos/themes";
+import { letters, paletteFrom, palettes, styles, type PaletteId, type StyleId, type Theme } from "@fashionos/themes";
 import { Button, Card } from "@fashionos/ui";
 import { useState } from "react";
 
@@ -10,9 +10,12 @@ export function AppearancePicker({ action, shopName, theme }: {
   action: (form: FormData) => Promise<void>; shopName: string; theme: Theme;
 }) {
   const current = palettes.find((p) => p.primaryColor === theme.primaryColor);
-  const [paletteId, setPalette] = useState<PaletteId | undefined>(current?.id);
+  const [paletteId, setPalette] = useState<PaletteId | "own">(current?.id ?? "own");
+  const [own, setOwn] = useState(theme.primaryColor);
+  const [lettersId, setLetters] = useState(theme.letters);
   const [styleId, setStyle] = useState<StyleId>(theme.style);
-  const colours = palettes.find((p) => p.id === paletteId) ?? theme;
+  const colours = palettes.find((p) => p.id === paletteId) ?? paletteFrom(own);
+  const darkened = paletteId === "own" && colours.primaryColor !== own.toLowerCase();
   const style = styles.find((s) => s.id === styleId)!;
 
   return (
@@ -32,7 +35,14 @@ export function AppearancePicker({ action, shopName, theme }: {
                 </span>
               </label>
             ))}
+            <label className={`${option} items-center`}>
+              <input type="radio" name="palette" value="own" checked={paletteId === "own"} onChange={() => setPalette("own")} className="accent-brand-600" />
+              <span className="text-sm font-medium">My own colour</span>
+              <input type="color" name="colour" value={own} aria-label="My own colour" onChange={(e) => { setOwn(e.target.value); setPalette("own"); }}
+                className="ml-auto h-8 w-12 cursor-pointer rounded border border-stone-300 bg-white p-0.5" />
+            </label>
           </fieldset>
+          {darkened && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-stone-600"><span aria-hidden className="h-5 w-5 flex-none rounded-full" style={{ background: colours.primaryColor }} /> That colour is light, so we use a darker one. White words on your buttons stay easy to read.</p>}
         </Card>
         <Card title="Template">
           <fieldset className="space-y-2">
@@ -45,6 +55,17 @@ export function AppearancePicker({ action, shopName, theme }: {
                   <span className="block text-sm font-semibold">{s.name}</span>
                   <span className="block text-sm text-stone-600">{s.description}</span>
                 </span>
+              </label>
+            ))}
+          </fieldset>
+        </Card>
+        <Card title="Heading letters">
+          <fieldset className="grid gap-2 sm:grid-cols-2">
+            <legend className="sr-only">Heading letters</legend>
+            {[{ id: "" as const, name: "The template's own", hint: "Chosen to go with it" }, ...letters].map((l) => (
+              <label key={l.id} className={`${option} items-start`}>
+                <input type="radio" name="letters" value={l.id} checked={l.id === lettersId} onChange={() => setLetters(l.id)} className="mt-1 accent-brand-600" />
+                <span><span className="block text-sm font-semibold">{l.name}</span><span className="block text-sm text-stone-600">{l.hint}</span></span>
               </label>
             ))}
           </fieldset>

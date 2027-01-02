@@ -1,4 +1,4 @@
-import { bannerState, homeSections, homeWords, listCategories, MAX_BANNERS, mediaUrl, parseHome, paymentWords, standardPoints, type HomeWord } from "@fashionos/core";
+import { bannerState, homeSections, homeWords, listCategories, MAX_BANNERS, mediaUrl, menuLinks, parseHome, paymentWords, standardPoints, type HomeWord, type MenuLink } from "@fashionos/core";
 import { Badge, Card, Field, PageHeader } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { saveHomeAction } from "@/app/shop-actions";
@@ -68,6 +68,14 @@ export default async function HomePageEditor({ params }: { params: Promise<{ sto
               {Object.entries(homeSections).map(([name, label]) => (
                 <label key={name} className="flex items-center gap-3 py-2 text-sm">
                   <input type="checkbox" name={name} defaultChecked={home.sections[name as keyof typeof homeSections]} className="h-5 w-5 accent-brand-600" /> {label}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="grid gap-x-6 sm:grid-cols-3">
+              <legend className="mb-1 text-sm font-medium">More links in the menu</legend>
+              {Object.entries(menuLinks).map(([name, { label }]) => (
+                <label key={name} className="flex items-center gap-3 py-1.5 text-sm">
+                  <input type="checkbox" name={`menu-${name}`} defaultChecked={home.menu.includes(name as MenuLink)} className="h-5 w-5 accent-brand-600" /> {label}
                 </label>
               ))}
             </fieldset>

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createClient, disconnectDb } from "@fashionos/db";
+import { paletteFrom, parseTheme } from "@fashionos/themes";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setAppearance } from "../src/appearance";
 import { createProduct, duplicateProduct, findProductByCode, getActiveProduct, getProduct, listFacets, listProducts, requireShop, saveVariants, type Shop } from "../src/catalogue";
 import { deleteBanner, saveBanner, saveHomeSettings, updateBanner } from "../src/home";
 import { bannerState, homePoints, parseHome, priceSteps } from "../src/home-rules";
@@ -200,6 +202,34 @@ describe("home page and offers", () => {
     expect(bannerState(home.banners[0]!)).toBe("hidden");
     await deleteBanner(owner, slug, id);
     expect((await saved()).banners).toEqual([]);
+  });
+
+  it("keeps the menu links that were ticked, and ignores anything unknown", async () => {
+    await saveHomeSettings(owner, slug, { "menu-track": "on", "menu-offers": "on", "menu-evil": "on" });
+    expect(parseHome((await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).home).menu).toEqual(["offers", "track"]);
+    expect(parseHome({ menu: "offers" }).menu).toEqual([]);
+  });
+
+  it("takes a seller's own colour and keeps it readable", async () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    for (const colour of ["#ffffff", "#ffff00", "#ff0000", "#00ffcc", "#000000", "#ff69b4"]) {
+      const made = paletteFrom(colour);
+      expect(contrast(made.primaryColor, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(made.primaryColor, made.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    }
+    // A colour that is dark enough is left alone.
+    expect(paletteFrom("#8f2a56").primaryColor).toBe("#8f2a56");
+
+    const saved = async () => parseTheme((await admin.store.findUniqueOrThrow({ where: { id: shop.id } })).theme);
+    await setAppearance(owner, slug, { palette: "own", colour: "#8f2a56", style: "soft", letters: "classic" });
+    expect(await saved()).toMatchObject({ primaryColor: "#8f2a56", style: "soft", letters: "classic" });
+    await expect(setAppearance(owner, slug, { palette: "own", style: "soft" })).rejects.toThrow("Pick your colour");
+    await expect(setAppearance(owner, slug, { palette: "own", colour: "red;}", style: "soft" })).rejects.toThrow();
+    await expect(setAppearance(helper, slug, { palette: "rose", style: "soft" })).rejects.toThrow("cannot change");
   });
 
   it("lists only products priced below their MRP", async () => {

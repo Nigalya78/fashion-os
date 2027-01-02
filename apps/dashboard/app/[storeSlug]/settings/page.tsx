@@ -3,6 +3,7 @@ import { Card, Field, PageHeader, TextArea } from "@fashionos/ui";
 import { notFound } from "next/navigation";
 import { updateProfileAction } from "@/app/shop-actions";
 import { ActionForm } from "@/components/action-form";
+import { Optional } from "@/components/optional";
 import { ShopImage } from "@/components/shop-image";
 import { requireUser } from "@/lib/auth";
 import { getMembership } from "@/lib/shop";
@@ -44,6 +45,13 @@ export default async function Settings({ params }: { params: Promise<{ storeSlug
             <TextArea label="Returns and exchange" name="returns" rows={3} maxLength={1500} placeholder="Exchange within 7 days with the tag on." defaultValue={p.returns} />
           </div>
         </Card>
+        <Optional title="Policy pages" hint="Leave a box empty to keep the standard words">
+          <div className="space-y-4">
+            <TextArea label="Delivery: anything to add" name="deliveryNote" rows={3} maxLength={3000} placeholder="We pack orders on Tuesdays and Fridays." defaultValue={p.deliveryNote} hint="Your charges and delivery time are always shown below it." />
+            <TextArea label="Privacy, in your own words" name="privacy" rows={4} maxLength={8000} defaultValue={p.privacy} hint="Shown in place of the standard privacy page." />
+            <TextArea label="Terms, in your own words" name="terms" rows={4} maxLength={8000} defaultValue={p.terms} hint="Shown in place of the standard terms page." />
+          </div>
+        </Optional>
       </ActionForm>
     </>
   );

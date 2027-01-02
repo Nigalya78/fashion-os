@@ -35,6 +35,14 @@ export const homeSections = {
 } as const;
 export type HomeSection = keyof typeof homeSections;
 
+/** Links a seller can add to the menu, beside Shop, Categories and Contact. */
+export const menuLinks = {
+  offers: { label: "Offers", href: "/shop?offer=1" },
+  about: { label: "About us", href: "/about" },
+  track: { label: "Track order", href: "/track" },
+} as const;
+export type MenuLink = keyof typeof menuLinks;
+
 /** Words a seller may replace, with the longest each can be. Blank means the standard wording; the four points go by the whole point, see homePoints. */
 export const homeWords = {
   heroLabel: 40, heroHeading: 60, heroText: 160, heroButton: 24,
@@ -73,6 +81,7 @@ export interface Home {
   sections: Record<HomeSection, boolean>;
   banners: Banner[];
   words: HomeWords;
+  menu: MenuLink[];
 }
 
 const storedKey = z.string().regex(/^[\w-]{1,64}\/[a-f0-9]{32}\.webp$/).catch("");
@@ -97,6 +106,7 @@ export function parseHome(value: unknown): Home {
     sections: Object.fromEntries(Object.keys(homeSections).map((name) => [name, off[name] !== false])) as Home["sections"],
     banners: banners.slice(0, MAX_BANNERS),
     words: readWords(raw.words),
+    menu: (Object.keys(menuLinks) as MenuLink[]).filter((name) => Array.isArray(raw.menu) && raw.menu.includes(name)),
   };
 }
 

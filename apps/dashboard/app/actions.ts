@@ -34,7 +34,7 @@ export async function signOutAction() {
 
 export async function setAppearanceAction(storeSlug: string, form: FormData) {
   const user = await requireUser();
-  const choice = themeChoiceSchema.safeParse({ palette: form.get("palette"), style: form.get("style") });
+  const choice = themeChoiceSchema.safeParse({ palette: form.get("palette"), colour: form.get("colour") ?? undefined, style: form.get("style"), letters: form.get("letters") ?? "" });
   if (!choice.success) redirect(`/${storeSlug}/appearance?error=choose`);
   try {
     await setAppearance(user.id, storeSlug, choice.data);

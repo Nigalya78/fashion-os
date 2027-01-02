@@ -1,4 +1,4 @@
-import { mediaUrl, parseHome, paymentWords, parseProfile, whatsappUrl } from "@fashionos/core";
+import { mediaUrl, menuLinks, parseHome, paymentWords, parseProfile, whatsappUrl } from "@fashionos/core";
 import { parseTheme, themeCssVariables } from "@fashionos/themes";
 import { BagIcon, CategoryIcon, HomeIcon, ProductIcon } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -57,20 +57,23 @@ export default async function ShopLayout({ params, children }: Props) {
   const style = themeCssVariables(theme) as CSSProperties;
   const template = theme.style;
   const look = looks[template];
+  const home = parseHome(store.home);
+  // Offers only while there are some.
+  const menu = home.menu.filter((name) => name !== "offers" || offers).map((name) => menuLinks[name]);
 
   return (
     <div id="top" style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       <Suspense><PageProgress /></Suspense>
       {!paused && (
         <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
-          {parseHome(store.home).announcement || `${deliveryLine(store.shipping)} · ${paymentWords(store.payment).title}`}
+          {home.announcement || `${deliveryLine(store.shipping)} · ${paymentWords(store.payment).title}`}
         </p>
       )}
       <header className={`sticky top-0 z-30 ${look.header}`}>
         {paused ? (
           <p className="shop-heading shop-container py-4 text-2xl font-bold text-[var(--shop-primary)]">{store.name}</p>
         ) : (
-          <ShopNav template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
+          <ShopNav more={menu} template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} items={items} saved={saved.length}
             tagline={profile.tagline} phone={profile.phone} whatsapp={profile.whatsapp && whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)}
             categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: c._count.products, image: c.imageKey && mediaUrl(c.imageKey, true) }))} />
         )}
@@ -84,7 +87,7 @@ export default async function ShopLayout({ params, children }: Props) {
         ) : children}
       </main>
       <ShopFooter template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} profile={profile}
-        payment={paymentWords(store.payment)} delivery={deliveryLine(store.shipping)} categories={categories} offers={offers} arrivals={parseHome(store.home).sections.newArrivals} paused={paused} />
+        payment={paymentWords(store.payment)} delivery={deliveryLine(store.shipping)} categories={categories} offers={offers} arrivals={home.sections.newArrivals} paused={paused} />
       {!paused && profile.whatsapp && (
         <a href={whatsappUrl(profile.whatsapp, `Hello ${store.name}, I have a question.`)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
           className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg hover:scale-105 md:bottom-6 md:right-6">

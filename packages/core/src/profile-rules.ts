@@ -21,6 +21,11 @@ export const profileSchema = z.object({
     .transform((v) => v.replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, ""))
     .pipe(z.string().regex(/^[\w.]{0,30}$/, "Enter your Instagram name")),
   returns: line(1500),
+  /** Shown above the facts on the delivery page. */
+  deliveryNote: line(3000),
+  /** In place of the standard text, when given. */
+  privacy: line(8000),
+  terms: line(8000),
 });
 
 export type ProfileFields = z.infer<typeof profileSchema>;

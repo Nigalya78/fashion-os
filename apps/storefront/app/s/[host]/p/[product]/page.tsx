@@ -178,14 +178,14 @@ export default async function ProductPage({ params }: Props) {
         <section className="mt-16">
           <p className="shop-eyebrow">You may also like</p>
           <h2 className="shop-heading shop-title mb-6">Similar pieces</h2>
-          <ProductList products={related} />
+          <ProductList teaser products={related} />
         </section>
       )}
       {seen.length > 0 && (
         <section id="seen" className="mt-16">
           <p className="shop-eyebrow">Pick up where you left off</p>
           <h2 className="shop-heading shop-title mb-6">Recently viewed</h2>
-          <ProductList products={seen} />
+          <ProductList teaser products={seen} />
         </section>
       )}
       <RememberSeen id={product.id} />

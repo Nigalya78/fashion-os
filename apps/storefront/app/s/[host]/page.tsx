@@ -80,14 +80,14 @@ export default async function ShopHome({ params }: Props) {
           soft: "mt-14 rounded-[2rem] bg-[var(--shop-primary)]/10 px-3 py-10 sm:rounded-[2.5rem] sm:px-8",
         }[template]}>
           <Heading eyebrow={words.offersLabel || "Save more"} title={words.offersTitle || "On offer"} href="/shop?offer=1" link="See all offers" />
-          <ProductList products={offers} />
+          <ProductList teaser products={offers} />
         </section>
       )}
       {/* One or two sales do not make a bestseller list. */}
       {bestsellers.length >= 3 && (
         <section id="bestsellers" className="scroll-mt-32 pt-14">
           <Heading eyebrow="Loved by many" title="Bestsellers" href="/shop" />
-          <ProductList products={bestsellers} />
+          <ProductList teaser products={bestsellers} />
         </section>
       )}
       {show.newArrivals && (
@@ -95,7 +95,7 @@ export default async function ShopHome({ params }: Props) {
           <Heading eyebrow={words.newLabel || "Just in"} title={words.newTitle || "New arrivals"} href={latest.length ? "/shop" : undefined} />
           {latest.length === 0 ? (
             <p className="py-12 text-center opacity-70">New arrivals are coming soon. Please visit again.</p>
-          ) : <ProductList products={latest} />}
+          ) : <ProductList teaser products={latest} />}
           {(nextCursor || products.length > latest.length) && (
             <p className="mt-10 text-center">
               <Link href="/shop" className="shop-button">View all products <ArrowIcon className="h-4 w-4" /></Link>

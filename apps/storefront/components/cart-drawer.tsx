@@ -111,7 +111,7 @@ export function CartDrawer({ count, className }: { count: number; className: str
                     {item.photo ? <img src={item.photo} alt="" className="h-full w-full object-cover" /> : <Garment names={[item.title]} seed={item.title} className="h-full w-full" />}
                   </Link>
                   <div className="min-w-0 flex-1 text-sm">
-                    <div className="flex justify-between gap-3"><Link href={item.href} onClick={() => setOpen(false)} className="min-w-0 break-words font-semibold hover:underline">{item.title}</Link><span className="font-semibold tabular-nums">{item.total}</span></div>
+                    <div className="flex justify-between gap-3"><Link href={item.href} onClick={() => setOpen(false)} className="-my-1 min-w-0 break-words py-1 font-semibold hover:underline">{item.title}</Link><span className="font-semibold tabular-nums">{item.total}</span></div>
                     {item.choice && <p className="text-stone-500">{item.choice}</p>}
                     {!item.available && <p className="font-medium text-red-700">{item.stock ? `Only ${item.stock} left` : "Sold out"}</p>}
                     <div className="mt-2 flex items-center justify-between gap-3">

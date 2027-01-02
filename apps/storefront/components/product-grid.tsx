@@ -7,12 +7,12 @@ import { readWishlist } from "@/lib/shopper";
 import { FilterPanel } from "./filter-panel";
 import { ProductCard } from "./product-card";
 
-export async function ProductList({ products }: { products: Awaited<ReturnType<typeof getProductPage>>["products"] }) {
+export async function ProductList({ products, teaser }: { products: Awaited<ReturnType<typeof getProductPage>>["products"]; /** A few of many: three in a row leave no single one below. */ teaser?: boolean }) {
   const storeId = products[0]?.storeId;
   const [wishlist, ratings] = await Promise.all(storeId ? [readWishlist(storeId), getRatings(storeId)] : [[], null]);
   const saved = new Set(wishlist);
   return (
-    <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
+    <ul className={`grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 ${teaser ? "md:max-lg:[&>li:last-child:nth-child(3n+1):not(:first-child)]:hidden" : ""}`}>
       {products.map((p) => <ProductCard key={p.id} product={p} saved={saved.has(p.id)} rating={ratings?.get(p.id)} />)}
     </ul>
   );

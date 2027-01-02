@@ -84,7 +84,7 @@ export function Sidebar({ name, email, requests }: { name: string; email: string
             <span className="block text-sm font-bold text-white">FashionOS Admin</span>
             <span className="block text-[11px] text-stone-400">Platform</span>
           </span>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="ml-auto text-stone-400 lg:hidden">
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="-mr-2 ml-auto flex h-10 w-10 flex-none items-center justify-center text-stone-400 lg:hidden">
             <CloseIcon />
           </button>
         </div>

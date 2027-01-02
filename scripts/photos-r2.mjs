@@ -52,8 +52,8 @@ console.log("✓ Photos can be deleted");
 if (!seen) stop(`The photo was saved, but ${publicUrl} did not show it (${status}). Turn on public access for this bucket and check MEDIA_PUBLIC_URL.`);
 console.log("✓ Shoppers can see them");
 
-// The apps run in their own folders, so a relative MEDIA_DIR counts from there (packages/core/src/media.ts).
-const folder = resolve(import.meta.dirname, "../apps/storefront", process.env.MEDIA_DIR ?? "../../.data/uploads");
+// Photos are uploaded in the dashboard, so a relative MEDIA_DIR counts from its folder (packages/core/src/media.ts).
+const folder = resolve(import.meta.dirname, "../apps/dashboard", process.env.MEDIA_DIR ?? "../../.data/uploads");
 const found = await readdir(folder, { recursive: true }).catch((error) => {
   // No folder yet only means no photos yet, unless somebody named the folder.
   if (error.code === "ENOENT" && !process.env.MEDIA_DIR) return [];

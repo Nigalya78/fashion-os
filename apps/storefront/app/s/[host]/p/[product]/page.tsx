@@ -36,13 +36,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { store, product } = await load(params);
   const price = formatPaise(Math.min(...product.variants.map((v) => v.pricePaise)));
   const description = [price, product.description.replace(/\s+/g, " ").slice(0, 150)].filter(Boolean).join(" · ");
+  // Without a photo of its own, a shared link shows the shop's picture, as its other pages do.
+  const { bannerKey, logoKey } = parseProfile(store.profile);
+  const picture = product.images[0] ? { url: mediaUrl(product.images[0].key), alt: product.title } : bannerKey || logoKey ? mediaUrl(bannerKey || logoKey) : null;
   return {
     title: product.title,
     description,
     alternates: { canonical: `/p/${product.slug}` },
     openGraph: {
       type: "website", siteName: store.name, title: product.title, description, url: `/p/${product.slug}`, locale: "en_IN",
-      ...(product.images[0] && { images: [{ url: mediaUrl(product.images[0].key), alt: product.title }] }),
+      ...(picture && { images: [picture] }),
     },
   };
 }

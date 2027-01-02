@@ -49,10 +49,10 @@ export function OrderView({ order, store, back, kept = false, signedIn, mayCance
         <p className="text-xl font-bold">{store.name}</p>
         {address && <p>{address}</p>}
         {phone && <p>{phone}</p>}
-        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · {upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : "Cash on delivery"}</p>
+        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · {!order.totalPaise ? "Nothing to pay" : upi ? (order.paidAt ? "Paid by UPI" : "To be paid by UPI") : "Cash on delivery"}</p>
       </div>
       <h1 className="shop-heading mt-6 text-3xl font-semibold">Order #{order.number} {heading}</h1>
-      {!cancelled && !upi && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
+      {!cancelled && !upi && order.totalPaise > 0 && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
       {unpaid && !order.paymentRef && <p className="mt-3 opacity-80">Pay by UPI so the shop can pack it.</p>}
       {!cancelled && order.paidAt && <p className="mt-3 opacity-80">Your payment of {formatPaise(order.totalPaise)} has arrived.</p>}
       {cancelled && upi && (order.paidAt || order.paymentRef) && <p className="mt-3 opacity-80">If you have paid, contact the shop about your money.</p>}

@@ -73,7 +73,7 @@ export default async function ShopLayout({ params, children }: Props) {
     <div id="top" style={style} data-template={template} className="flex min-h-screen flex-col overflow-x-clip bg-[var(--shop-background)] font-[family-name:var(--shop-font)] text-[var(--shop-text)]">
       <Suspense><PageProgress /></Suspense>
       {!paused && (
-        <p className={`px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
+        <p className={`text-balance px-4 py-2 text-center text-[11px] sm:text-xs ${look.announcement}`}>
           {home.announcement || `${deliveryLine(store.shipping)} · ${paymentWords(store.payment).title}`}
         </p>
       )}

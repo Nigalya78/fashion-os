@@ -5,12 +5,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { PageProgress } from "@/components/page-progress";
+import { KeepWishlist } from "@/components/keep-wishlist";
 import { ShopFooter } from "@/components/shop-footer";
 import { ShopNav } from "@/components/shop-nav";
 import { readCart } from "@/lib/cart";
 import { getCategories, hasOffers } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
-import { readWishlist } from "@/lib/shopper";
+import { hasLooseWishlist, readWishlist } from "@/lib/shopper";
 import { siteUrl } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
@@ -51,7 +52,7 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, categories, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), paused ? [] : readWishlist(store.id), paused ? false : hasOffers(store.id)]);
+  const [cart, categories, saved, offers, loose] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), paused ? [] : readWishlist(store.id), paused ? false : hasOffers(store.id), paused ? false : hasLooseWishlist(store.id)]);
   const profile = parseProfile(store.profile);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
@@ -86,6 +87,7 @@ export default async function ShopLayout({ params, children }: Props) {
           </div>
         ) : children}
       </main>
+      {loose && <KeepWishlist />}
       <ShopFooter template={template} storeName={store.name} logo={profile.logoKey && mediaUrl(profile.logoKey, true)} profile={profile}
         payment={paymentWords(store.payment)} delivery={deliveryLine(store.shipping)} categories={categories} offers={offers} arrivals={home.sections.newArrivals} paused={paused} />
       {!paused && profile.whatsapp && (

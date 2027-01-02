@@ -1,6 +1,6 @@
 "use server";
 
-import { PlatformError, setShopLimits, setShopPlan, setShopStatus } from "@fashionos/core";
+import { addPlanMonths, PlatformError, setShopLimits, setShopPlan, setShopStatus } from "@fashionos/core";
 import { createUserReset } from "@fashionos/core/user-reset";
 import type { FormState } from "@fashionos/ui/action-form";
 import { revalidatePath } from "next/cache";
@@ -44,4 +44,8 @@ export async function shopPlanAction(storeId: string, _: FormState, form: FormDa
 
 export async function shopLimitsAction(storeId: string, _: FormState, form: FormData) {
   return run((actorId) => setShopLimits(actorId, storeId, Object.fromEntries(form)));
+}
+
+export async function shopFeeAction(storeId: string, _: FormState, form: FormData) {
+  return run((actorId) => addPlanMonths(actorId, storeId, { months: form.get("months"), amount: form.get("amount"), note: form.get("note") }));
 }

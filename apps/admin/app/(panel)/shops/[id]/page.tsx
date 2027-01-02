@@ -1,10 +1,10 @@
-import { formatPaise, getLimits, isId, monthlyPrice, parseProfile, photoMbUsed, RAISABLE, showMb, whatsappUrl, type Raisable } from "@fashionos/core";
+import { feeState, formatPaise, getLimits, isId, listPlanPayments, monthlyPrice, parseProfile, photoMbUsed, RAISABLE, showMb, whatsappUrl, type Raisable } from "@fashionos/core";
 import { getDb, withStore } from "@fashionos/db";
 import { buttonClasses, Card, Field, PageHeader, Select, Stat, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import { notFound } from "next/navigation";
-import { shopLimitsAction, shopPlanAction, shopStatusAction } from "@/app/actions";
-import { StatusBadge, statusLabels } from "@/components/shop-table";
+import { shopFeeAction, shopLimitsAction, shopPlanAction, shopStatusAction } from "@/app/actions";
+import { FeeBadge, StatusBadge, statusLabels } from "@/components/shop-table";
 import { listActivity } from "@/lib/activity";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { date } from "@/lib/format";
@@ -23,7 +23,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
   });
   if (!shop) notFound();
   // Counts only: the admin panel does not show a shop's customers or orders.
-  const [[products, onSale, orders, lastOrder], plans, history, photoMb] = await Promise.all([
+  const [[products, onSale, orders, lastOrder], plans, history, photoMb, payments] = await Promise.all([
     withStore(shop.id, async (tx) => [
       await tx.product.count(),
       await tx.product.count({ where: { status: "ACTIVE" } }),
@@ -33,6 +33,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
     getDb().plan.findMany({ orderBy: { pricePaise: "asc" } }),
     listActivity({ storeId: shop.id }, 10),
     photoMbUsed(shop.id),
+    listPlanPayments(shop.id, 6),
   ]);
   const profile = parseProfile(shop.profile);
   const phone = profile.whatsapp || profile.phone;
@@ -91,6 +92,22 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
           </ActionForm>
         </Card>
       </div>
+      <Card title="Monthly fee" description={shop.paidUntil ? `Paid until ${date(shop.paidUntil)}` : "Nothing paid yet"}>
+        <p className="mb-4"><FeeBadge state={feeState(shop.paidUntil)} /></p>
+        {payments.length > 0 && (
+          <ul className="mb-5 space-y-1 text-sm text-stone-600">
+            {payments.map((p) => <li key={p.id} className="break-words">{date(p.paidAt!)}: {p.amountPaise ? formatPaise(p.amountPaise) : "free"}, {p.months === 1 ? "1 month" : `${p.months} months`}. {p.note || `Razorpay ${p.providerPaymentId}`}</li>)}
+          </ul>
+        )}
+        <ActionForm action={shopFeeAction.bind(null, shop.id)} submit="Add months" confirm={`Add paid time to ${shop.name}?`} resetOnSave>
+          <p className="text-sm text-stone-500">For money that came another way, or a free period. Online payments are added by themselves.</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Months" name="months" type="number" min={1} max={12} defaultValue={1} required />
+            <Field label="Amount received, ₹" name="amount" inputMode="decimal" maxLength={12} placeholder="0 if free" />
+            <Field label="How it was paid, or why it is free" name="note" maxLength={200} required />
+          </div>
+        </ActionForm>
+      </Card>
       <Card title="Extra room for this shop" description="Leave a box blank to use what the plan allows.">
         <ActionForm action={shopLimitsAction.bind(null, shop.id)} submit="Save limits">
           <div className="grid gap-4 sm:grid-cols-2">

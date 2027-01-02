@@ -128,8 +128,35 @@ model Store {
   reviews        Review[]
   messages       ContactMessage[]
   storedPhotos   StoredPhoto[]
+  planPayments   PlanPayment[]
+
+  /// The monthly fee is paid up to here. Null until the first payment.
+  paidUntil      DateTime?
 
   @@index([planId])
+  @@index([paidUntil])
+}
+
+/// What a shop paid FashionOS: through Razorpay, or written down by staff. A platform table.
+model PlanPayment {
+  id                String        @id @default(cuid())
+  storeId           String
+  months            Int
+  amountPaise       Int
+  status            PaymentStatus @default(CREATED)
+  providerOrderId   String?       @unique
+  providerPaymentId String?       @unique
+  /// How it was paid, when staff wrote it down.
+  note              String        @default("")
+  createdAt         DateTime      @default(now())
+  paidAt            DateTime?
+  /// The time this payment covers.
+  fromDate          DateTime?
+  untilDate         DateTime?
+  store             Store         @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
 }
 
 model Domain {

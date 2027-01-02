@@ -7,6 +7,7 @@
     ".": "./src/index.tsx",
     "./action-form": "./src/action-form.tsx",
     "./confirm": "./src/confirm.tsx",
+    "./pay-window": "./src/pay-window.tsx",
     "./qr-code": "./src/qr-code.tsx",
     "./two-step": "./src/two-step.tsx",
     "./two-step-setup": "./src/two-step-setup.tsx"

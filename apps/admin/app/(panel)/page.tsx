@@ -3,8 +3,9 @@ import { getDb } from "@fashionos/db";
 import { ArrowIcon, CashIcon, Card, EmptyState, PageHeader, StoreIcon, UserCheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ShopTable, statusLabels } from "@/components/shop-table";
+import { feeLabels, ShopTable, statusLabels } from "@/components/shop-table";
 import { requirePlatformAdmin } from "@/lib/auth";
+import { feeWhere } from "@/lib/fees";
 import { monthStart } from "@/lib/format";
 
 function StatCard({ href, label, value, detail, icon, accent }: {
@@ -24,12 +25,14 @@ function StatCard({ href, label, value, detail, icon, accent }: {
   );
 }
 
+const feeStates = ["late", "soon", "paid", "new"] as const;
+
 export default async function Dashboard() {
   await requirePlatformAdmin();
   const db = getDb();
   const since = monthStart();
   // Counts and groups run in the database. Prices are summed here because a shop can have a locked one.
-  const [groups, plans, newShops, users, newUsers, recent, paying] = await Promise.all([
+  const [groups, plans, newShops, users, newUsers, recent, paying, collected, ...fees] = await Promise.all([
     db.store.groupBy({ by: ["planId", "status"], _count: { _all: true } }),
     db.plan.findMany(),
     db.store.count({ where: { createdAt: { gte: since } } }),
@@ -37,6 +40,8 @@ export default async function Dashboard() {
     db.user.count({ where: { createdAt: { gte: since } } }),
     db.store.findMany({ include: { plan: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 6 }),
     db.store.findMany({ where: { status: "ACTIVE" }, select: { planOverrides: true, plan: { select: { pricePaise: true } } } }),
+    db.planPayment.aggregate({ where: { status: "PAID", paidAt: { gte: since } }, _sum: { amountPaise: true } }),
+    ...feeStates.map((state) => db.store.count({ where: feeWhere(state) })),
   ]);
 
   const sum = (match: (g: (typeof groups)[number]) => boolean) =>
@@ -52,14 +57,24 @@ export default async function Dashboard() {
         <StatCard href="/shops" label="Shops" value={shops} detail={`${newShops} new this month`} icon={<StoreIcon />} accent="bg-brand-600" />
         <StatCard href="/shops?status=ACTIVE" label="Active shops" value={active} detail={`${shops - active} read-only or paused`} icon={<ArrowIcon />} accent="bg-emerald-600" />
         <StatCard href="/users" label="Users" value={users} detail={`${newUsers} new this month`} icon={<UserCheckIcon />} accent="bg-blue-600" />
-        <StatCard href="/plans" label="Monthly list price" value={formatPaise(monthly)} detail="Active shops, not money collected" icon={<CashIcon />} accent="bg-amber-600" />
+        <StatCard href="/plans" label="Monthly list price" value={formatPaise(monthly)} detail={`${formatPaise(collected._sum.amountPaise ?? 0)} received this month`} icon={<CashIcon />} accent="bg-amber-600" />
       </div>
 
       <Card flush title="Newest shops">
         {recent.length === 0 ? <EmptyState icon={<StoreIcon />} title="No shops yet" /> : <ShopTable shops={recent} />}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Monthly fee">
+          <ul className="space-y-3 text-sm">
+            {feeStates.map((state, i) => (
+              <li key={state} className="flex justify-between">
+                <Link href={`/shops?fee=${state}`} className="inline-block py-1 hover:underline">{feeLabels[state]}</Link>
+                <span className="font-semibold tabular-nums">{fees[i]}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
         <Card title="Shops by status">
           <ul className="space-y-3 text-sm">
             {(Object.keys(statusLabels) as (keyof typeof statusLabels)[]).map((status) => (

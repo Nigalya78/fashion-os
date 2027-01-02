@@ -1,4 +1,4 @@
-import { countWaiting } from "@fashionos/core";
+import { countWaiting, feeState } from "@fashionos/core";
 import { SignOutIcon, UserCheckIcon, Wordmark } from "@fashionos/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { signOutAction } from "@/app/actions";
 import { MobileNav, StoreNav } from "@/components/store-nav";
 import { requireUser } from "@/lib/auth";
+import { date } from "@/lib/format";
 import { getMembership, shopUrl } from "@/lib/shop";
 
 type Props = { params: Promise<{ storeSlug: string }>; children: ReactNode };
@@ -18,6 +19,8 @@ export default async function StoreLayout({ params, children }: Props) {
   const { store, role } = membership;
   // Not awaited: the menu and the page do not wait for the counts. Without them it is still a menu.
   const waiting = countWaiting(store.id).catch(() => ({}));
+
+  const fee = role === "OWNER" ? feeState(store.paidUntil) : "paid";
 
   const extras = (
     <>
@@ -51,6 +54,12 @@ export default async function StoreLayout({ params, children }: Props) {
           {store.status !== "ACTIVE" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {store.status === "PAUSED" ? "This shop is paused. Shoppers cannot see it." : "This shop is read-only at the moment."}
+            </p>
+          )}
+          {(fee === "soon" || fee === "late") && (
+            <p role={fee === "late" ? "alert" : undefined} className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border px-4 py-3 text-sm print:hidden ${fee === "late" ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+              {fee === "late" ? "Your monthly fee is due." : `Your shop is paid until ${date(store.paidUntil!)}.`}
+              <Link href={`/${store.slug}/plan`} className="inline-block py-1 font-semibold underline underline-offset-4">Pay now</Link>
             </p>
           )}
           {children}

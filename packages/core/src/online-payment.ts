@@ -25,6 +25,7 @@ export class RazorpayError extends Error {
 
 interface Secrets { keySecret: string; webhookSecret: string }
 interface Account extends Secrets { keyId: string }
+export type RazorpayKeys = Pick<Account, "keyId" | "keySecret">;
 
 function encryptionKey() {
   const secret = process.env.BETTER_AUTH_SECRET;
@@ -52,7 +53,7 @@ async function readAccount(tx: Tx, storeId: string): Promise<Account | null> {
   return row && { keyId: row.publicKeyId, ...openSecrets(storeId, row.encryptedSecret) };
 }
 
-async function call<T>({ keyId, keySecret }: Pick<Account, "keyId" | "keySecret">, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+export async function askRazorpay<T>({ keyId, keySecret }: RazorpayKeys, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`${process.env.RAZORPAY_API_URL || "https://api.razorpay.com"}/v1${path}`, {
     method: body ? "POST" : "GET",
     headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`, ...(body ? { "Content-Type": "application/json" } : {}), ...headers },
@@ -79,7 +80,7 @@ export async function connectRazorpay(userId: string, storeSlug: string, input: 
   if (!/^rzp_(test|live)_[A-Za-z0-9]{8,40}$/.test(keyId)) throw new OrderError("That is not a Razorpay Key ID. It starts with rzp_live_ or rzp_test_.", "keyId");
   if (!/^[A-Za-z0-9]{10,80}$/.test(keySecret)) throw new OrderError("Copy the whole Key Secret from Razorpay", "keySecret");
   try {
-    await call({ keyId, keySecret }, "/orders?count=1");
+    await askRazorpay({ keyId, keySecret }, "/orders?count=1");
   } catch (error) {
     if (!(error instanceof RazorpayError)) throw error;
     if (error.status === 401) throw new OrderError("Razorpay does not accept these keys. Copy both again.", "keySecret");
@@ -126,7 +127,7 @@ export async function startOnlinePayment(storeId: string, orderId: string) {
   if (!account) throw new OrderError("This shop cannot take online payment right now. Please contact the shop.");
   let providerOrderId = order.payments[0]?.providerOrderId;
   if (!providerOrderId) {
-    const made = await call<{ id: string }>(account, "/orders", { amount: order.totalPaise, currency: "INR", receipt: order.id, notes: { order: String(order.number) } });
+    const made = await askRazorpay<{ id: string }>(account, "/orders", { amount: order.totalPaise, currency: "INR", receipt: order.id, notes: { order: String(order.number) } });
     providerOrderId = await withStore(storeId, async (tx) => {
       await lockOrders(tx, storeId);
       const now = await read(tx);
@@ -142,6 +143,19 @@ export async function startOnlinePayment(storeId: string, orderId: string) {
 
 interface RemotePayment { id: string; amount: number; currency: string; status: string }
 
+/** The payment that settled a Razorpay order in full, if there is one. */
+export async function findPaid(keys: RazorpayKeys, providerOrderId: string, amountPaise: number, takeHeld = true) {
+  const { items } = await askRazorpay<{ items: RemotePayment[] }>(keys, `/orders/${encodeURIComponent(providerOrderId)}/payments`);
+  const right = items.filter((p) => p.amount === amountPaise && p.currency === "INR");
+  let paid = right.find((p) => p.status === "captured");
+  const held = right.find((p) => p.status === "authorized");
+  // Accounts set to take payments by hand.
+  if (!paid && held && takeHeld) {
+    paid = await askRazorpay<RemotePayment>(keys, `/payments/${encodeURIComponent(held.id)}/capture`, { amount: held.amount, currency: "INR" });
+  }
+  return { paid: paid?.status === "captured" ? paid : undefined, trying: items.some((p) => p.status === "created") };
+}
+
 /** Asks Razorpay about an order and records what it says. "trying" means a payment is on its way. Safe to repeat. */
 export async function settleOnlineOrder(storeId: string, orderId: string): Promise<"paid" | "trying" | "unpaid"> {
   const [order, account] = await withStore(storeId, async (tx) => [
@@ -152,15 +166,9 @@ export async function settleOnlineOrder(storeId: string, orderId: string): Promi
   if (payment.status === "PAID") return "paid";
   if (!account) throw new RazorpayError("This shop has no Razorpay keys", 401);
 
-  const { items } = await call<{ items: RemotePayment[] }>(account, `/orders/${encodeURIComponent(payment.providerOrderId)}/payments`);
-  const right = items.filter((p) => p.amount === payment.amountPaise && p.currency === "INR");
-  let paid = right.find((p) => p.status === "captured");
-  const held = right.find((p) => p.status === "authorized");
-  // Shops set to take payments by hand. For a cancelled order it is left alone, and Razorpay sends it back.
-  if (!paid && held && order.status !== "CANCELLED") {
-    paid = await call<RemotePayment>(account, `/payments/${encodeURIComponent(held.id)}/capture`, { amount: held.amount, currency: "INR" });
-  }
-  if (paid?.status !== "captured") return items.some((p) => p.status === "created") ? "trying" : "unpaid";
+  // For a cancelled order a held payment is left alone, and Razorpay sends it back.
+  const { paid, trying } = await findPaid(account, payment.providerOrderId, payment.amountPaise, order.status !== "CANCELLED");
+  if (!paid) return trying ? "trying" : "unpaid";
 
   const providerPaymentId = paid.id;
   await withStore(storeId, async (tx) => {
@@ -251,7 +259,7 @@ export async function refundOrder(userId: string, storeSlug: string, orderId: st
   });
   if (!account) throw new OrderError("Connect Razorpay again first, or send the money from your Razorpay dashboard");
   try {
-    const refund = await call<{ id: string }>(account, `/payments/${encodeURIComponent(payment.providerPaymentId!)}/refund`, { amount: amountPaise }, { "X-Refund-Idempotency": `refund-${payment.id}` });
+    const refund = await askRazorpay<{ id: string }>(account, `/payments/${encodeURIComponent(payment.providerPaymentId!)}/refund`, { amount: amountPaise }, { "X-Refund-Idempotency": `refund-${payment.id}` });
     await withStore(storeId, (tx) => tx.order.update({ where: { id: orderId }, data: { refundRef: refund.id } }));
   } catch (error) {
     if (!(error instanceof RazorpayError)) throw error;

@@ -15,6 +15,7 @@ export * from "./import";
 export * from "./photos";
 export * from "./checkout-rules";
 export * from "./orders";
+export * from "./billing";
 export * from "./email";
 export * from "./order-mail";
 export * from "./online-payment";

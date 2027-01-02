@@ -22,6 +22,13 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// Only the page where an owner pays for the plan may load Razorpay's payment window.
+const payCsp = csp
+  .replace("script-src 'self'", "script-src 'self' https://*.razorpay.com")
+  .replace("img-src 'self'", "img-src 'self' https://*.razorpay.com")
+  .replace("connect-src 'self'", "connect-src 'self' https://*.razorpay.com")
+  .replace("form-action 'self'", "form-action 'self' https://*.razorpay.com") + "; frame-src https://*.razorpay.com";
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@fashionos/core", "@fashionos/db", "@fashionos/themes", "@fashionos/ui"],
   poweredByHeader: false,
@@ -39,6 +46,7 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000" },
         ],
       },
+      { source: "/:shop/plan/pay", headers: [{ key: "Content-Security-Policy", value: payCsp }] },
     ];
   },
 };

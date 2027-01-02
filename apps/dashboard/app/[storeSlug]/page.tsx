@@ -1,4 +1,4 @@
-import { formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, photoMbUsed, showMb, variantLabel } from "@fashionos/core";
+import { monthlyPrice, formatPaise, getLimits, listOrders, LOW_STOCK, lowStock, parseHome, parseProfile, photoMbUsed, showMb, variantLabel } from "@fashionos/core";
 import { withStore } from "@fashionos/db";
 import { Badge, buttonClasses, Card, CheckIcon, EmptyState, OrderIcon, PageHeader, PlusIcon, Stat } from "@fashionos/ui";
 import Link from "next/link";
@@ -119,7 +119,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
       <Card title="Your plan">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="font-semibold">{store.plan.name}</p>
-          <p className="text-sm text-stone-500">{formatPaise(store.plan.pricePaise)} a month · {limits.staffLogins === -1 ? "Unlimited staff logins" : `${limits.staffLogins} staff ${limits.staffLogins === 1 ? "login" : "logins"}`}</p>
+          <p className="text-sm text-stone-500">{formatPaise(monthlyPrice(store))} a month · {limits.staffLogins === -1 ? "Unlimited staff logins" : `${limits.staffLogins} staff ${limits.staffLogins === 1 ? "login" : "logins"}`}</p>
         </div>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           {limits.products > 0 && <Used part={products / limits.products} text={`${products} of ${limits.products} products used`} />}

@@ -1,4 +1,4 @@
-import { formatPaise } from "@fashionos/core";
+import { feeState, formatPaise, monthlyPrice, type FeeState } from "@fashionos/core";
 import { Badge, Table } from "@fashionos/ui";
 import Link from "next/link";
 import { date } from "@/lib/format";
@@ -10,18 +10,27 @@ export function StatusBadge({ status }: { status: keyof typeof tones }) {
   return <Badge tone={tones[status]}>{statusLabels[status]}</Badge>;
 }
 
+const fees = { new: ["neutral", "Not paid yet"], paid: ["green", "Paid"], soon: ["amber", "Ends this week"], late: ["red", "Overdue"] } as const;
+export const feeLabels = Object.fromEntries(Object.entries(fees).map(([state, [, label]]) => [state, label])) as Record<FeeState, string>;
+
+export function FeeBadge({ state }: { state: FeeState }) {
+  return <Badge tone={fees[state][0]}>{fees[state][1]}</Badge>;
+}
+
 export interface ShopRow {
   id: string;
   name: string;
   slug: string;
   status: keyof typeof tones;
   createdAt: Date;
+  paidUntil: Date | null;
+  planOverrides: unknown;
   plan: { name: string; pricePaise: number };
 }
 
 export function ShopTable({ shops }: { shops: ShopRow[] }) {
   return (
-    <Table head={["Shop", "Plan", "Status", "Created", "Monthly"]}>
+    <Table head={["Shop", "Plan", "Status", "Created", "Fee", "Monthly"]}>
       {shops.map((shop) => (
         <tr key={shop.id} className="hover:bg-stone-50">
           <td>
@@ -31,7 +40,8 @@ export function ShopTable({ shops }: { shops: ShopRow[] }) {
           <td>{shop.plan.name}</td>
           <td><StatusBadge status={shop.status} /></td>
           <td className="whitespace-nowrap text-stone-500">{date(shop.createdAt)}</td>
-          <td className="text-right tabular-nums">{formatPaise(shop.plan.pricePaise)}</td>
+          <td><FeeBadge state={feeState(shop.paidUntil)} /></td>
+          <td className="text-right tabular-nums">{formatPaise(monthlyPrice(shop))}</td>
         </tr>
       ))}
     </Table>

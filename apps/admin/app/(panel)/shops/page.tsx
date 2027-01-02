@@ -2,8 +2,9 @@ import { isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { Card, controlClasses, EmptyState, PageHeader, StoreIcon } from "@fashionos/ui";
 import { Pager, SearchBar } from "@/components/list-controls";
-import { ShopTable, statusLabels } from "@/components/shop-table";
+import { feeLabels, ShopTable, statusLabels } from "@/components/shop-table";
 import { requirePlatformAdmin } from "@/lib/auth";
+import { feeWhere } from "@/lib/fees";
 import { queryText } from "@/lib/format";
 
 const PAGE = 25;
@@ -13,12 +14,14 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
   const params = await searchParams;
   const q = queryText(params.q);
   const status = (Object.keys(statusLabels) as (keyof typeof statusLabels)[]).find((s) => s === params.status);
+  const fee = (Object.keys(feeLabels) as (keyof typeof feeLabels)[]).find((f) => f === params.fee);
   const cursor = isId(params.cursor) ? params.cursor : undefined;
 
   const last = cursor ? await getDb().store.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } }) : null;
   const shops = await getDb().store.findMany({
     where: {
       status,
+      ...(fee && feeWhere(fee)),
       ...(last && { AND: { OR: [{ createdAt: { lt: last.createdAt } }, { createdAt: last.createdAt, id: { lt: last.id } }] } }),
       ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { slug: { contains: q, mode: "insensitive" } }] }),
     },
@@ -40,9 +43,16 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
               {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
+          <label>
+            <span className="sr-only">Monthly fee</span>
+            <select name="fee" defaultValue={fee ?? ""} className={`${controlClasses} !mt-0 !w-auto`}>
+              <option value="">Any fee</option>
+              {Object.entries(feeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
         </SearchBar>
         {page.length === 0 ? <EmptyState icon={<StoreIcon />} title="No shops found" /> : <ShopTable shops={page} />}
-        <Pager path="/shops" query={{ q, status: status ?? "" }} paged={!!cursor} next={shops.length > PAGE ? page.at(-1)?.id : undefined} />
+        <Pager path="/shops" query={{ q, status: status ?? "", fee: fee ?? "" }} paged={!!cursor} next={shops.length > PAGE ? page.at(-1)?.id : undefined} />
       </Card>
     </>
   );

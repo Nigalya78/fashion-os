@@ -18,7 +18,7 @@ export type Raisable = keyof typeof RAISABLE;
 const STATUSES: StoreStatus[] = ["ACTIVE", "READ_ONLY", "PAUSED"];
 
 /** Checked here as well as on the page, then the shop is changed and logged together. */
-async function change(
+export async function change(
   actorId: string,
   storeId: string,
   action: string,

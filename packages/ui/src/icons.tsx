@@ -29,5 +29,6 @@ export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CheckIcon = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 export const SignOutIcon = icon(<><path d="M10 4H5v16h5" /><path d="M15 8l4 4-4 4M19 12H9" /></>);
 export const CashIcon = icon(<><path d="M3 6h18v12H3z" /><circle cx="12" cy="12" r="2.8" /><path d="M6.5 9.5v.01M17.5 14.5v.01" strokeWidth={2.6} /></>);
+export const ChartIcon = icon(<><path d="M4 4v16h16" /><path d="M8 16v-4M12 16V8M16 16v-6" /></>);
 export const SizeIcon = icon(<><path d="M3 8h18v8H3z" /><path d="M7 8v3M11 8v4M15 8v3M19 8v4" /></>);
 export const UserCheckIcon = icon(<><circle cx="10" cy="8" r="4" /><path d="M3 21a7 7 0 0 1 11-5.7M15 18l2 2 4-4" /></>);

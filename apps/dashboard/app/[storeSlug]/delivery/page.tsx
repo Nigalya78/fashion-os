@@ -7,7 +7,7 @@ export default async function Delivery({ params }: { params: Promise<{ storeSlug
   const store = await requireShopPage(params);
   return (
     <>
-      <PageHeader title="Delivery" description="Where you deliver, what it costs there and how long it takes." />
+      <PageHeader title="Delivery" description="What delivery costs and how long it takes." />
       <DeliveryEditor storeSlug={store.slug} shipping={parseShipping(store.shipping)} />
     </>
   );

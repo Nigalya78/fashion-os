@@ -9,7 +9,7 @@ import { Totals } from "./totals";
 
 type Errors = Record<string, string>;
 
-interface Delivery { pincode: string; setPincode: (value: string) => void; quote: ReturnType<typeof quoteDelivery>; subtotalPaise: number; discountPaise: number; totalPaise: number }
+interface Delivery { pincode: string; setPincode: (value: string) => void; quote: ReturnType<typeof quoteDelivery>; days: string; subtotalPaise: number; discountPaise: number; totalPaise: number }
 const DeliveryContext = createContext<Delivery | null>(null);
 const useDelivery = () => useContext(DeliveryContext)!;
 
@@ -20,16 +20,15 @@ export function CheckoutDelivery({ shipping, subtotalPaise, discountPaise, pinco
   const [pincode, setPincode] = useState(first);
   const quote = quoteDelivery(shipping, pincode.trim(), subtotalPaise);
   const totalPaise = subtotalPaise - discountPaise + (quote.paise ?? 0);
-  return <DeliveryContext value={{ pincode, setPincode, quote, subtotalPaise, discountPaise, totalPaise }}>{children}</DeliveryContext>;
+  return <DeliveryContext value={{ days: deliveryDays(shipping), pincode, setPincode, quote, subtotalPaise, discountPaise, totalPaise }}>{children}</DeliveryContext>;
 }
 
 export function CheckoutTotals() {
-  const { quote, subtotalPaise, discountPaise, totalPaise } = useDelivery();
-  const days = quote.rate && deliveryDays(quote.rate);
+  const { quote, days, subtotalPaise, discountPaise, totalPaise } = useDelivery();
   return (
     <div aria-live="polite">
       <Totals subtotalPaise={subtotalPaise} discountPaise={discountPaise} shippingPaise={quote.paise} totalPaise={totalPaise} unknown={quote.refused ? "Not available" : "Enter your pincode"} />
-      {days && <p className="mt-3 text-sm">Arrives in {days}</p>}
+      {days && !quote.refused && <p className="mt-3 text-sm">Arrives in {days}</p>}
     </div>
   );
 }

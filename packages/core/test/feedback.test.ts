@@ -105,14 +105,16 @@ describe("delivery by place", () => {
   });
 
   it("charges by the closest place, at checkout too", async () => {
-    await save({ flat: "120", places: [
-      { name: "Tamil Nadu", areas: "60, 61, 62, 63, 64", flat: "60", freeAbove: "2000", minDays: "2", maxDays: "4" },
+    await save({ flat: "120", freeAbove: "2000", minDays: "2", maxDays: "4", places: [
+      { name: "Tamil Nadu", areas: "60, 61, 62, 63, 64", flat: "60" },
       { name: "Madurai", areas: "625 625", flat: "0" }, { name: "Hills", areas: "625501", flat: "90" },
     ] });
     const shipping = await saved();
     expect(["625001", "625501", "641001", "110001"].map((p) => rateFor(shipping, p)!.flatPaise)).toEqual([0, 9000, 6000, 12000]);
     expect(quoteDelivery(shipping, "", 50000)).toMatchObject({ paise: null, refused: false });
-    expect(quoteDelivery(shipping, "641001", 200000).paise).toBe(0);
+    // Free from the same amount everywhere, so then no pincode is needed to know it.
+    for (const pincode of ["641001", "110001", ""]) expect(quoteDelivery(shipping, pincode, 200000).paise).toBe(0);
+    expect(deliveryDays(shipping)).toBe("2 to 4 working days");
     const buy = (pincode: string, total: number) => placeOrder({ storeId: shop.id, lines: [{ variantId, quantity: 1 }], address: { ...address, pincode }, checkoutKey: randomUUID(), expectedTotalPaise: total });
     expect(await buy("625001", 50000)).toMatchObject({ shippingPaise: 0 });
     await expect(buy("110001", 50000)).rejects.toThrow("Prices have changed");

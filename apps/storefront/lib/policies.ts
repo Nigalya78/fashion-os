@@ -1,4 +1,4 @@
-import { allRates, deliveryDays, parseProfile, parseShipping, paymentChoices } from "@fashionos/core";
+import { deliveryDays, parseProfile, parseShipping, paymentChoices } from "@fashionos/core";
 import { deliveryTerms } from "./delivery";
 
 type Section = { title: string; text: string };
@@ -12,12 +12,11 @@ export function policy(name: PolicyName, shop: Shop): Section[] {
   const shipping = parseShipping(shop.shipping);
   const { returns } = parseProfile(shop.profile);
   const choices = paymentChoices(shop.payment);
-  const times = [...new Set(allRates(shipping).map(deliveryDays))];
-  const days = times.length === 1 ? times[0] : "";
+  const days = deliveryDays(shipping);
   if (name === "shipping") {
     return [
       { title: "Delivery charge", text: `${deliveryTerms(shop.shipping)} The exact charge is shown before you order.` },
-      ...(days || times.some(Boolean) ? [{ title: "How long it takes", text: days ? `Orders usually arrive in ${days}.` : "It depends on where you live. Check your pincode on any product page." }] : []),
+      ...(days ? [{ title: "How long it takes", text: `Orders usually arrive in ${days}.` }] : []),
       { title: "Where we deliver", text: shipping.elsewhere ? "We deliver to pincodes across India." : "We deliver to selected pincodes. Check yours on any product page." },
       { title: "Following your order", text: "Use Track order with your order number and mobile number. Courier details appear there once the order is sent." },
       { title: "Payment", text: [

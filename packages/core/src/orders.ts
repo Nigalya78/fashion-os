@@ -1,7 +1,7 @@
 import { getDb, withStore, type Order, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine, type Rate } from "./checkout-rules";
+import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, paymentChoices, quoteDelivery, upiPattern, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
@@ -369,29 +369,27 @@ export async function bestsellerIds(storeId: string, take = 12): Promise<string[
 // ---------- delivery charges ----------
 
 /** What the dashboard sends: rupees and days as typed. */
-interface RateInput { flat?: string; freeAbove?: string; minDays?: string; maxDays?: string }
-export interface DeliveryInput extends RateInput { elsewhere?: boolean; places?: (RateInput & { name?: string; areas?: string })[] }
+export interface DeliveryInput {
+  /** The charge outside the places. */
+  flat?: string; elsewhere?: boolean; places?: { name?: string; areas?: string; flat?: string }[];
+  freeAbove?: string; minDays?: string; maxDays?: string;
+}
 
 /** `where` starts the message, so the seller knows which place is meant. */
-function readRate(input: RateInput, where: string): Rate {
-  const fail = (message: string, field: string) => new OrderError(where ? `${where}: ${message}` : message, field);
-  const amount = (value: string, field: string) => {
-    try {
-      return rupeesToPaise(value);
-    } catch (error) {
-      throw error instanceof CatalogueError ? fail(error.message, field) : error;
-    }
-  };
-  const days = (value: string, field: string) => {
-    if (!value) return null;
-    const number = Number(value);
-    if (!Number.isInteger(number) || number < 1 || number > 60) throw fail("Enter a number of days from 1 to 60", field);
-    return number;
-  };
-  const [flat, freeAbove, from, to] = [input.flat, input.freeAbove, input.minDays, input.maxDays].map((v) => String(v ?? "").trim()) as [string, string, string, string];
-  const [minDays, maxDays] = [days(from, "minDays"), days(to, "maxDays")];
-  if (minDays && maxDays && minDays > maxDays) throw fail("The longest time is less than the shortest time", "maxDays");
-  return { flatPaise: amount(flat || "0", "flat"), freeAbovePaise: freeAbove ? amount(freeAbove, "freeAbove") : null, minDays, maxDays };
+function readAmount(typed: unknown, field: string, where = ""): number {
+  try {
+    return rupeesToPaise(String(typed ?? "").trim() || "0");
+  } catch (error) {
+    throw error instanceof CatalogueError ? new OrderError(where + error.message, field) : error;
+  }
+}
+
+function readDays(typed: unknown, field: string): number | null {
+  const text = String(typed ?? "").trim();
+  if (!text) return null;
+  const number = Number(text);
+  if (!Number.isInteger(number) || number < 1 || number > 60) throw new OrderError("Enter a number of days from 1 to 60", field);
+  return number;
 }
 
 /** Blank "free above" means never free. Places come first; the rest is what applies everywhere else. */
@@ -414,11 +412,16 @@ export async function setShipping(userId: string, storeSlug: string, input: Deli
       if (owners.has(area)) throw new OrderError(`${area} is in both ${owners.get(area)} and ${name}. Keep it in one.`, "areas");
       owners.set(area, name);
     }
-    return { name, areas, ...readRate(place, name) };
+    return { name, areas, flatPaise: readAmount(place.flat, "flat", `${name}: `) };
   });
   const elsewhere = input.elsewhere !== false;
   if (!elsewhere && !places.length) throw new OrderError("Add a place you deliver to, or deliver everywhere");
-  const shipping = { ...readRate(elsewhere ? input : {}, places.length ? "Everywhere else" : ""), elsewhere, places };
+  const [minDays, maxDays] = [readDays(input.minDays, "minDays"), readDays(input.maxDays, "maxDays")];
+  if (minDays && maxDays && minDays > maxDays) throw new OrderError("The longest time is less than the shortest time", "maxDays");
+  const shipping = {
+    flatPaise: elsewhere ? readAmount(input.flat, "flat") : 0, elsewhere, places,
+    freeAbovePaise: String(input.freeAbove ?? "").trim() ? readAmount(input.freeAbove, "freeAbove") : null, minDays, maxDays,
+  };
   await getDb().store.update({ where: { id: membership.storeId }, data: { shipping } });
 }
 

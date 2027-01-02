@@ -763,8 +763,8 @@ export function suggestProducts(storeId: string, search: string, take = 6) {
     }));
 }
 
-/** Every page a search engine should know about. */
+/** Every page a search engine should know about. One sitemap may hold 50,000; the largest plan has 20,000 products. */
 export function listProductLinks(storeId: string) {
   return withStore(storeId, (tx) =>
-    tx.product.findMany({ where: { status: "ACTIVE", variants: { some: { isActive: true } } }, select: { slug: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 5000 }));
+    tx.product.findMany({ where: { status: "ACTIVE", variants: { some: { isActive: true } } }, select: { slug: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 49_000 }));
 }

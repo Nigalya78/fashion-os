@@ -20,7 +20,7 @@ export function SearchBox({ template, autoFocus = false, onLeave }: { template: 
   const pathname = usePathname();
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
-  const [found, setFound] = useState<Found | null>(null);
+  const [answered, setFound] = useState<Found | null>(null);
   const [open, setOpen] = useState(false);
   const term = text.trim();
 
@@ -42,7 +42,11 @@ export function SearchBox({ template, autoFocus = false, onLeave }: { template: 
 
   // The arrows walk from the box through the links below it.
   function walk(event: KeyboardEvent) {
-    if (event.key === "Escape") return setOpen(false);
+    if (event.key === "Escape") {
+      // The list is about to go, and the focus with it.
+      if (document.activeElement?.matches("[data-found]")) box.current?.querySelector("input")?.focus();
+      return setOpen(false);
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const stops = [...(box.current?.querySelectorAll<HTMLElement>("input, [data-found]") ?? [])];
     const next = stops[stops.indexOf(document.activeElement as HTMLElement) + (event.key === "ArrowDown" ? 1 : -1)];
@@ -54,6 +58,8 @@ export function SearchBox({ template, autoFocus = false, onLeave }: { template: 
     setOpen(false);
     onLeave?.();
   };
+  // While a word is still being typed its last answer stays, so the list does not blink. Another word hides it.
+  const found = answered && (term.startsWith(answered.term) || answered.term.startsWith(term)) ? answered : null;
   const total = found ? found.products.length + found.categories.length : 0;
   const row = "flex items-center gap-3 px-4 py-2 text-sm hover:bg-stone-100 focus:bg-stone-100 focus:outline-none";
 
@@ -66,7 +72,7 @@ export function SearchBox({ template, autoFocus = false, onLeave }: { template: 
           <SearchIcon className="h-5 w-5" />
         </button>
       </form>
-      <p role="status" className="sr-only">{open && found && (total ? `${total} suggestions. Use the down arrow.` : "Nothing found")}</p>
+      <p role="status" className="sr-only">{open && found?.term === term && (total ? `${total} suggestions. Use the down arrow.` : "Nothing found")}</p>
       {open && found && term.length >= 2 && (
         // Keeps the press from moving the focus first, which would close the list under the finger.
         <div onMouseDown={(e) => e.preventDefault()} className="absolute right-0 top-full z-20 mt-2 max-h-[70vh] w-full min-w-72 overflow-y-auto rounded-xl border border-stone-200 bg-white py-2 text-stone-900 shadow-xl">

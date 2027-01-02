@@ -1,4 +1,4 @@
-import { getLimits, listCategories, listProductChoices, mediaUrl } from "@fashionos/core";
+import { getLimits, listCategories, mediaUrl } from "@fashionos/core";
 import { Badge, Card, CategoryIcon, EmptyState, PageHeader } from "@fashionos/ui";
 import { deleteCategoryAction, moveCategoryAction } from "@/app/catalogue-actions";
 import { ActionForm } from "@/components/action-form";
@@ -7,15 +7,11 @@ import { requireShopPage, shopUrl } from "@/lib/shop";
 
 export default async function Categories({ params }: { params: Promise<{ storeSlug: string }> }) {
   const store = await requireShopPage(params);
-  const [categories, choices] = await Promise.all([listCategories(store.id), listProductChoices(store.id)]);
-  const names = new Map(categories.map((c) => [c.id, c.name]));
-  const products = choices.map((p) => ({
-    id: p.id, title: p.title, code: p.code, categoryId: p.categoryId, categoryName: names.get(p.categoryId ?? "") ?? "", photo: p.images[0] ? mediaUrl(p.images[0].key, true) : "",
-  }));
+  const categories = await listCategories(store.id);
   return (
     <>
       <PageHeader title="Categories" description={`Group products so shoppers can browse, such as Sarees or Kurtis. ${categories.length} of ${getLimits(store).categories} used.`} />
-      <div className="space-y-3"><CategoryEditor storeSlug={store.slug} products={products} startOpen={categories.length === 0} /></div>
+      <div className="space-y-3"><CategoryEditor storeSlug={store.slug} startOpen={categories.length === 0} /></div>
       <Card flush>
         {categories.length === 0 ? (
           <EmptyState icon={<CategoryIcon />} title="No categories yet">Add one above and it appears in your shop.</EmptyState>
@@ -31,12 +27,12 @@ export default async function Categories({ params }: { params: Promise<{ storeSl
                     <p className="font-semibold">{c.name} {!c.isVisible && <Badge>Hidden</Badge>}</p>
                     {c._count.products > 0
                       ? <p className="text-sm text-stone-500">{c._count.products} {c._count.products === 1 ? "product" : "products"}</p>
-                      : <p className="text-sm text-amber-800">No products yet. Press Edit to choose some.</p>}
+                      : <p className="text-sm text-amber-800">No products yet. Choose this category when you add or edit a product.</p>}
                     {c.description && <p className="mt-1 text-sm text-stone-600">{c.description}</p>}
                     {c.isVisible && <a href={`${shopUrl(store.slug)}/c/${encodeURIComponent(c.slug)}`} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline">See it in your shop</a>}
                   </div>
                 </div>
-                <CategoryEditor storeSlug={store.slug} products={products}
+                <CategoryEditor storeSlug={store.slug}
                   category={{ id: c.id, name: c.name, description: c.description, isVisible: c.isVisible, image: c.imageKey && mediaUrl(c.imageKey, true) }} />
                 <div className="flex flex-wrap gap-1">
                     {index > 0 && <ActionForm action={moveCategoryAction.bind(null, store.slug, c.id, "up")} submit="↑ Up" variant="ghost" quiet />}

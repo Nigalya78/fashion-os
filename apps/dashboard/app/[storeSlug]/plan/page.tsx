@@ -29,7 +29,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           <Badge tone={tone}>{label}</Badge>
         </div>
         {store.paidUntil && <p className="mt-2 text-sm">{store.paidUntil > now ? "Paid until" : "The time you paid for ended on"} <strong>{date(store.paidUntil)}</strong>.</p>}
-        <p className="mt-2 text-sm text-stone-500">{[room(limits.products, "products"), limits.photoMb === -1 ? "unlimited photos" : `${showMb(limits.photoMb)} for photos`, room(limits.staffLogins, "staff logins")].join(" · ")}</p>
+        <p className="mt-2 text-sm text-stone-500">{[room(limits.products, "products"), limits.photoMb === -1 ? "unlimited photos" : `${showMb(limits.photoMb)} for photos`, room(limits.staffLogins, limits.staffLogins === 1 ? "staff login" : "staff logins")].join(" · ")}</p>
       </Card>
       {monthlyPrice(store, start) > 0 && (billingReady() ? (
         <Card title={store.paidUntil && store.paidUntil > now ? "Pay for more time" : "Pay"} description="You pay ahead. Nothing is taken by itself." className="max-w-2xl">

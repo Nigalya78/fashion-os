@@ -73,11 +73,16 @@ function variantRows(form: FormData): unknown {
   }
 }
 
-export async function createCategoryAction(storeSlug: string, _: FormState, form: FormData) {
-  return run(storeSlug, (shop) => createCategory(shop, form.get("name"), categoryDetails(form)));
+/** Returns the new id, so the browser can send the picture after it. */
+export async function createCategoryAction(storeSlug: string, form: FormData): Promise<FormState & { id?: string }> {
+  let id = "";
+  const result = await run(storeSlug, async (shop) => {
+    id = (await createCategory(shop, form.get("name"), categoryDetails(form))).id;
+  });
+  return { ...result, id };
 }
 
-export async function updateCategoryAction(storeSlug: string, categoryId: string, _: FormState, form: FormData) {
+export async function updateCategoryAction(storeSlug: string, categoryId: string, form: FormData) {
   return run(storeSlug, (shop) => updateCategory(shop, categoryId, form.get("name"), categoryDetails(form)));
 }
 

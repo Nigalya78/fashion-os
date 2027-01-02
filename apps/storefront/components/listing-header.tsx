@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pieces } from "@/lib/pieces";
 import { Photo } from "./photo";
 import type { Template } from "./shop-nav";
 
@@ -23,7 +24,7 @@ export function ListingHeader({ template, eyebrow, title, text, count, imageKey 
           <p className="shop-eyebrow">{eyebrow}</p>
           <h1 className="shop-heading shop-title break-words">{title}</h1>
           {text && <p className="mt-2 text-sm opacity-75 sm:text-base">{text}</p>}
-          {count !== undefined && <p className="mt-2 text-sm opacity-75">{count} {count === 1 ? "piece" : "pieces"}</p>}
+          {count !== undefined && <p className="mt-2 text-sm opacity-75">{pieces(count)}</p>}
         </div>
         {imageKey && <Photo photoKey={imageKey} alt="" eager sizes="144px" className={`flex-none object-cover ${look.image}`} />}
       </div>

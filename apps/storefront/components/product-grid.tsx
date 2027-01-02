@@ -36,13 +36,13 @@ export async function ProductListing({ storeId, categorySlug, filters, path }: {
 
   return (
     <>
-      <FilterPanel filters={filters} path={path} sizes={sizes} colours={colours} />
+      {(narrowed || products.length > 0) && <FilterPanel filters={filters} path={path} sizes={sizes} colours={colours} />}
 
       {products.length === 0 ? (
         <div className="py-20 text-center">
-          <p className="shop-heading text-2xl font-semibold text-[var(--shop-primary)]">{narrowed ? "Nothing matched" : "New arrivals are coming soon"}</p>
-          <p className="mt-2 text-sm opacity-70">{narrowed ? "Try removing a filter or using a shorter word." : "Please visit again."}</p>
-          {narrowed && <Link href={path} className="shop-button mt-6">See everything</Link>}
+          <p className="shop-heading text-2xl font-semibold text-[var(--shop-primary)]">{filters.cursor ? "That was everything" : narrowed ? "Nothing matched" : "New arrivals are coming soon"}</p>
+          <p className="mt-2 text-sm opacity-70">{filters.cursor ? "There are no more products after the last page." : narrowed ? "Try removing a filter or using a shorter word." : "Please visit again."}</p>
+          {(narrowed || filters.cursor) && <Link href={path} className="shop-button mt-6">See everything</Link>}
         </div>
       ) : <ProductList products={products} />}
       {nextCursor && (

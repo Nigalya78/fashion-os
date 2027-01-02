@@ -17,6 +17,6 @@ export async function GET(request: Request) {
   const [products, categories] = await Promise.all([found(JSON.stringify([store.id, term]), () => suggestProducts(store.id, term)), getCategories(store.id)]);
   return Response.json({
     products: products.map((p) => ({ href: `/p/${p.slug}`, title: p.title, price: formatPaise(p.minPricePaise), photo: p.images[0] ? mediaUrl(p.images[0].key, true) : "" })),
-    categories: categories.filter((c) => c._count.products > 0 && c.name.toLowerCase().includes(term)).slice(0, 3).map((c) => ({ href: `/c/${c.slug}`, name: c.name })),
+    categories: categories.filter((c) => c.name.toLowerCase().includes(term)).slice(0, 3).map((c) => ({ href: `/c/${c.slug}`, name: c.name })),
   }, { headers: { "Cache-Control": "private, max-age=30" } });
 }

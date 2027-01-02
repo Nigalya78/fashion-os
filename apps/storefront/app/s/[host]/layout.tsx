@@ -51,10 +51,8 @@ export default async function ShopLayout({ params, children }: Props) {
   const store = await getStore((await params).host);
   const theme = parseTheme(store.theme);
   const paused = store.status === "PAUSED";
-  const [cart, all, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
+  const [cart, categories, saved, offers] = await Promise.all([readCart(), paused ? [] : getCategories(store.id), readWishlist(), paused ? false : hasOffers(store.id)]);
   const profile = parseProfile(store.profile);
-  // Menus leave out categories with nothing to show yet.
-  const categories = all.filter((c) => c._count.products > 0);
   const items = cart.reduce((sum, line) => sum + line.quantity, 0);
   const style = themeCssVariables(theme) as CSSProperties;
   const template = theme.style;

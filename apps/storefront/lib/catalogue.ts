@@ -6,8 +6,11 @@ import { ttlCache } from "./ttl-cache";
 // Browsing reads are shared between shoppers for a short time. Keys start with the storeId.
 // Product pages, carts and checkout always read live stock and prices.
 const TTL_MS = 30_000;
-const categories = ttlCache<Awaited<ReturnType<typeof listCategories>>>(TTL_MS);
-const pages = ttlCache<Awaited<ReturnType<typeof listProducts>>>(TTL_MS);
+// Shorter: a seller who adds a category or product goes straight to the shop to look for it.
+// Both the same, so a category does not count a product its page still hides.
+const FRESH_MS = 5_000;
+const categories = ttlCache<Awaited<ReturnType<typeof listCategories>>>(FRESH_MS);
+const pages = ttlCache<Awaited<ReturnType<typeof listProducts>>>(FRESH_MS);
 const facets = ttlCache<Awaited<ReturnType<typeof listFacets>>>(TTL_MS);
 
 export const getCategories = cache((storeId: string) => categories(storeId, () => listCategories(storeId, { activeOnly: true })));

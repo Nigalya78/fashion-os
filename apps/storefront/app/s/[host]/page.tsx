@@ -22,7 +22,7 @@ export default async function ShopHome({ params }: Props) {
   const template = parseTheme(store.theme).style;
   const show = home.sections;
   const { words } = home;
-  const [all, { products, nextCursor }, onOffer, cheapest, dearest, bestsellers] = await Promise.all([
+  const [categories, { products, nextCursor }, onOffer, cheapest, dearest, bestsellers] = await Promise.all([
     getCategories(store.id),
     getProductPage(store.id),
     getProductPage(store.id, undefined, readFilters({ offer: "1", stock: "1" })),
@@ -32,7 +32,6 @@ export default async function ShopHome({ params }: Props) {
   ]);
   const slides = home.banners.filter((b) => bannerState(b) === "live")
     .map(({ id, heading, text, button, link, imageKey }) => ({ id, heading, text, button, link, image: imageKey && mediaUrl(imageKey) }));
-  const categories = all.filter((c) => c._count.products > 0);
   const profile = parseProfile(store.profile);
   // Full rows of four once there are enough to choose from.
   const latest = products.slice(0, products.length > 4 ? Math.min(8, products.length - (products.length % 4)) : 4);

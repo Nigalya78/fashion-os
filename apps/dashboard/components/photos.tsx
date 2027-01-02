@@ -3,8 +3,7 @@
 import { Button } from "@fashionos/ui";
 import { useState, useTransition } from "react";
 import {
-  mainProductImageAction, productImageVariantsAction, removeCategoryImageAction, removeProductImageAction,
-  uploadCategoryImageAction, uploadProductImageAction, type FormState,
+  mainProductImageAction, productImageVariantsAction, removeProductImageAction, uploadProductImageAction, type FormState,
 } from "@/app/catalogue-actions";
 
 /** Shrinks a phone photo in the browser, so uploads are quick and within the limit. */
@@ -129,20 +128,6 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
         <Picker label={photos.length ? "Add more photos" : "Add photos"} multiple busy={busy}
           onPick={(files) => run(() => send(files.slice(0, max - photos.length), (form) => uploadProductImageAction(storeSlug, productId, form)))} />
       )}
-    </div>
-  );
-}
-
-export function CategoryPhoto({ storeSlug, categoryId, hasPhoto }: { storeSlug: string; categoryId: string; hasPhoto: boolean }) {
-  const { busy, error, run } = useWork();
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Picker label={hasPhoto ? "Change picture" : "Add a picture"} busy={busy}
-          onPick={(files) => run(() => send(files, (form) => uploadCategoryImageAction(storeSlug, categoryId, form)))} />
-        {hasPhoto && <Button type="button" variant="danger" disabled={busy} onClick={() => run(() => removeCategoryImageAction(storeSlug, categoryId))}>Remove picture</Button>}
-      </div>
-      <Problem text={error} />
     </div>
   );
 }

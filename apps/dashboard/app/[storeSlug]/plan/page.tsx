@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { date } from "@/lib/format";
 import { getAnyMembership } from "@/lib/shop";
+import { at } from "@/lib/base-path";
 
 const states = { new: ["neutral", "Not paid yet"], paid: ["green", "Paid"], soon: ["amber", "Ends soon"], late: ["red", "Payment due"] } as const;
 
@@ -38,7 +39,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
         </Card>
       )}
       {billingReady() ? (
-        <form action={`/${store.slug}/plan/pay`} method="get" className="max-w-2xl space-y-4">
+        <form action={at(`/${store.slug}/plan/pay`)} method="get" className="max-w-2xl space-y-4">
           <p className="text-sm text-stone-600">You pay ahead, and nothing is taken by itself. Pay for a year and two months are free.</p>
           {packs.map(({ plan, upgrade, as }, at) => (
             <Card key={plan.id} title={upgrade ? `Move up to ${plan.name}` : running ? `More time on ${plan.name}` : plan.name} description={upgrade || !running ? holds(as).join(" · ") : undefined}>
@@ -58,7 +59,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           ))}
           <button className={buttonClasses()}>Pay online</button>
           {/* A full page load, so the notice above is up to date too. */}
-          {open && <p className="text-sm text-stone-500">Already paid, but not shown here? <a href={`/${store.slug}/plan/done`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">Check my payment</a></p>}
+          {open && <p className="text-sm text-stone-500">Already paid, but not shown here? <a href={at(`/${store.slug}/plan/done`)} className="inline-block py-1 font-semibold text-brand-700 hover:underline">Check my payment</a></p>}
           {running && packs.length < 2 && <p className="text-sm text-stone-500">You can choose a smaller pack when the time you paid for ends.</p>}
         </form>
       ) : <p className="max-w-2xl text-sm text-stone-500">FashionOS will tell you how to pay. Your shop stays open.</p>}

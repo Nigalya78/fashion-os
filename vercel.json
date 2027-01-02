@@ -1,0 +1,90 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "shops": {
+      "root": "apps/storefront",
+      "framework": "nextjs",
+      "buildCommand": "cd ../.. && npx turbo run build --filter=@fashionos/storefront"
+    },
+    "dashboard": {
+      "root": "apps/dashboard",
+      "framework": "nextjs",
+      "buildCommand": "cd ../.. && npx turbo run build --filter=@fashionos/dashboard"
+    },
+    "admin": {
+      "root": "apps/admin",
+      "framework": "nextjs",
+      "buildCommand": "cd ../.. && npx turbo run build --filter=@fashionos/admin"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/app",
+      "has": [
+        {
+          "type": "host",
+          "value": "myfashionos.vercel.app"
+        }
+      ],
+      "destination": {
+        "service": "dashboard"
+      }
+    },
+    {
+      "source": "/app/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "myfashionos.vercel.app"
+        }
+      ],
+      "destination": {
+        "service": "dashboard"
+      }
+    },
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "myfashionos.vercel.app"
+        }
+      ],
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "myfashionos.vercel.app"
+        }
+      ],
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "shops"
+      }
+    }
+  ],
+  "crons": [
+    {
+      "path": "/app/api/unpaid",
+      "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/app/api/fees",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/app/api/domains",
+      "schedule": "30 1 * * *"
+    }
+  ]
+}

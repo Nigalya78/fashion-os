@@ -3,13 +3,10 @@
 import { PASSWORD_MAX, PASSWORD_MIN, personName } from "@fashionos/core/validation";
 import { AuthShell, Button, Field } from "@fashionos/ui";
 import { TwoStep } from "@fashionos/ui/two-step";
-import { twoFactorClient } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-
-const authClient = createAuthClient({ plugins: [twoFactorClient()] });
+import { authClient } from "@/lib/auth-client";
 
 export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; next?: string }) {
   // Only an invite link may be returned to, so this cannot send anyone to another site.

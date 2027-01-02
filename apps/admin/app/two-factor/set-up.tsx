@@ -1,11 +1,8 @@
 "use client";
 
 import { TwoStepSetUp } from "@fashionos/ui/two-step-setup";
-import { twoFactorClient } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
 import { useRouter } from "next/navigation";
-
-const authClient = createAuthClient({ plugins: [twoFactorClient()] });
+import { authClient } from "@/lib/auth-client";
 
 export function SetUp() {
   const router = useRouter();

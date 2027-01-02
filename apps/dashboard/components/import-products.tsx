@@ -5,6 +5,7 @@ import { Button, buttonClasses, Card, controlClasses } from "@fashionos/ui";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { checkImportAction, importProductsAction } from "@/app/catalogue-actions";
+import { at } from "@/lib/base-path";
 
 const SHOWN = 8;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -60,7 +61,7 @@ export function ImportProducts({ storeSlug }: { storeSlug: string }) {
       <Card title="1. Your list" description="One line for each size or colour. Lines with the same name become one product.">
         <p className="mb-4 text-sm text-stone-600">
           The first line names the columns. Name, Price and Stock are needed; the rest can be left out.{" "}
-          <a href={`/${storeSlug}/products/import/example`} download className="font-semibold text-brand-700 underline">Download an example to fill in</a>
+          <a href={at(`/${storeSlug}/products/import/example`)} download className="font-semibold text-brand-700 underline">Download an example to fill in</a>
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-stone-300 p-4 text-center text-sm hover:border-brand-600 focus-within:border-brand-600">

@@ -3,6 +3,7 @@
 import { Button, controlClasses, Select } from "@fashionos/ui";
 import { useState, useTransition } from "react";
 import { createInviteAction } from "@/app/shop-actions";
+import { at } from "@/lib/base-path";
 
 /** Makes a link to send over WhatsApp. No email is needed. */
 export function InviteLink({ storeSlug, shopName }: { storeSlug: string; shopName: string }) {
@@ -17,7 +18,7 @@ export function InviteLink({ storeSlug, shopName }: { storeSlug: string; shopNam
     setError(result.error ?? "");
     // A refused second try must not lose the link already made.
     if (!result.path) return;
-    setLink(`${window.location.origin}${result.path}`);
+    setLink(`${window.location.origin}${at(result.path)}`);
     setCopied(false);
   });
 

@@ -8,14 +8,17 @@ import { PASSWORD_MAX, PASSWORD_MIN, personName } from "./validation";
 interface AuthOptions {
   /** Keeps dashboard and admin sessions apart (localhost ports share cookies). */
   app: "dashboard" | "admin";
+  /** Where the app is, with the path it lives under, if any. */
   baseURL: string;
   allowSignUp: boolean;
   plugins?: BetterAuthPlugin[];
 }
 
 export function createAuth({ app, baseURL, allowSignUp, plugins = [] }: AuthOptions) {
+  const { origin, pathname } = new URL(baseURL);
   return betterAuth({
-    baseURL,
+    baseURL: origin,
+    basePath: `${pathname.replace(/\/+$/, "")}/api/auth`,
     database: prismaAdapter(getDb(), { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true, disableSignUp: !allowSignUp, minPasswordLength: PASSWORD_MIN, maxPasswordLength: PASSWORD_MAX,

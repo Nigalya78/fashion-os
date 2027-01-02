@@ -3,12 +3,9 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from "@fashionos/core/validation";
 import { Button, Field } from "@fashionos/ui";
 import { TwoStepSetUp } from "@fashionos/ui/two-step-setup";
-import { twoFactorClient } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-
-const authClient = createAuthClient({ plugins: [twoFactorClient()] });
+import { authClient } from "@/lib/auth-client";
 
 export function PasswordForm() {
   const [message, setMessage] = useState<{ error?: string; saved?: boolean }>({});

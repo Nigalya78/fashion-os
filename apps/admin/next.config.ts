@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 // One .env at the repository root for all three apps. On Vercel, project env vars are used.
 config({ path: resolve(process.cwd(), "../../.env"), quiet: true });
 
+// Online, one address holds all three apps, and ADMIN_URL ends in this one's place, such as /app. Here it has a port of its own.
+const basePath = new URL(process.env.ADMIN_URL || "http://localhost:3002").pathname.replace(/\/+$/, "");
+
 // Everything comes from our own origin. Next.js needs inline scripts, and eval in development.
 const dev = process.env.NODE_ENV !== "production";
 const csp = [
@@ -21,6 +24,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  basePath,
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   transpilePackages: ["@fashionos/core", "@fashionos/db", "@fashionos/themes", "@fashionos/ui"],
   poweredByHeader: false,
   async headers() {

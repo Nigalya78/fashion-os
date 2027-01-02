@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { SalesBars } from "@/components/sales-bars";
 import { requireUser } from "@/lib/auth";
 import { getMembership } from "@/lib/shop";
+import { at } from "@/lib/base-path";
 
 const methods: Record<string, string> = { COD: "Cash on delivery", RAZORPAY: "Online", UPI: "UPI ID" };
 
@@ -27,7 +28,7 @@ export default async function Reports({ params, searchParams }: { params: Promis
   return (
     <>
       <PageHeader title="Reports" description="What you sold. Cancelled and unpaid orders are left out."
-        actions={<a href={`/${store.slug}/reports/orders?days=${days}`} download className={buttonClasses("secondary")}>Download orders</a>} />
+        actions={<a href={at(`/${store.slug}/reports/orders?days=${days}`)} download className={buttonClasses("secondary")}>Download orders</a>} />
       <nav aria-label="Period" className="flex flex-wrap items-center gap-1">
         {ranges.map((value) => (
           <Link key={value} href={`?days=${value}`} aria-current={value === days ? "page" : undefined}

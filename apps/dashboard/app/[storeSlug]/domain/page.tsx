@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/action-form";
 import { CopyText } from "@/components/copy-text";
 import { requireUser } from "@/lib/auth";
 import { getMembership, shopUrl } from "@/lib/shop";
+import { at } from "@/lib/base-path";
 
 export default async function WebAddress({ params }: { params: Promise<{ storeSlug: string }> }) {
   const user = await requireUser();
@@ -62,7 +63,7 @@ export default async function WebAddress({ params }: { params: Promise<{ storeSl
           ) : <p role="alert" className="text-sm">We could not look this up just now. Try again in a minute.</p>}
           <div className="mt-6 flex flex-wrap items-start gap-3">
             {/* A full page load, so the menu's link to the shop is up to date too. */}
-            <a href={`/${store.slug}/domain`} className={buttonClasses()}>Check now</a>
+            <a href={at(`/${store.slug}/domain`)} className={buttonClasses()}>Check now</a>
             {remove}
           </div>
         </Card>

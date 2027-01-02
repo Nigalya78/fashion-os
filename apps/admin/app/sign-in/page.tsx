@@ -2,12 +2,9 @@
 
 import { AuthShell, Button, Field } from "@fashionos/ui";
 import { TwoStep } from "@fashionos/ui/two-step";
-import { twoFactorClient } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-
-const authClient = createAuthClient({ plugins: [twoFactorClient()] });
+import { authClient } from "@/lib/auth-client";
 
 export default function AdminSignIn() {
   const router = useRouter();

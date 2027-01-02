@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PayPlan } from "@/components/pay-plan";
 import { requireUser } from "@/lib/auth";
 import { getAnyMembership } from "@/lib/shop";
+import { at } from "@/lib/base-path";
 
 const words = (months: number) => (months === 0 ? "moving up" : months === 1 ? "1 month" : "1 year");
 
@@ -27,8 +28,8 @@ export default async function PayForPlan({ params, searchParams }: { params: Pro
     <>
       <PageHeader title="Pay for your plan" />
       <Card className="max-w-md" title={start ? `${start.pack}, ${words(start.months)}: ${formatPaise(start.amountPaise)}` : "Payment"}>
-        {start ? <PayPlan {...start} what={`${start.pack}, ${words(start.months)}`} email={user.email} shop={store.name} back={`/${store.slug}/plan/done`} /> : <p role="alert" className="text-sm">{problem}</p>}
-        <p className="mt-4 text-sm"><a href={`/${store.slug}/plan`} className="inline-block py-1 font-semibold text-brand-700 hover:underline">Back to your plan</a></p>
+        {start ? <PayPlan {...start} what={`${start.pack}, ${words(start.months)}`} email={user.email} shop={store.name} back={at(`/${store.slug}/plan/done`)} /> : <p role="alert" className="text-sm">{problem}</p>}
+        <p className="mt-4 text-sm"><a href={at(`/${store.slug}/plan`)} className="inline-block py-1 font-semibold text-brand-700 hover:underline">Back to your plan</a></p>
       </Card>
     </>
   );

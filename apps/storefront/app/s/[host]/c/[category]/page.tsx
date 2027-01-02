@@ -29,7 +29,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   return (
     <>
       <ListingHeader template={parseTheme(store.theme).style} eyebrow="Collection" title={found.name}
-        text={found.description} count={found._count.products} imageKey={found.imageKey} />
+        text={found.description} count={found._count.products} />
       <CategoryChips categories={categories} active={found.slug} />
       {/* The page is found or not before this point, so a missing category still answers 404. */}
       <Suspense key={JSON.stringify(filters)} fallback={<GridSkeleton />}>

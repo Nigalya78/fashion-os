@@ -106,7 +106,7 @@ export function BannerEditor({ storeSlug, banner, links, full }: {
         {picture && <span className="max-w-40 truncate text-xs text-stone-500">{picture.name}</span>}
         {banner?.imageUrl && <Button type="button" variant="ghost" disabled={busy} onClick={() => run(() => removeBannerImageAction(storeSlug, banner.id))}>Remove picture</Button>}
       </div>
-      <p className="text-xs text-stone-500">A wide picture looks best. With no picture, the banner uses your shop colour.</p>
+      <p className="text-xs text-stone-500">With no picture, the banner shows one of your products. Leave words out of the picture: they are added beside it.</p>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {saved && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}
       <Button type="submit" disabled={busy}>{busy ? "Working…" : banner ? "Save banner" : "Add banner"}</Button>

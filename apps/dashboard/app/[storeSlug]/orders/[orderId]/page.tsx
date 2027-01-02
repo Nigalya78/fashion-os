@@ -21,7 +21,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
 
   return (
     <>
-      <Link href={`/${store.slug}/orders`} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+      <Link href={`/${store.slug}/orders`} className="inline-flex items-center gap-1.5 py-1.5 text-sm text-stone-500 hover:text-stone-900">
         <BackIcon className="h-4 w-4" /> Orders
       </Link>
       <PageHeader title={`Order #${order.number}`} description={formatDate(order.createdAt)}
@@ -41,7 +41,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
         <ol aria-label="Progress" className="grid grid-cols-4 gap-2">
           {steps.map((step, i) => (
             <li key={step} aria-current={i === reached ? "step" : undefined}
-              className={`border-t-4 pt-2 text-sm font-medium ${i <= reached ? "border-brand-600 text-stone-900" : "border-stone-200 text-stone-400"}`}>
+              className={`border-t-4 pt-2 text-sm font-medium ${i <= reached ? "border-brand-600 text-stone-900" : "border-stone-200 text-stone-500"}`}>
               <span className="flex items-center gap-1">{i <= reached && <CheckIcon className="h-4 w-4 text-brand-600" />}{statusLabels[step]}</span>
             </li>
           ))}

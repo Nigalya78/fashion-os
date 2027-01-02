@@ -49,9 +49,12 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
       ["/shop", "All products"],
       ...(arrivals ? [["/#new", "New arrivals"] as FooterLink] : []),
       ...(offers ? [["/shop?offer=1", "Offers"] as FooterLink] : []),
-      ...categories.slice(0, 4).map((c): FooterLink => [`/c/${c.slug}`, c.name]),
-      ["/categories", "All categories"],
     ]],
+    // A column of their own, so the shop's links stay short however many there are.
+    ...(categories.length ? [["Categories", [
+      ...categories.slice(0, 6).map((c): FooterLink => [`/c/${c.slug}`, c.name]),
+      ...(categories.length > 6 ? [["/categories", "All categories"] as FooterLink] : []),
+    ]] as [string, FooterLink[]]] : []),
     ["Your orders", [["/track", "Track order"], ["/account", "Your account"], ["/wishlist", "Wishlist"], ["/cart", "Cart"]]],
     ["Information", [
       ["/about", "About us"], ["/contact", "Contact us"],
@@ -61,7 +64,7 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
 
   return (
     <footer className={`mt-16 pb-16 md:pb-0 ${look.footer}`}>
-      <ul className="shop-container grid gap-5 border-b border-current/15 py-7 sm:grid-cols-3">
+      <ul className="shop-container grid gap-4 border-b border-current/15 py-7 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
         {promises.map(([Icon, title, text]) => (
           <li key={title} className="flex items-center gap-3">
             <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full border border-current/25"><Icon className="h-5 w-5" /></span>
@@ -74,44 +77,46 @@ export function ShopFooter({ template, storeName, logo, profile, delivery, payme
           </li>
         ))}
       </ul>
-      <div className="shop-container grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div className="col-span-2 lg:col-span-1 lg:pr-10">
+      <div className="shop-container grid gap-10 py-12 lg:grid-cols-[17rem_1fr] lg:gap-16 lg:py-16">
+        <div className="max-w-sm">
           <Link href="/" className="flex items-center gap-3">
-            {logo && <img src={logo} alt="" loading="lazy" className="h-12 w-12 rounded-full bg-white object-cover" />}
-            <span className="shop-heading break-words text-2xl font-bold">{storeName}</span>
+            {logo && <img src={logo} alt="" loading="lazy" className="h-12 w-12 flex-none rounded-full bg-white object-cover" />}
+            <span className="shop-heading min-w-0 break-words text-2xl font-bold">{storeName}</span>
           </Link>
-          {(profile.tagline || profile.about) && <p className="mt-3 line-clamp-3 max-w-sm text-sm leading-relaxed opacity-70">{profile.tagline || profile.about}</p>}
+          {(profile.tagline || profile.about) && <p className="mt-3 line-clamp-3 text-sm leading-relaxed opacity-75">{profile.tagline || profile.about}</p>}
+          {(profile.phone || profile.address || profile.email) && (
+            <address className="mt-5 space-y-1 text-sm not-italic leading-relaxed">
+              {profile.address && <span className="block opacity-75">{profile.address}</span>}
+              {profile.phone && <a href={`tel:${profile.phone}`} className="block w-fit py-0.5 opacity-75 hover:underline hover:opacity-100">{profile.phone}</a>}
+              {profile.email && <a href={`mailto:${profile.email}`} className="block w-fit break-all py-0.5 opacity-75 hover:underline hover:opacity-100">{profile.email}</a>}
+            </address>
+          )}
           {ways.length > 0 && (
-            <ul className="mt-5 flex gap-2">
+            <ul className="mt-5 flex flex-wrap gap-2">
               {ways.map(([name, href]) => (
                 <li key={name}>
                   <a href={href} aria-label={name} title={name} {...(href.startsWith("http") && { target: "_blank", rel: "noreferrer" })}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-current/25 hover:border-[var(--shop-primary)] hover:bg-[var(--shop-primary)] hover:text-white">
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-current/25 transition-colors hover:border-[var(--shop-primary)] hover:bg-[var(--shop-primary)] hover:text-white">
                     <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5 fill-none stroke-current" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>
                   </a>
                 </li>
               ))}
             </ul>
           )}
-          {(profile.phone || profile.address) && (
-            <address className="mt-5 text-sm not-italic leading-relaxed opacity-70">
-              {profile.address && <span className="block">{profile.address}</span>}
-              {profile.phone && <span className="block">{profile.phone}</span>}
-              {profile.email && <span className="block break-all">{profile.email}</span>}
-            </address>
-          )}
         </div>
-        {columns.map(([title, links]) => (
-          <nav key={title} aria-label={title} className="min-w-0">
-            <h2 className={`text-xs ${look.heading}`}>{title}</h2>
-            <ul className="mt-3 text-sm">
-              {links.map(([href, label]) => <li key={href}><Link href={href} className="inline-block break-words py-1.5 opacity-70 hover:opacity-100 hover:underline">{label}</Link></li>)}
-            </ul>
-          </nav>
-        ))}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-9 border-t border-current/15 pt-9 sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] lg:border-0 lg:pt-1">
+          {columns.map(([title, links]) => (
+            <nav key={title} aria-label={title} className="min-w-0">
+              <h2 className={`text-xs ${look.heading}`}>{title}</h2>
+              <ul className="mt-3 text-sm">
+                {links.map(([href, label]) => <li key={href}><Link href={href} className="inline-block break-words py-1.5 opacity-75 hover:underline hover:opacity-100">{label}</Link></li>)}
+              </ul>
+            </nav>
+          ))}
+        </div>
       </div>
       {/* Kept to the left: the WhatsApp button floats over the right corner. */}
-      <div className="shop-container flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-current/15 py-5 text-xs">
+      <div className="shop-container flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-current/15 py-5 pr-24 text-xs">
         <p className="opacity-75">© {year} {storeName}. All rights reserved.</p>
         <a href="#top" className="py-1 font-semibold hover:underline">Back to top ↑</a>
       </div>

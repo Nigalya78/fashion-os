@@ -24,6 +24,19 @@ export async function saveToWishlist(storeId: string, productId: string, wanted:
   jar.delete("wishlist");
 }
 
+/** Whether a signed-in shopper still has a list in this browser only: from before lists were kept on accounts, or because joining it failed. */
+export async function hasLooseWishlist(storeId: string): Promise<boolean> {
+  return (await savedHere()).length > 0 && !!(await getShopper(storeId));
+}
+
+/** Moves that list to the account. */
+export async function keepWishlist(storeId: string) {
+  const [here, shopper] = await Promise.all([savedHere(), getShopper(storeId)]);
+  if (!shopper || !here.length) return;
+  await changeShopperWishlist(storeId, shopper.id, here);
+  (await cookies()).delete("wishlist");
+}
+
 /** Products looked at lately, newest first. The product page's script writes it. */
 export async function readSeen(): Promise<string[]> {
   return ((await cookies()).get("seen")?.value ?? "").split(".").filter(isId).slice(0, 8);
@@ -77,7 +90,7 @@ export async function enterAccount(storeId: string, token: string) {
   if (shopper) {
     const here = await savedHere();
     const [joined] = await Promise.all([
-      // If this fails the list stays in the browser, where it still counts, and joins with the next heart.
+      // If this fails the list stays in the browser, where it still counts, and the next page tries again.
       here.length ? changeShopperWishlist(storeId, shopper.id, here).then(() => true, () => false) : true,
       claimOrder(storeId, shopper.id, jar.get("last_order")?.value),
     ]);

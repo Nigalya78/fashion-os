@@ -96,6 +96,29 @@ export async function saveShopperAddress(storeId: string, accountId: string, inp
   await withStore(storeId, (tx) => tx.shopperAccount.updateMany({ where: { id: accountId }, data: { address: parsed.data } }));
 }
 
+export async function renameShopper(storeId: string, accountId: string, name: unknown) {
+  const parsed = signUpSchema.pick({ name: true }).safeParse({ name });
+  if (!parsed.success) throw new ShopperError(parsed.error.issues[0]!.message, fieldErrors(parsed.error));
+  await withStore(storeId, (tx) => tx.shopperAccount.updateMany({ where: { id: accountId }, data: { name: parsed.data.name } }));
+}
+
+/** Signs out every other device. Returns the new secret for this one. */
+export async function changeShopperPassword(storeId: string, accountId: string, current: string, password: unknown): Promise<string> {
+  const parsed = newPasswordSchema.safeParse({ password });
+  if (!parsed.success) throw new ShopperError(parsed.error.issues[0]!.message, fieldErrors(parsed.error));
+  const account = await withStore(storeId, (tx) => tx.shopperAccount.findFirst({ where: { id: accountId }, select: { passwordHash: true } }));
+  const wrong = new ShopperError("The current password is not right", { current: "The current password is not right" });
+  if (!account || !(await matches(current.slice(0, PASSWORD_MAX), account.passwordHash))) throw wrong;
+  const passwordHash = await hashPassword(parsed.data.password);
+  await withStore(storeId, async (tx) => {
+    // Only if it is still the password just checked. An unused reset link stops working too.
+    const { count } = await tx.shopperAccount.updateMany({ where: { id: accountId, passwordHash: account.passwordHash }, data: { passwordHash, resetHash: null, resetExpiresAt: null } });
+    if (!count) throw wrong;
+    await tx.shopperSession.deleteMany({ where: { accountId } });
+  });
+  return startSession(storeId, accountId, passwordHash);
+}
+
 /** Adds an order this browser has already proved is theirs, unless someone has it. */
 export async function claimOrder(storeId: string, accountId: string, orderId: string | undefined) {
   if (isId(orderId)) await withStore(storeId, (tx) => tx.order.updateMany({ where: { id: orderId, accountId: null }, data: { accountId } }));

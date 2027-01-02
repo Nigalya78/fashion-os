@@ -2,6 +2,7 @@ import { formatPaise, parseProfile, whatsappUrl, type getOrder } from "@fashiono
 import { CheckIcon } from "@fashionos/ui";
 import Link from "next/link";
 import { PostForm } from "./post-form";
+import { PrintBill } from "./print-bill";
 import { ReviewForms } from "./review-form";
 import { Totals } from "./totals";
 
@@ -22,7 +23,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
 }) {
   const reached = steps.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
-  const { whatsapp, returns: policy } = parseProfile(store.profile);
+  const { whatsapp, returns: policy, address, phone } = parseProfile(store.profile);
   const to = order.shippingAddress as Record<string, string>;
   const heading = order.returnStatus === "RETURNED" ? "was returned" : cancelled ? "was cancelled" : order.status === "CONFIRMED" ? "placed" : steps[reached]?.[1].toLowerCase();
   const note = {
@@ -37,6 +38,13 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
       {!cancelled && (
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--shop-primary)] text-white"><CheckIcon className="h-8 w-8" /></span>
       )}
+      {/* The top of the printed bill. */}
+      <div className="hidden text-left text-sm print:block">
+        <p className="text-xl font-bold">{store.name}</p>
+        {address && <p>{address}</p>}
+        {phone && <p>{phone}</p>}
+        <p className="mt-2">{order.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} · Cash on delivery</p>
+      </div>
       <h1 className="shop-heading mt-6 text-3xl font-semibold">Order #{order.number} {heading}</h1>
       {!cancelled && order.status !== "DELIVERED" && <p className="mt-3 opacity-80">Pay {formatPaise(order.totalPaise)} in cash when it arrives.</p>}
       {kept && (
@@ -46,7 +54,7 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
       )}
       {note && <p role="status" className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{note}</p>}
       {!cancelled && (
-        <ol aria-label="Progress" className="mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">
+        <ol aria-label="Progress" className="print:hidden mt-8 grid grid-cols-4 gap-2 text-xs font-medium sm:text-sm">
           {steps.map(([status, label], i) => (
             <li key={status} aria-current={i === reached ? "step" : undefined}
               className={`border-t-4 pt-2 ${i <= reached ? "border-[var(--shop-primary)]" : "border-current/15 opacity-75"}`}>{label}</li>
@@ -70,12 +78,13 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
           <strong className="block text-stone-900">Deliver to</strong>{to.name}, {to.address}, {to.city}, {to.state} {to.pincode}
         </address>
       </div>
+      {!cancelled && <PrintBill />}
       {!signedIn && !cancelled && (
-        <p className="shop-panel mt-4 !py-4 text-sm text-stone-900">
+        <p className="print:hidden shop-panel mt-4 !py-4 text-sm text-stone-900">
           Keep the order number to track it, or <Link href="/account?new=1" className="font-semibold text-[var(--shop-primary)] underline">create an account</Link> to keep this order there.
         </p>
       )}
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
+      <div className="mt-8 flex flex-wrap justify-center gap-3 print:hidden">
         <form action="/order/again" method="post"><input type="hidden" name="orderId" value={order.id} /><button className="shop-button">Order again</button></form>
         {whatsapp && <a href={whatsappUrl(whatsapp, `Hello, this is about my order #${order.number}.`)} target="_blank" rel="noreferrer" className="shop-button !bg-emerald-700">Message the shop</a>}
         {order.status === "CONFIRMED" && (
@@ -84,14 +93,14 @@ export function OrderView({ order, store, back, kept = false, signedIn, toReview
       </div>
       <ReviewForms orderId={order.id} products={toReview} />
       {order.status === "DELIVERED" && !order.returnStatus && policy && (
-        <details className="shop-panel mt-6 text-left text-stone-900">
+        <details className="print:hidden shop-panel mt-6 text-left text-stone-900">
           <summary className="cursor-pointer font-semibold">Return or exchange</summary>
           <p className="mt-3 whitespace-pre-line text-sm text-stone-600">{policy}</p>
           <PostForm action="/order/return" submit="Ask the shop" className="mt-4 grid gap-4" hidden={{ orderId: order.id, back }}
             fields={[{ name: "reason", label: "What is wrong, and what would you like?", rows: 3, maxLength: 500 }]} />
         </details>
       )}
-      <Link href="/shop" className="mt-6 inline-block py-2 text-sm font-semibold underline underline-offset-4">Continue shopping</Link>
+      <Link href="/shop" className="print:hidden mt-6 inline-block py-2 text-sm font-semibold underline underline-offset-4">Continue shopping</Link>
     </section>
   );
 }

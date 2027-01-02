@@ -18,15 +18,19 @@ type Kind = "colour" | "size" | "extra";
  * Colour, then size, then the seller's own type: a few buttons instead of a long list.
  * Choices that do not exist or are sold out are crossed out.
  */
-export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = false, children }: {
-  options: Option[]; optionName: string; maxQuantity: number; sizeGuide?: boolean; children?: React.ReactNode;
+export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = false, ask = "", children }: {
+  options: Option[]; optionName: string; maxQuantity: number; sizeGuide?: boolean;
+  /** A WhatsApp link asking the shop to say when it is back. The choice is added to it. */
+  ask?: string; children?: React.ReactNode;
 }) {
-  const [chosen, setChosen] = useState<Option>(() => options.find((o) => o.stock > 0) ?? options[0]!);
+  const [picked, setChosen] = useState<Option>(() => options.find((o) => o.stock > 0) ?? options[0]!);
+  // The stock may have changed since it was picked; one the shop has removed counts as sold out.
+  const chosen = options.find((o) => o.id === picked.id) ?? { ...picked, stock: 0 };
   const [quantity, setQuantity] = useState(1);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   // Tells the photo gallery beside this form.
-  useEffect(() => { window.dispatchEvent(new CustomEvent("variantchange", { detail: chosen })); }, [chosen]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent("variantchange", { detail: picked })); }, [picked]);
 
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -72,6 +76,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
     const blank = kind === "size" ? "One size" : "Standard";
     return options.some((o) => o[kind].toLowerCase() === blank.toLowerCase()) ? `${blank} (other)` : blank;
   };
+  const label = (kind: Kind) => (kind === "colour" ? "Colour" : kind === "size" ? "Size" : optionName || "Type");
   /** Keep the earlier choices; follow the new one as closely as the stock allows. */
   const matching = (kind: Kind, value: string) => {
     const earlier = kinds.slice(0, kinds.indexOf(kind));
@@ -101,7 +106,7 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
         {kinds.map((kind) => (
           <fieldset key={kind}>
             <legend className="mb-2 text-sm font-semibold">
-              {kind === "colour" ? "Colour" : kind === "size" ? "Size" : optionName || "Type"}
+              {label(kind)}
               <span className="ml-2 font-normal opacity-75">{named(kind, chosen[kind])}</span>
             </legend>
             <div className="pd-row flex flex-wrap items-center gap-2">
@@ -144,7 +149,15 @@ export function VariantPicker({ options, optionName, maxQuantity, sizeGuide = fa
               <button disabled={!ready || busy} name="next" value="checkout" className="shop-button">Buy now</button>
             </div>
           </>
-        ) : <p className="rounded-lg bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-700">This choice is sold out.</p>}
+        ) : (
+          <div className="rounded-lg bg-stone-100 px-4 py-3 text-sm text-stone-700">
+            <p className="font-semibold">{options.some((o) => o.stock > 0) ? "This choice is sold out." : "This is sold out."}</p>
+            {ask && (
+              <a href={`${ask}${encodeURIComponent(kinds.length ? ` I want ${kinds.map((kind) => `${label(kind)}: ${named(kind, chosen[kind])}`).join(", ")}.` : "")}`}
+                target="_blank" rel="noreferrer" className="shop-button mt-3 !bg-emerald-700">Tell me when it is back</a>
+            )}
+          </div>
+        )}
         <p role="status" className={said ? `rounded-lg px-4 py-3 text-sm font-medium ${said.added ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}` : "sr-only"}>
           {said?.text} {said?.added && <Link href="/cart" className="ml-2 font-bold underline">View cart</Link>}
         </p>

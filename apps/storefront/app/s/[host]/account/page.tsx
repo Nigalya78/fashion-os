@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { AccountForms } from "@/components/account-forms";
 import { orderState } from "@/components/order-view";
+import { PostForm } from "@/components/post-form";
 import { SavedAddress } from "@/components/saved-address";
 import { readCart } from "@/lib/cart";
 import { getShopper, readDetails, readWishlist } from "@/lib/shopper";
@@ -114,6 +115,20 @@ export default async function Account({ params, searchParams }: Props) {
       <section aria-labelledby="address" className="shop-panel text-stone-900">
         <h2 id="address" className="mb-4 font-semibold">Delivery address</h2>
         <SavedAddress saved={address} suggested={{ ...details, name: shopper.name, phone: shopper.phone }} />
+      </section>
+      <section aria-labelledby="settings" className="shop-panel text-stone-900">
+        <h2 id="settings" className="font-semibold">Account settings</h2>
+        <details className="mt-3 border-t border-stone-200 pt-3">
+          <summary className="cursor-pointer py-1 text-sm font-semibold">Change your name</summary>
+          <PostForm action="/account/name" submit="Save name" className="mt-3 grid max-w-sm gap-4" fields={[{ name: "name", label: "Full name", value: shopper.name, autoComplete: "name", maxLength: 80 }]} />
+        </details>
+        <details className="mt-3 border-t border-stone-200 pt-3">
+          <summary className="cursor-pointer py-1 text-sm font-semibold">Change your password</summary>
+          <PostForm action="/account/password" submit="Change password" className="mt-3 grid max-w-sm gap-4" fields={[
+            { name: "current", label: "Current password", type: "password", autoComplete: "current-password", maxLength: 128 },
+            { name: "password", label: "New password", type: "password", autoComplete: "new-password", hint: "At least 8 characters", maxLength: 128 },
+          ]} />
+        </details>
       </section>
     </div>
   );

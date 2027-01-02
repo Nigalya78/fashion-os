@@ -3,7 +3,7 @@ import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProduct, getProduct, requireShop, type Shop } from "../src/catalogue";
 import { answerReturn, cancelOwnOrder, getOrder, placeCodOrder, requestReturn, setTracking, updateOrderStatus } from "../src/orders";
-import { claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
+import { changeShopperPassword, claimOrder, createShopperReset, findShopper, listShopperOrders, ownsOrder, renameShopper, resetShopperPassword, saveShopperAddress, shopperSignIn, shopperSignOut, shopperSignUp } from "../src/shoppers";
 import { listNewAccounts } from "../src/customers";
 import { createStore } from "../src/stores";
 
@@ -79,6 +79,29 @@ describe("shopper accounts", () => {
     expect(await findShopper(shop.id, before)).toBeNull();
     await expect(resetShopperPassword(shop.id, link, "a-third-one")).rejects.toThrow("expired");
     await expect(shopperSignIn(shop.id, who.phone, who.password)).rejects.toThrow("not right");
+  });
+});
+
+describe("account settings", () => {
+  it("changes the name, and the password only with the current one", async () => {
+    const phone = "9876500009";
+    const here = await shopperSignUp(shop.id, { name: "Uma", phone, password: "first-password" });
+    const elsewhere = await shopperSignIn(shop.id, phone, "first-password");
+    const { id } = (await findShopper(shop.id, here))!;
+    await renameShopper(shop.id, id, " Uma Devi ");
+    expect(await findShopper(shop.id, here)).toMatchObject({ name: "Uma Devi" });
+    await expect(renameShopper(shop.id, id, "7")).rejects.toThrow("name");
+    await renameShopper(other.id, id, "Someone else");
+    expect(await findShopper(shop.id, here)).toMatchObject({ name: "Uma Devi" });
+    await expect(changeShopperPassword(shop.id, id, "not-it", "second-password")).rejects.toMatchObject({ fields: { current: expect.any(String) } });
+    await expect(changeShopperPassword(shop.id, id, "first-password", "short")).rejects.toMatchObject({ fields: { password: expect.any(String) } });
+    await expect(changeShopperPassword(other.id, id, "first-password", "second-password")).rejects.toThrow("not right");
+    const link = await createShopperReset(slug, slug, phone);
+    const now = await changeShopperPassword(shop.id, id, "first-password", "second-password");
+    expect(await findShopper(shop.id, now)).not.toBeNull();
+    for (const old of [here, elsewhere]) expect(await findShopper(shop.id, old)).toBeNull();
+    await expect(resetShopperPassword(shop.id, link, "third-password")).rejects.toThrow("expired");
+    await shopperSignIn(shop.id, phone, "second-password");
   });
 });
 

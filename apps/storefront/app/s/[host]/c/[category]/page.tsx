@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { host, category } = await params;
   const store = await getStore(host);
   const found = (await getCategories(store.id)).find((c) => c.slug === decodeURIComponent(category));
-  return { title: found?.name, description: found?.description || undefined };
+  return { title: found?.name, description: found?.description || undefined, ...(found && { alternates: { canonical: `/c/${found.slug}` } }) };
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {

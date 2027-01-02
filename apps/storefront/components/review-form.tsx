@@ -13,7 +13,7 @@ export function ReviewForms({ orderId, products }: { orderId: string; products: 
   const left = products.filter((p) => !sent.includes(p.productId));
   if (!left.length && !sent.length) return null;
   return (
-    <section id="review" className="shop-panel mt-6 text-left text-stone-900">
+    <section id="review" className="print:hidden shop-panel mt-6 text-left text-stone-900">
       <h2 className="mb-4 font-semibold">How was it?</h2>
       {/* Always there, so a screen reader announces the words when they arrive. */}
       <div role="status">

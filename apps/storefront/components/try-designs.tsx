@@ -11,8 +11,9 @@ const pieces = [["Kanchi silk saree", "₹4,999"], ["Anarkali kurti", "₹1,499"
 export function TryDesigns({ signUp, children }: { signUp: string; children: ReactNode }) {
   const [name, setName] = useState("");
   const [style, setStyle] = useState<StyleId>("classic");
-  const [palette, setPalette] = useState<PaletteId>("maroon");
-  const theme = themeFromChoice({ palette, style, letters: "" });
+  const [palette, setPalette] = useState<PaletteId | "own">("maroon");
+  const [own, setOwn] = useState("#1d4ed8");
+  const theme = themeFromChoice({ palette, colour: own, style, letters: "" });
   return (
     <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
       <div>
@@ -40,6 +41,12 @@ export function TryDesigns({ signUp, children }: { signUp: string; children: Rea
                   <input type="radio" name="colour" aria-label={p.name} className="sr-only" checked={p.id === palette} onChange={() => setPalette(p.id)} />
                 </label>
               ))}
+              {/* Opens the phone's or computer's own colour picker. */}
+              <label title="Any colour" className={`relative flex h-10 items-center gap-2 rounded-full border bg-white pl-1 pr-4 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 ${palette === "own" ? "border-stone-900 ring-1 ring-stone-900" : "border-stone-300"}`}>
+                <span aria-hidden className="h-8 w-8 rounded-full" style={{ background: palette === "own" ? own : "conic-gradient(#e11d48, #f59e0b, #16a34a, #0891b2, #4f46e5, #c026d3, #e11d48)" }} />
+                Any colour
+                <input type="color" aria-label="Any colour" value={own} onClick={() => setPalette("own")} onChange={(e) => { setOwn(e.target.value); setPalette("own"); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+              </label>
             </div>
           </fieldset>
           <button type="submit" className="w-full rounded-lg bg-brand-600 px-6 py-3.5 font-semibold text-white hover:bg-brand-700 sm:w-auto">Open your shop</button>

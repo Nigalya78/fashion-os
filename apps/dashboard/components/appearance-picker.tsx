@@ -35,11 +35,11 @@ export function AppearancePicker({ action, shopName, theme }: {
                 </span>
               </label>
             ))}
-            <label className={`${option} items-center`}>
+            <label className={`${option} items-center sm:col-span-2`}>
               <input type="radio" name="palette" value="own" checked={paletteId === "own"} onChange={() => setPalette("own")} className="accent-brand-600" />
-              <span className="text-sm font-medium">My own colour</span>
-              <input type="color" name="colour" value={own} aria-label="My own colour" onChange={(e) => { setOwn(e.target.value); setPalette("own"); }}
-                className="ml-auto h-8 w-12 cursor-pointer rounded border border-stone-300 bg-white p-0.5" />
+              <span className="text-sm"><span className="block font-medium">Any colour you like</span><span className="block text-stone-600">Tap the box to pick one</span></span>
+              <input type="color" name="colour" value={own} aria-label="Any colour you like" onChange={(e) => { setOwn(e.target.value); setPalette("own"); }}
+                className="ml-auto h-11 w-24 flex-none cursor-pointer rounded border border-stone-300 bg-white p-0.5" />
             </label>
           </fieldset>
           {darkened && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-stone-600"><span aria-hidden className="h-5 w-5 flex-none rounded-full" style={{ background: colours.primaryColor }} /> That colour is light, so we use a darker one. White words on your buttons stay easy to read.</p>}

@@ -1,4 +1,4 @@
-import { changeSaved, changeShopperWishlist, claimOrder, findShopper, isId, MAX_SAVED, normaliseCode, ownsOrder } from "@fashionos/core";
+import { isPincode, changeSaved, changeShopperWishlist, claimOrder, findShopper, isId, MAX_SAVED, normaliseCode, ownsOrder } from "@fashionos/core";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { cookieOptions } from "./cart";
@@ -56,6 +56,13 @@ export async function readDetails(): Promise<Record<string, string>> {
   } catch {
     return {};
   }
+}
+
+/** Where they want it delivered: what they last checked, then their account's address, then what this device remembers. */
+export async function readPincode(storeId: string): Promise<string> {
+  const [jar, shopper, details] = await Promise.all([cookies(), getShopper(storeId), readDetails()]);
+  const known = [jar.get("pincode")?.value, (shopper?.address as Record<string, unknown> | undefined)?.pincode, details.pincode];
+  return known.find((p): p is string => typeof p === "string" && isPincode(p)) ?? "";
 }
 
 export async function writeDetails(form: FormData) {

@@ -15,7 +15,7 @@ import { Stars } from "@/components/stars";
 import { VariantPicker } from "@/components/variant-picker";
 import { getProductBySlug, getProductPage } from "@/lib/catalogue";
 import { deliveryLine } from "@/lib/delivery";
-import { readSeen, readWishlist } from "@/lib/shopper";
+import { readPincode, readSeen, readWishlist } from "@/lib/shopper";
 import { siteUrl } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
@@ -53,10 +53,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { store, product } = await load(params);
   const profile = parseProfile(store.profile);
-  const [saved, similar, rated, viewed] = await Promise.all([
+  const [saved, similar, rated, pincode, viewed] = await Promise.all([
     readWishlist(store.id),
     getProductPage(store.id, product.category?.isVisible ? product.category.slug : undefined),
     productReviews(store.id, product.id),
+    readPincode(store.id),
     readSeen().then((ids) => listProductsByIds(store.id, ids.filter((id) => id !== product.id))),
   ]);
   const related = similar.products.filter((p) => p.id !== product.id).slice(0, 4);
@@ -120,7 +121,7 @@ export default async function ProductPage({ params }: Props) {
               )}
             </div>
           </VariantPicker>
-          <PincodeCheck shipping={parseShipping(store.shipping)} terms={deliveryLine(store.shipping)} />
+          <PincodeCheck shipping={parseShipping(store.shipping)} pincode={pincode} />
 
           <ul className="mt-6 space-y-2 rounded-xl bg-[var(--shop-primary)]/5 p-4 text-sm">
             <li className="flex items-center gap-3"><DeliveryIcon className="h-5 w-5 flex-none text-[var(--shop-primary)]" /> {deliveryLine(store.shipping)}</li>

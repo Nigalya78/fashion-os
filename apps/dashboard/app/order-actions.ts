@@ -1,6 +1,6 @@
 "use server";
 
-import { answerReturn, OrderError, setShipping, setTracking, updateOrderStatus, type ReturnAnswer } from "@fashionos/core";
+import { answerReturn, OrderError, setShipping, setTracking, updateOrderStatus, type DeliveryInput, type ReturnAnswer } from "@fashionos/core";
 import type { OrderStatus } from "@fashionos/db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
@@ -32,10 +32,6 @@ export async function answerReturnAction(storeSlug: string, orderId: string, ans
   return run(storeSlug, (userId) => answerReturn(userId, storeSlug, orderId, answer));
 }
 
-export async function setShippingAction(storeSlug: string, _: FormState, form: FormData) {
-  return run(storeSlug, (userId) =>
-    setShipping(userId, storeSlug, String(form.get("flat") ?? ""), String(form.get("freeAbove") ?? ""), {
-      minDays: String(form.get("minDays") ?? ""), maxDays: String(form.get("maxDays") ?? ""), areas: String(form.get("areas") ?? ""),
-    }),
-  );
+export async function setShippingAction(storeSlug: string, input: DeliveryInput) {
+  return run(storeSlug, (userId) => setShipping(userId, storeSlug, input ?? {}));
 }

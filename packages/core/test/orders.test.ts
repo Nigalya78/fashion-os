@@ -58,7 +58,7 @@ describe("cart", () => {
 
 describe("checkout with cash on delivery", () => {
   it("prices on the server, takes stock and records what was bought", async () => {
-    await setShipping(userId, slug, "80", "2000");
+    await setShipping(userId, slug, { flat: "80", freeAbove: "2000" });
     const item = await makeItem(5);
     const priced = await priceCart(shop.id, { flatPaise: 8000, freeAbovePaise: 200000 }, [{ variantId: item.variantId, quantity: 2 }]);
     expect(priced.totalPaise).toBe(108000);

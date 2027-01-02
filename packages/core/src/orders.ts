@@ -1,7 +1,7 @@
 import { getDb, withStore, type OrderStatus, type Prisma, type Tx } from "@fashionos/db";
 import { CatalogueError, rupeesToPaise } from "./catalogue";
 import { applyCoupon } from "./coupons";
-import { deliversTo, MAX_LINES, MAX_QUANTITY, parseShipping, setCartLine, photoShows, shippingFor, variantLabel, type CartLine } from "./checkout-rules";
+import { MAX_AREAS, MAX_LINES, MAX_PLACES, MAX_QUANTITY, parseShipping, quoteDelivery, rateFor, setCartLine, photoShows, shippingFor, variantLabel, type CartLine, type Rate } from "./checkout-rules";
 import { findMembership } from "./stores";
 import { isId } from "./ids";
 import { addressSchema, fieldErrors } from "./validation";
@@ -25,8 +25,8 @@ const pictured = {
   product: { include: { images: { orderBy: [{ position: "asc" }, { id: "asc" }] } } },
 } satisfies Prisma.VariantInclude;
 
-/** Current names, prices and stock for a cart. Items no longer on sale are dropped. */
-export async function priceCart(storeId: string, shipping: unknown, lines: CartLine[], couponCode = "") {
+/** Current names, prices and stock for a cart. Items no longer on sale are dropped. Delivery is null until a pincode decides it. */
+export async function priceCart(storeId: string, shipping: unknown, lines: CartLine[], couponCode = "", pincode = "") {
   const [variants, offer] = await withStore(storeId, async (tx) => {
     const found = await tx.variant.findMany({
       where: { id: { in: lines.map((l) => l.variantId) }, isActive: true, product: { status: "ACTIVE" } },
@@ -45,16 +45,22 @@ export async function priceCart(storeId: string, shipping: unknown, lines: CartL
     return [{ ...line, variant, photoKey: photo?.key, totalPaise: variant.pricePaise * line.quantity, available: variant.stock >= line.quantity }];
   });
   const subtotalPaise = items.reduce((sum, i) => sum + i.totalPaise, 0);
-  const shippingPaise = items.length ? shippingFor(parseShipping(shipping), subtotalPaise) : 0;
+  const delivery = quoteDelivery(parseShipping(shipping), pincode, subtotalPaise);
+  const shippingPaise = items.length ? delivery.paise : 0;
+  const freeFrom = delivery.rate?.freeAbovePaise ?? null;
   const discountPaise = offer?.discountPaise ?? 0;
   return {
     items,
     subtotalPaise,
     shippingPaise,
+    /** The shop does not deliver to the pincode given. */
+    refused: delivery.refused,
+    /** How much more would make the delivery free. */
+    shortPaise: shippingPaise && freeFrom !== null ? Math.max(0, freeFrom - subtotalPaise) : 0,
     discountPaise,
     coupon: offer?.coupon?.code ?? "",
     couponError: offer?.error ?? "",
-    totalPaise: subtotalPaise - discountPaise + shippingPaise,
+    totalPaise: subtotalPaise - discountPaise + (shippingPaise ?? 0),
     canCheckout: items.length > 0 && items.every((i) => i.available),
   };
 }
@@ -116,7 +122,8 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
     const existing = await tx.order.findFirst({ where: { checkoutKey } });
     if (existing) return existing;
     // After the line above: an order already placed stands, even if the shop has since stopped delivering there.
-    if (!deliversTo(parseShipping(store.shipping), parsed.data.pincode)) {
+    const rate = rateFor(parseShipping(store.shipping), parsed.data.pincode);
+    if (!rate) {
       const message = "This shop does not deliver to that pincode";
       throw new OrderError(message, undefined, { pincode: message });
     }
@@ -145,7 +152,7 @@ export async function placeCodOrder({ storeId, lines, address, checkoutKey, expe
     }
 
     const subtotalPaise = variants.reduce((sum, v) => sum + v.pricePaise * wanted.get(v.id)!, 0);
-    const shippingPaise = shippingFor(parseShipping(store.shipping), subtotalPaise);
+    const shippingPaise = shippingFor(rate, subtotalPaise);
     // Checked and counted under the shop's order lock, so a limited code cannot be overspent.
     const offer = couponCode ? await applyCoupon(tx, couponCode, subtotalPaise) : null;
     if (offer && "error" in offer) throw new OrderError(offer.error!);
@@ -339,39 +346,56 @@ export async function bestsellerIds(storeId: string, take = 12): Promise<string[
 
 // ---------- delivery charges ----------
 
-interface DeliveryTerms { minDays?: string; maxDays?: string; areas?: string }
+/** What the dashboard sends: rupees and days as typed. */
+interface RateInput { flat?: string; freeAbove?: string; minDays?: string; maxDays?: string }
+export interface DeliveryInput extends RateInput { elsewhere?: boolean; places?: (RateInput & { name?: string; areas?: string })[] }
 
-/** Rupee strings from the dashboard. Blank "free above" means never free; blank areas means everywhere. */
-export async function setShipping(userId: string, storeSlug: string, flat: string, freeAbove: string, { minDays = "", maxDays = "", areas = "" }: DeliveryTerms = {}) {
-  const membership = await findMembership(userId, storeSlug);
-  if (!membership || membership.role === "STAFF" || membership.store.status !== "ACTIVE") {
-    throw new OrderError("You cannot change this shop");
-  }
+/** `where` starts the message, so the seller knows which place is meant. */
+function readRate(input: RateInput, where: string): Rate {
+  const fail = (message: string, field: string) => new OrderError(where ? `${where}: ${message}` : message, field);
   const amount = (value: string, field: string) => {
     try {
       return rupeesToPaise(value);
     } catch (error) {
-      throw error instanceof CatalogueError ? new OrderError(error.message, field) : error;
+      throw error instanceof CatalogueError ? fail(error.message, field) : error;
     }
   };
   const days = (value: string, field: string) => {
-    if (!value.trim()) return null;
+    if (!value) return null;
     const number = Number(value);
-    if (!Number.isInteger(number) || number < 1 || number > 60) throw new OrderError("Enter a number of days from 1 to 60", field);
+    if (!Number.isInteger(number) || number < 1 || number > 60) throw fail("Enter a number of days from 1 to 60", field);
     return number;
   };
-  const places = [...new Set(areas.split(/[\s,]+/).filter(Boolean))];
-  if (places.length > 200) throw new OrderError("Use at most 200 pincodes. The first digits are enough: 625 covers all of 625001 to 625999.", "areas");
-  const odd = places.find((area) => !/^[1-9]\d{0,5}$/.test(area));
-  if (odd) throw new OrderError(`"${odd.slice(0, 20)}" is not a pincode or the start of one`, "areas");
-  const [from, to] = [days(minDays, "minDays"), days(maxDays, "maxDays")];
-  if (from && to && from > to) throw new OrderError("This is less than the shortest time", "maxDays");
-  const shipping = {
-    minDays: from,
-    maxDays: to,
-    areas: places,
-    flatPaise: amount(flat.trim() || "0", "flat"),
-    freeAbovePaise: freeAbove.trim() ? amount(freeAbove, "freeAbove") : null,
-  };
+  const [flat, freeAbove, from, to] = [input.flat, input.freeAbove, input.minDays, input.maxDays].map((v) => String(v ?? "").trim()) as [string, string, string, string];
+  const [minDays, maxDays] = [days(from, "minDays"), days(to, "maxDays")];
+  if (minDays && maxDays && minDays > maxDays) throw fail("The longest time is less than the shortest time", "maxDays");
+  return { flatPaise: amount(flat || "0", "flat"), freeAbovePaise: freeAbove ? amount(freeAbove, "freeAbove") : null, minDays, maxDays };
+}
+
+/** Blank "free above" means never free. Places come first; the rest is what applies everywhere else. */
+export async function setShipping(userId: string, storeSlug: string, input: DeliveryInput) {
+  const membership = await findMembership(userId, storeSlug);
+  if (!membership || membership.role === "STAFF" || membership.store.status !== "ACTIVE") {
+    throw new OrderError("You cannot change this shop");
+  }
+  const given = Array.isArray(input.places) ? input.places : [];
+  if (given.length > MAX_PLACES) throw new OrderError(`Use at most ${MAX_PLACES} places`);
+  const owners = new Map<string, string>();
+  const places = given.map((place) => {
+    const name = String(place?.name ?? "").trim();
+    if (!name || name.length > 40) throw new OrderError("Give every place a name of up to 40 characters", "name");
+    const areas = [...new Set(String(place.areas ?? "").split(/[\s,]+/).filter(Boolean))];
+    if (!areas.length) throw new OrderError(`${name}: add its pincodes, or how they start`, "areas");
+    if (areas.length > MAX_AREAS) throw new OrderError(`${name}: use at most ${MAX_AREAS} pincodes. The first digits are enough: 625 covers all of 625001 to 625999.`, "areas");
+    for (const area of areas) {
+      if (!/^[1-9]\d{0,5}$/.test(area)) throw new OrderError(`${name}: "${area.slice(0, 20)}" is not a pincode or the start of one`, "areas");
+      if (owners.has(area)) throw new OrderError(`${area} is in both ${owners.get(area)} and ${name}. Keep it in one.`, "areas");
+      owners.set(area, name);
+    }
+    return { name, areas, ...readRate(place, name) };
+  });
+  const elsewhere = input.elsewhere !== false;
+  if (!elsewhere && !places.length) throw new OrderError("Add a place you deliver to, or deliver everywhere");
+  const shipping = { ...readRate(elsewhere ? input : {}, places.length ? "Everywhere else" : ""), elsewhere, places };
   await getDb().store.update({ where: { id: membership.storeId }, data: { shipping } });
 }

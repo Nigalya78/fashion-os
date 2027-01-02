@@ -71,16 +71,18 @@ export function CartDrawer({ count, className }: { count: number; className: str
     if (fresh) router.refresh();
   }
 
+  // On these two pages the link goes to the cart page itself.
+  const hasPanel = pathname !== "/cart" && pathname !== "/checkout";
   const press = (event: MouseEvent<HTMLAnchorElement>) => {
-    // Opening in a new tab still works, and the cart page itself needs no panel.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || pathname === "/cart" || pathname === "/checkout") return;
+    // Opening in a new tab still works.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || !hasPanel) return;
     event.preventDefault();
     void show();
   };
 
   return (
     <>
-      <Link href="/cart" data-panel onClick={press} aria-label={`Cart, ${count} items`} className={className}>
+      <Link href="/cart" data-panel={hasPanel || undefined} onClick={press} aria-label={`Cart, ${count} items`} className={className}>
         <BagIcon className="h-6 w-6" />
         {count > 0 && <span aria-hidden className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--shop-primary)] px-1 text-[10px] font-bold text-white">{count > 99 ? "99+" : count}</span>}
       </Link>

@@ -42,9 +42,7 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
   }
 
   const photos = (
-    <Card title="Photos" description={`Up to ${maxPhotos}. The first is shown in your shop's listings. ${values.length > 1
-      ? "Under each photo, tap the variants it shows."
-      : "If you add two or more colours below, you can then say which photo shows which."}`}>
+    <Card title="Photos" description={`Up to ${maxPhotos}, the main one first.${values.length > 1 ? " Under each photo, tap the variants it shows." : ""}`}>
       <div className="flex flex-wrap items-start gap-3">
         {previews.map((url, index) => (
           <figure key={url} className="relative w-32">
@@ -66,9 +64,9 @@ export function NewProductForm({ storeSlug, categories, maxPhotos }: {
   );
 
   return (
-    <form onSubmit={submit} method="post" className="space-y-4">
+    <form onSubmit={submit} method="post" className="max-w-4xl space-y-4">
       <ProductFields categories={categories} photos={photos}>
-        <Card title="Sizes, variants and price">
+        <Card title="Sizes, colours and price">
           <VariantBuilder onValues={setValues} />
         </Card>
       </ProductFields>

@@ -1,10 +1,12 @@
 "use client";
 
 import { Button, Field, Select } from "@fashionos/ui";
+import { useConfirm } from "@fashionos/ui/confirm";
 import { useRef, useState, useTransition } from "react";
 import {
   deleteBannerAction, removeBannerImageAction, saveBannerAction, updateBannerAction, uploadBannerImageAction,
 } from "@/app/shop-actions";
+import { Optional } from "./optional";
 import { Picker, send } from "./photos";
 
 export interface EditorBanner {
@@ -91,10 +93,14 @@ export function BannerEditor({ storeSlug, banner, links, full }: {
         <Select label="Tapping it opens" name="link" defaultValue={banner?.link ?? "/shop"}>
           {links.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
         </Select>
-        <Field label="Button words" name="button" maxLength={24} placeholder="Shop now" defaultValue={banner?.button} />
-        <Field label="Show from (optional)" name="from" type="date" defaultValue={banner?.from} />
-        <Field label="Show until (optional)" name="to" type="date" defaultValue={banner?.to} />
       </div>
+      <Optional title="Dates and button" open={!!(banner?.from || banner?.to)}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Show from" name="from" type="date" defaultValue={banner?.from} />
+          <Field label="Show until" name="to" type="date" defaultValue={banner?.to} />
+          <Field label="Button words" name="button" maxLength={24} placeholder="Shop now" defaultValue={banner?.button} />
+        </div>
+      </Optional>
       <div className="flex flex-wrap items-center gap-2">
         <Picker label={picture ? "Picture chosen ✓" : banner?.imageUrl ? "Change picture" : "Add a picture"} busy={busy} onPick={([file]) => setPicture(file ?? null)} />
         {picture && <span className="max-w-40 truncate text-xs text-stone-500">{picture.name}</span>}
@@ -111,16 +117,18 @@ export function BannerEditor({ storeSlug, banner, links, full }: {
 export function BannerActions({ storeSlug, banner, first }: { storeSlug: string; banner: EditorBanner; first: boolean }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
+  const { ask, dialog } = useConfirm();
   const run = (work: () => Promise<{ error?: string }>) =>
     start(async () => setError((await work().catch(() => ({ error: "Something went wrong. Try again." }))).error ?? ""));
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {dialog}
       {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
       <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => updateBannerAction(storeSlug, banner.id, banner.active ? "hide" : "show"))}>
         {banner.active ? "Hide" : "Show"}
       </Button>
       {!first && <Button type="button" variant="ghost" disabled={busy} onClick={() => run(() => updateBannerAction(storeSlug, banner.id, "first"))}>Move to front</Button>}
-      <Button type="button" variant="danger" disabled={busy} onClick={() => window.confirm("Remove this banner?") && run(() => deleteBannerAction(storeSlug, banner.id))}>Remove</Button>
+      <Button type="button" variant="danger" disabled={busy} onClick={async () => (await ask({ text: "Remove this banner?", yes: "Remove", danger: true })) && run(() => deleteBannerAction(storeSlug, banner.id))}>Remove</Button>
     </div>
   );
 }

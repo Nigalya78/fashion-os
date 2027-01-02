@@ -492,6 +492,20 @@ export async function deleteVariant(shop: Shop, productId: string, variantId: st
   });
 }
 
+/** Gone for good, with its photos and reviews. Past orders keep their own copy of the name and price. */
+export async function deleteProduct(shop: Shop, productId: string) {
+  assertId(productId);
+  const keys = await withStore(shop.id, async (tx) => {
+    await lockCatalogue(tx, shop.id);
+    const product = await tx.product.findFirst({ where: { id: productId }, select: { images: { select: { key: true } } } });
+    if (!product) return []; // already deleted, perhaps by a second tap
+    await tx.orderItem.updateMany({ where: { OR: [{ productId }, { variant: { productId } }] }, data: { productId: null, variantId: null } });
+    await tx.product.deleteMany({ where: { id: productId } });
+    return product.images.map((image) => image.key);
+  });
+  await Promise.all(keys.map(deleteImage));
+}
+
 // ---------- photos ----------
 
 async function store(shop: Shop, bytes: Uint8Array) {

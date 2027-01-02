@@ -1,6 +1,9 @@
 import { formatPaise, listCategories, listProducts, mediaUrl, variantCount } from "@fashionos/core";
 import { Badge, Button, buttonClasses, Card, controlClasses, EmptyState, PageHeader, PlusIcon, ProductIcon, Table } from "@fashionos/ui";
 import Link from "next/link";
+import { deleteProductAction } from "@/app/catalogue-actions";
+import { ActionForm } from "@/components/action-form";
+import { deleteQuestion } from "@/lib/delete-question";
 import { requireShopPage } from "@/lib/shop";
 
 type Filters = { q?: string; category?: string; status?: string; cursor?: string };
@@ -40,7 +43,7 @@ export default async function Products({ params, searchParams }: Props) {
           filtered ? <EmptyState icon={<ProductIcon />} title="No products match">Try another name, category or status.</EmptyState>
             : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock.</EmptyState>
         ) : (
-          <Table head={["Product", "Status", "Category", "Options", "Stock", "Price from"]}>
+          <Table head={["Product", "Status", "Category", "Options", "Stock", "Price from", <span key="a" className="sr-only">Edit or delete</span>]}>
             {products.map((p) => {
               const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
               const [label, tone] = statuses[p.status];
@@ -60,8 +63,8 @@ export default async function Products({ params, searchParams }: Props) {
                     </Link>
                   </td>
                   <td className="whitespace-nowrap"><Badge tone={tone}>{label}</Badge></td>
-                  <td className="text-stone-500">{p.category?.name ?? "None"}</td>
-                  <td className="whitespace-nowrap text-stone-500">
+                  <td className="stack-skip text-stone-500">{p.category?.name ?? "None"}</td>
+                  <td className="stack-skip whitespace-nowrap text-stone-500">
                     {[
                       variantCount(p.variants) > 1 && `${variantCount(p.variants)} variants`,
                       p.variants.some((v) => v.size) && `${new Set(p.variants.map((v) => v.size)).size} sizes`,
@@ -69,6 +72,12 @@ export default async function Products({ params, searchParams }: Props) {
                   </td>
                   <td>{stock === 0 ? <Badge tone="red">Sold out</Badge> : <span className="tabular-nums">{stock}</span>}</td>
                   <td className="text-right font-medium tabular-nums">{p.variants[0] && formatPaise(p.variants[0].pricePaise)}</td>
+                  <td>
+                    <div className="flex items-start justify-end gap-1">
+                      <Link href={`/${store.slug}/products/${p.id}`} aria-label={`Edit ${p.title}`} className={buttonClasses("secondary")}>Edit</Link>
+                      <ActionForm action={deleteProductAction.bind(null, store.slug, p.id, "list")} submit="Delete" variant="danger" confirm={deleteQuestion(p.title)} quiet />
+                    </div>
+                  </td>
                 </tr>
               );
             })}

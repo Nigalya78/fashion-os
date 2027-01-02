@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@fashionos/ui";
+import { useConfirm } from "@fashionos/ui/confirm";
 import { useState, useTransition } from "react";
 import {
   mainProductImageAction, productImageVariantsAction, removeProductImageAction, uploadProductImageAction, type FormState,
@@ -96,8 +97,10 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
   storeSlug: string; productId: string; photos: { id: string; url: string; variants: string[] }[]; values: string[]; max: number;
 }) {
   const { busy, error, run } = useWork();
+  const { ask, dialog } = useConfirm();
   return (
     <div className="space-y-3">
+      {dialog}
       {photos.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {photos.map((photo, index) => (
@@ -116,7 +119,7 @@ export function PhotoManager({ storeSlug, productId, photos, values, max }: {
                     <Button type="button" variant="ghost" disabled={busy} className="!px-2 !py-1" onClick={() => run(() => mainProductImageAction(storeSlug, productId, photo.id))}>Make main</Button>
                   ) : <span />}
                   <Button type="button" variant="danger" disabled={busy} className="!px-2 !py-1"
-                    onClick={() => window.confirm("Remove this photo?") && run(() => removeProductImageAction(storeSlug, productId, photo.id))}>Remove</Button>
+                    onClick={async () => (await ask({ text: "Remove this photo?", yes: "Remove", danger: true })) && run(() => removeProductImageAction(storeSlug, productId, photo.id))}>Remove</Button>
                 </div>
               </div>
             </li>

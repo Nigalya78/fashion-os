@@ -2,6 +2,7 @@ import { formatPaise, listCoupons, PRICE_PATTERN } from "@fashionos/core";
 import { Badge, Card, EmptyState, Field, PageHeader, Select, Table } from "@fashionos/ui";
 import { createCouponAction, deleteCouponAction, toggleCouponAction } from "@/app/shop-actions";
 import { ActionForm } from "@/components/action-form";
+import { Optional } from "@/components/optional";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getMembership } from "@/lib/shop";
@@ -47,9 +48,13 @@ export default async function Discounts({ params }: { params: Promise<{ storeSlu
               <option value="PERCENT">Percent off</option>
               <option value="FLAT">Rupees off</option>
             </Select>
-            <Field label="Discount" name="value" required inputMode="decimal" placeholder="10" />
-            <Field label="Smallest order (₹)" name="minOrder" inputMode="decimal" pattern={PRICE_PATTERN} placeholder="Optional" />
-            <Field label="Total uses allowed" name="usageLimit" inputMode="numeric" pattern="[0-9]{0,6}" placeholder="No limit" />
+            <Field label="How much" name="value" required inputMode="decimal" placeholder="10" />
+            <Optional title="Limits">
+              <div className="space-y-3">
+                <Field label="Smallest order (₹)" name="minOrder" inputMode="decimal" pattern={PRICE_PATTERN} placeholder="Optional" />
+                <Field label="Total uses allowed" name="usageLimit" inputMode="numeric" pattern="[0-9]{0,6}" placeholder="No limit" />
+              </div>
+            </Optional>
           </ActionForm>
         </Card>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useConfirm } from "./confirm";
 import { Button, type ButtonVariant } from "./index";
 
 export type FormState = { error?: string; field?: string; saved?: boolean };
@@ -21,6 +22,7 @@ interface Props {
 export function ActionForm({ action, submit, variant, children, className = "space-y-3", resetOnSave, confirm, quiet }: Props) {
   const [state, dispatch, busy] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => {
     if (state.saved && resetOnSave) ref.current?.reset();
@@ -29,6 +31,8 @@ export function ActionForm({ action, submit, variant, children, className = "spa
       const input = ref.current?.elements.namedItem(state.field);
       if (input instanceof HTMLElement) {
         input.setAttribute("aria-invalid", "true");
+        const closed = input.closest("details");
+        if (closed) closed.open = true;
         input.focus();
         input.addEventListener("input", () => input.removeAttribute("aria-invalid"), { once: true });
       }
@@ -41,13 +45,14 @@ export function ActionForm({ action, submit, variant, children, className = "spa
       action={dispatch}
       className={className}
       // Submitting this way keeps what was typed when the server rejects it.
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        if (confirm && !window.confirm(confirm)) return;
         const data = new FormData(event.currentTarget);
+        if (confirm && !(await ask({ text: confirm, yes: submit, danger: variant === "danger" }))) return;
         startTransition(() => dispatch(data));
       }}
     >
+      {dialog}
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
       {state.saved && !quiet && <p role="status" className="text-sm font-medium text-emerald-700">Saved.</p>}

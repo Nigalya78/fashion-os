@@ -36,3 +36,8 @@ export const HelpIcon = icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M10 8.7a2
 export const GlobeIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" /></>);
 export const SettingsIcon = icon(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>);
 export const ClockIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>);
+export const TagIcon = icon(<><path d="M4 4h8l8 8-8 8-8-8z" /><path d="M8 8h.01" strokeWidth={2.5} strokeLinecap="round" /></>);
+export const StarIcon = icon(<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />);
+export const ChatIcon = icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></>);
+export const PeopleIcon = icon(<><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M15.5 5a3.5 3.5 0 0 1 0 6.5M17 14.5a6 6 0 0 1 4 5.5" /></>);
+export const CardIcon = icon(<><path d="M3 5h18v14H3z" /><path d="M3 10h18M7 15h4" /></>);

@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  CashIcon, CategoryIcon, ChartIcon, CheckIcon, CloseIcon, DeliveryIcon, ExternalIcon, HomeIcon, MenuIcon, OrderIcon, PaletteIcon, PlusIcon,
-  ProductIcon, StoreIcon, UserCheckIcon,
+  CardIcon, CashIcon, CategoryIcon, ChartIcon, ChatIcon, CloseIcon, DeliveryIcon, ExternalIcon, GlobeIcon, HomeIcon, MenuIcon, OrderIcon,
+  PaletteIcon, PeopleIcon, PlusIcon, ProductIcon, SettingsIcon, StarIcon, StoreIcon, TagIcon, UserCheckIcon,
 } from "@fashionos/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,19 +14,19 @@ const items = [
   { path: "/products", label: "Products", Icon: ProductIcon },
   { path: "/categories", label: "Categories", Icon: CategoryIcon },
   { path: "/reports", label: "Reports", Icon: ChartIcon, needs: "manage" },
-  { path: "/discounts", label: "Discounts", Icon: CashIcon, needs: "manage" },
+  { path: "/discounts", label: "Discounts", Icon: TagIcon, needs: "manage" },
   { path: "/customers", label: "Customers", Icon: UserCheckIcon },
-  { path: "/reviews", label: "Reviews", Icon: CheckIcon, count: "reviews" },
-  { path: "/messages", label: "Messages", Icon: OrderIcon, count: "messages" },
+  { path: "/reviews", label: "Reviews", Icon: StarIcon, count: "reviews" },
+  { path: "/messages", label: "Messages", Icon: ChatIcon, count: "messages" },
   { path: "/delivery", label: "Delivery", Icon: DeliveryIcon },
   { path: "/payment", label: "Payment", Icon: CashIcon, needs: "own" },
-  { path: "/team", label: "Staff", Icon: UserCheckIcon, needs: "own" },
-  { path: "/plan", label: "Your plan", Icon: CheckIcon, needs: "own" },
+  { path: "/team", label: "Staff", Icon: PeopleIcon, needs: "own" },
+  { path: "/plan", label: "Your plan", Icon: CardIcon, needs: "own" },
   // What shoppers see, kept apart from the daily work.
   { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage", website: true },
   { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage", website: true },
-  { path: "/domain", label: "Web address", Icon: ExternalIcon, needs: "own", website: true },
-  { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage", website: true },
+  { path: "/domain", label: "Web address", Icon: GlobeIcon, needs: "own", website: true },
+  { path: "/settings", label: "Shop details", Icon: SettingsIcon, needs: "manage", website: true },
 ];
 
 type Role = "OWNER" | "MANAGER" | "STAFF";

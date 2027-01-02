@@ -22,7 +22,7 @@ interface Order {
 /** Each row can move its order to the next step without opening it. */
 export function OrdersTable({ slug, orders }: { slug: string; orders: Order[] }) {
   return (
-    <Table head={["Order", "Customer", "Placed", "Status", "Total", <span key="a" className="sr-only">Next step</span>]}>
+    <Table amounts={4} head={["Order", "Customer", "Placed", "Status", "Total", <span key="a" className="sr-only">Next step</span>]}>
       {orders.map((o) => {
         const next = nextStatuses(o).find((s) => s !== "CANCELLED");
         return (

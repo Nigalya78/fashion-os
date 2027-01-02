@@ -48,7 +48,7 @@ export default async function Products({ params, searchParams }: Props) {
           filtered ? <EmptyState icon={<ProductIcon />} title="No products match">Try another name, category or status.</EmptyState>
             : <EmptyState icon={<ProductIcon />} title="No products yet" action={add}>Add your first item with its price, sizes and stock, or <Link href={`/${store.slug}/products/import`} className="font-semibold text-brand-700 underline">add many from Excel</Link>.</EmptyState>
         ) : (
-          <Table head={["Product", "Status", "Category", "Options", "Stock", "Price from", <span key="a" className="sr-only">Edit or delete</span>]}>
+          <Table amounts={5} head={["Product", "Status", "Category", "Options", "Stock", "Price from", <span key="a" className="sr-only">Edit or delete</span>]}>
             {products.map((p) => {
               const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
               const [label, tone] = statuses[p.status];

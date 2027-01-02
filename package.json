@@ -14,6 +14,7 @@
     "db:generate": "npm run generate -w @fashionos/db",
     "db:setup": "npm run db:setup -w @fashionos/db",
     "db:seed": "npm run seed -w @fashionos/db",
+    "photos:r2": "node --env-file-if-exists=.env scripts/photos-r2.mjs",
     "admin:grant": "npm run admin:grant -w @fashionos/db --"
   },
   "devDependencies": {

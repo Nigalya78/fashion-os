@@ -12,7 +12,7 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 export async function GET(request: Request) {
   const store = await storeForRequest(request);
   if (!store || store.status === "PAUSED") return new Response("Not found", { status: 404 });
-  const [products, categories, site] = await Promise.all([links(store.id, () => listProductLinks(store.id)), getCategories(store.id), siteUrl()]);
+  const [products, categories, site] = await Promise.all([links(store.id, () => listProductLinks(store.id)), getCategories(store.id), siteUrl(store.domain)]);
   const pages: [string, Date?][] = [
     ["/"], ["/shop"], ["/categories"], ["/about"], ["/contact"], ...Object.keys(policyNames).map((name): [string] => [`/policies/${name}`]),
     ...categories.map((c): [string] => [`/c/${encodeURIComponent(c.slug)}`]),

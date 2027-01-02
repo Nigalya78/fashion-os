@@ -9,7 +9,7 @@ export async function mailOrder(storeId: string, orderId: string, by: "shopper" 
   if (!emailReady()) return;
   try {
     const [store, order] = await Promise.all([
-      getDb().store.findUnique({ where: { id: storeId }, select: { name: true, slug: true, profile: true, memberships: { where: { role: "OWNER" }, select: { user: { select: { email: true } } }, take: 1 } } }),
+      getDb().store.findUnique({ where: { id: storeId }, select: { name: true, slug: true, domain: true, profile: true, memberships: { where: { role: "OWNER" }, select: { user: { select: { email: true } } }, take: 1 } } }),
       withStore(storeId, (tx) => tx.order.findFirst({ where: { id: orderId }, include: { items: true } })),
     ]);
     if (!store || !order || order.mailedStatus === order.status) return;
@@ -40,7 +40,7 @@ export async function mailOrder(storeId: string, orderId: string, by: "shopper" 
       }[order.status as "CONFIRMED"]!;
       emails.push({
         to: to.email, from: store.name, replyTo: profile.email || undefined, subject: words[0]!, lines: [words[1]!, items, `Total: ${pay}`],
-        button: { label: "See your order", url: `${shopUrl(store.slug)}/track` }, key: `${order.id}-${order.status}-shopper`,
+        button: { label: "See your order", url: `${shopUrl(store.slug, store.domain)}/track` }, key: `${order.id}-${order.status}-shopper`,
       });
     }
     const owner = store.memberships[0]?.user.email;

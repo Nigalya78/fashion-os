@@ -68,7 +68,7 @@ export default async function ProductPage({ params }: Props) {
   const chart = product.sizeChart as SizeRow[];
   const measures = MEASURES.filter((m) => chart.some((row) => row[m] !== undefined));
   const hasGuide = chart.length > 0 && measures.length > 0;
-  const site = await siteUrl();
+  const site = await siteUrl(store.domain);
   // Lets search engines show the price, stock and stars.
   const facts = {
     "@context": "https://schema.org", "@type": "Product", name: product.title, description: product.description || undefined, sku: product.code || undefined,

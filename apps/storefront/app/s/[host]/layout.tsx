@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   const description = tagline || about.slice(0, 160) || undefined;
   const picture = bannerKey || logoKey;
   return {
-    metadataBase: await siteUrl(),
+    metadataBase: await siteUrl(store.domain),
     title: { default: store.name, template: `%s | ${store.name}` },
     description,
     // What WhatsApp, Instagram and others show when the link is shared.

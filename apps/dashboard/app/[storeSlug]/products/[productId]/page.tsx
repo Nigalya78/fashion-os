@@ -44,7 +44,7 @@ export default async function EditProduct({ params, searchParams }: Props) {
       <PageHeader title={product.title}
         actions={<>
           {product.status === "ACTIVE" && (
-            <a href={`${shopUrl(store.slug)}/p/${product.slug}`} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
+            <a href={`${shopUrl(store.slug, store.domain)}/p/${product.slug}`} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
               <ExternalIcon className="h-4 w-4" /> View in shop
             </a>
           )}

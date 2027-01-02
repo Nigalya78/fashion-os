@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  acceptInvite, cancelInvite, CatalogueError, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
+  acceptInvite, cancelInvite, CatalogueError, connectDomain, OrderError, removeDomain, createCoupon, createInvite, createShopperReset, deleteCoupon, findMembership, ProfileError, rateLimiter,
   deleteBanner, removeMember, requireShop, saveBanner, saveHomeSettings, setBannerImage, setCouponActive, setMessageDone, setReviewStatus, updateBanner, setProfileImage, ShopperError, TeamError, updateProfile,
 } from "@fashionos/core";
 import { MAX_UPLOAD_BYTES } from "@fashionos/core/media";
@@ -17,6 +17,7 @@ async function run(path: string, work: (userId: string) => Promise<unknown>): Pr
     await work(user.id);
   } catch (error) {
     if (error instanceof ProfileError || error instanceof CatalogueError) return { error: error.message, field: error.field };
+    if (error instanceof OrderError) return { error: error.message, field: error.field };
     if (error instanceof TeamError || error instanceof ShopperError) return { error: error.message };
     throw error;
   }
@@ -108,10 +109,12 @@ export async function createInviteAction(storeSlug: string, role: string): Promi
 
 export async function createShopperLinkAction(storeSlug: string, phone: string): Promise<{ error?: string; link?: string }> {
   let token = "";
+  let domain = "";
   const result = await run(`/${storeSlug}/customers`, async (userId) => {
+    domain = (await findMembership(userId, storeSlug))?.store.domain ?? "";
     token = await createShopperReset(userId, storeSlug, phone);
   });
-  return result.error ? { error: result.error } : { link: `${shopUrl(storeSlug)}/account/reset?link=${token}` };
+  return result.error ? { error: result.error } : { link: `${shopUrl(storeSlug, domain)}/account/reset?link=${token}` };
 }
 
 export async function cancelInviteAction(storeSlug: string, inviteId: string) {
@@ -140,4 +143,17 @@ export async function setReviewAction(storeSlug: string, reviewId: string, statu
 
 export async function setMessageAction(storeSlug: string, messageId: string, isDone: boolean) {
   return run(`/${storeSlug}`, (userId) => setMessageDone(userId, storeSlug, messageId, isDone));
+}
+
+const names = rateLimiter(10, 10 * 60_000);
+
+export async function connectDomainAction(storeSlug: string, _: FormState, form: FormData) {
+  return run(`/${storeSlug}`, async (userId) => {
+    if (!names(userId)) throw new OrderError("Too many tries. Wait a few minutes.");
+    await connectDomain(userId, storeSlug, String(form.get("domain") ?? ""));
+  });
+}
+
+export async function removeDomainAction(storeSlug: string) {
+  return run(`/${storeSlug}`, (userId) => removeDomain(userId, storeSlug));
 }

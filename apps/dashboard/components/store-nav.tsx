@@ -25,6 +25,7 @@ const items = [
   // What shoppers see, kept apart from the daily work.
   { path: "/home-page", label: "Home page", Icon: StoreIcon, needs: "manage", website: true },
   { path: "/appearance", label: "Appearance", Icon: PaletteIcon, needs: "manage", website: true },
+  { path: "/domain", label: "Web address", Icon: ExternalIcon, needs: "own", website: true },
   { path: "/settings", label: "Shop details", Icon: StoreIcon, needs: "manage", website: true },
 ];
 

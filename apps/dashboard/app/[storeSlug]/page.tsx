@@ -43,7 +43,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ stor
     photoMbUsed(store.id),
   ]);
   const limits = getLimits(store);
-  const url = shopUrl(store.slug);
+  const url = shopUrl(store.slug, store.domain);
   const profile = parseProfile(store.profile);
   const steps = [
     { done: products > 0, label: "Add your first product", path: "/products/new" },

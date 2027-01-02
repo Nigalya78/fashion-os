@@ -37,7 +37,7 @@ export default async function Home() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{store.name}</span>
-                        <span className="block truncate text-sm text-stone-500">{shopUrl(store.slug).replace(/^https?:\/\//, "")}</span>
+                        <span className="block truncate text-sm text-stone-500">{shopUrl(store.slug, store.domain).replace(/^https?:\/\//, "")}</span>
                       </span>
                       <Badge>{role.toLowerCase()}</Badge>
                       <ArrowIcon className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-1" />

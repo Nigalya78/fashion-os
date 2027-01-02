@@ -34,10 +34,13 @@ const features = [
   ["Know what sells", "See each day's sales and your best pieces, and download your orders for your accountant."],
 ] as const;
 
+// The project's name is no secret. The key that changes domains is only for the dashboard.
+const ownDomains = !!process.env.DOMAINS_VERCEL_PROJECT;
+
 const questions = [
   ["Do I need to know computers?", "If you can use WhatsApp, you can use this. Everything is a short form, and it all works on your phone."],
   ["Do you take a share of my sales?", "No. You pay the monthly price and nothing per order. If you connect Razorpay, they charge their own fee on online payments."],
-  ["What will my shop's address be?", "You choose the name, and it is ready at once. Using a domain name you already own is not possible yet; we are working on it."],
+  ["What will my shop's address be?", ownDomains ? "You choose the name, and it is ready at once. If you own a domain name, your shop can use that too." : "You choose the name, and it is ready at once. Using a domain name you already own is not possible yet; we are working on it."],
   ["Can my staff use it too?", "Yes. Invite them with a link. They can look after products and orders, but not payments or your shop's settings."],
   ["Can I change the design later?", "Any time. Your products, orders and customers stay exactly as they are."],
 ] as const;

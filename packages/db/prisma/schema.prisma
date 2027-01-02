@@ -130,6 +130,9 @@ model Store {
   storedPhotos   StoredPhoto[]
   planPayments   PlanPayment[]
 
+  /// The shop's own domain name once it works. Blank means only the free address.
+  domain         String         @default("")
+
   /// The monthly fee is paid up to here. Null until the first payment.
   paidUntil      DateTime?
 

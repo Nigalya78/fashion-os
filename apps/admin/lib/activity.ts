@@ -15,6 +15,8 @@ export function describe(action: string, data: unknown): string {
     return set.length ? `Extra room: ${set.join(", ")}` : "Limits back to what the plan allows";
   }
   if (action === "store.fee") return `${d.months} ${d.months === 1 ? "month" : "months"} added, ${d.amount}, paid until ${date(new Date(String(d.until)))}. ${d.note}`;
+  if (action === "domain.connected") return `Own domain connected: ${d.domain}`;
+  if (action === "domain.removed") return `Own domain removed: ${d.domain}`;
   if (action === "user.password_link") return `New password link for ${d.email}`;
   if (action === "store.appearance_changed") return "Shop appearance changed";
   if (action === "platform_admin.granted") return "Made a platform admin";

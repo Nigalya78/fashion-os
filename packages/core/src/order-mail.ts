@@ -25,7 +25,7 @@ export async function mailOrder(storeId: string, orderId: string, by: "shopper" 
     const profile = parseProfile(store.profile);
     const items = order.items.map((i) => `${i.quantity} × ${i.title}${i.variantLabel ? ` (${i.variantLabel})` : ""}`).join("\n");
     const total = formatPaise(order.totalPaise);
-    const pay = order.paymentMethod === "COD" ? `${total}, cash on delivery` : waiting ? `${total}, by UPI` : `${total}, paid`;
+    const pay = !order.totalPaise ? `${total}, nothing to pay` : order.paymentMethod === "COD" ? `${total}, cash on delivery` : waiting ? `${total}, by UPI` : `${total}, paid`;
     const emails: Email[] = [];
 
     if (to.email) {

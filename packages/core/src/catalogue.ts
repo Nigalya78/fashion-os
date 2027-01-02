@@ -273,7 +273,7 @@ export function listCategories(storeId: string, { activeOnly = false } = {}) {
 // ---------- products ----------
 
 /** Archived products do not count towards the plan. Call while holding the lock. */
-const heldWords = (reason: string) => `FashionOS took this product off sale: ${reason.replace(/[.\s]*$/, ".")} Save it as a draft, and ask us on the Help page when it is put right.`;
+const heldWords = (reason: string) => `FashionOS took this product off sale: ${reason} Save it as a draft, and ask us on the Help page when it is put right.`;
 
 async function assertRoomForProduct(tx: Tx, shop: Shop) {
   const max = getLimits(shop).products;

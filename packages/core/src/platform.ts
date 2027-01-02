@@ -170,7 +170,8 @@ export async function createPlan(actorId: string, input: Record<string, unknown>
 
 /** Takes a product off sale with a reason the seller sees, or lets them sell it again when the reason is null. */
 export async function holdProduct(actorId: string, storeId: string, productId: string, given: unknown) {
-  const reason = given === null ? "" : String(given ?? "").trim().slice(0, 200);
+  // The seller reads it in the middle of other sentences, so it ends like one.
+  const reason = given === null ? "" : String(given ?? "").trim().slice(0, 200).replace(/([^.!?])$/, "$1.");
   if (given !== null && !reason) throw new PlatformError("Write why, so the seller knows what to change");
   if (!isId(productId)) throw new PlatformError("Reload the page and try again");
   await change(actorId, storeId, reason ? "store.product_held" : "store.product_freed", async (_, tx) => {

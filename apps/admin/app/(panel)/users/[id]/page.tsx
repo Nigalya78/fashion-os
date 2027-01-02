@@ -1,6 +1,6 @@
 import { isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { Badge, buttonClasses, Card, Field, PageHeader, Stat, Table } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, Field, PageHeader, Stat, Stats, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,11 +32,11 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
     <>
       <PageHeader title={user.name} description={user.email}
         actions={<>{user.isPlatformAdmin && <Badge tone="brand">Platform admin</Badge>}<a href={`mailto:${user.email}`} className={buttonClasses("secondary")}>Email</a></>} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Stats>
         <Stat label="Joined" value={date(user.createdAt)} />
         <Stat label="Signed in on" value={`${user.sessions.length} ${user.sessions.length === 1 ? "device" : "devices"}`} detail={user.sessions[0] ? `Last signed in on ${date(user.sessions[0].createdAt)}` : "Not signed in now"} />
         <Stat label="Two-step login" value={user.twoFactorEnabled ? "On" : "Off"} />
-      </div>
+      </Stats>
       <Card flush title="Shops">
         {user.memberships.length === 0 ? <p className="p-5 text-sm text-stone-500">No shops.</p> : (
           <Table head={["Shop", "Role", "Status"]}>

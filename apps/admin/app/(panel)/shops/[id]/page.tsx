@@ -1,6 +1,6 @@
 import { feeState, formatPaise, getLimits, isId, listPlanPayments, monthlyPrice, parseProfile, photoMbUsed, RAISABLE, shopUrl, showMb, todayInIndia, whatsappUrl, type Raisable } from "@fashionos/core";
 import { getDb, withStore } from "@fashionos/db";
-import { buttonClasses, Card, Field, PageHeader, Select, Stat, Table, TextArea } from "@fashionos/ui";
+import { buttonClasses, Card, Field, PageHeader, Select, Stat, Stats, Table, TextArea } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -61,12 +61,12 @@ export default async function ShopDetail({ params, searchParams }: { params: Pro
     <>
       <PageHeader title={shop.name} description={`${shop.domain || shop.slug} · opened ${date(shop.createdAt)}`}
         actions={<><StatusBadge status={shop.status} waiting={shop.opensOnPayment} /><a href={shopUrl(shop.slug, shop.domain)} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>View shop</a></>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Stats four>
         <Stat label="Plan" value={shop.plan.name} detail={`${formatPaise(monthlyPrice(shop))} a month`} />
         <Stat label="Products" value={products} detail={`${onSale} on sale, of ${limits.products} allowed`} />
         <Stat label="Orders" value={orders} detail={lastOrder ? `Last on ${date(lastOrder.createdAt)}` : "None yet"} />
         <Stat label="Photos" value={showMb(photoMb)} detail={limits.photoMb === -1 ? "No limit" : `of ${showMb(limits.photoMb)} allowed`} />
-      </div>
+      </Stats>
       <Tabs label="Shop" name="tab" value={tab} tabs={[["", "Overview"], ["products", "Products", products], ["billing", "Plan and payments"], ["manage", "Manage"], ["history", "History"]]} />
       {tab === "" && (
         <>

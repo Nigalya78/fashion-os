@@ -131,7 +131,7 @@ describe("platform admin", () => {
     await expect(holdProduct(staff, shop, id, " ")).rejects.toThrow("Write why");
     await expect(holdProduct(staff, rival, id, "x")).rejects.toThrow("no longer exists");
     await holdProduct(staff, shop, id, "The photos belong to another brand");
-    expect(await row()).toMatchObject({ status: "DRAFT", blockedReason: "The photos belong to another brand" });
+    expect(await row()).toMatchObject({ status: "DRAFT", blockedReason: "The photos belong to another brand." });
     await expect(updateProduct(own, id, product)).rejects.toThrow("took this product off sale: The photos belong to another brand. ");
     await expect(duplicateProduct(own, id)).rejects.toThrow("off sale");
     await updateProduct(own, id, { ...product, status: "DRAFT", title: "Own bag" });

@@ -114,11 +114,16 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
   );
 }
 
+/** Three or four numbers in a row. Two side by side on a phone, so the page itself is near. */
+export function Stats({ children, four }: { children: ReactNode; four?: boolean }) {
+  return <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${four ? "xl:grid-cols-4" : "max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3"}`}>{children}</div>;
+}
+
 export function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
       <p className="text-sm text-stone-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 tabular-nums">{value}</p>
+      <p className="mt-1 break-words text-xl font-semibold tracking-tight text-stone-900 tabular-nums sm:mt-2 sm:text-2xl">{value}</p>
       {detail && <p className="mt-1 text-xs text-stone-500">{detail}</p>}
     </div>
   );

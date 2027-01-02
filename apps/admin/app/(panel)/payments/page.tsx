@@ -1,6 +1,6 @@
 import { countRefundsDue, formatPaise, incomeByMonth, isId } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
-import { Badge, buttonClasses, Card, CashIcon, EmptyState, PageHeader, Stat, Table } from "@fashionos/ui";
+import { Badge, buttonClasses, Card, CashIcon, EmptyState, PageHeader, Stat, Stats, Table } from "@fashionos/ui";
 import { ActionForm } from "@fashionos/ui/action-form";
 import Link from "next/link";
 import { checkPaymentsAction, refundPaymentAction } from "@/app/actions";
@@ -41,11 +41,11 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     <>
       <PageHeader title="Payments" description="What shops paid for their plans."
         actions={<a href={at("/payments/file")} download className={buttonClasses("secondary")}>Download for Excel</a>} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Stats>
         <Stat label="This month" value={formatPaise(months[1]!.paise)} detail={`${months[1]!.count} ${months[1]!.count === 1 ? "payment" : "payments"}`} />
         <Stat label="Last month" value={formatPaise(months[0]!.paise)} detail={`${months[0]!.count} ${months[0]!.count === 1 ? "payment" : "payments"}`} />
         <Stat label="Since the start" value={formatPaise(total._sum.amountPaise ?? 0)} />
-      </div>
+      </Stats>
       <Tabs label="Payments" name="show" value={open ? "open" : back ? "back" : ""} tabs={[["", "Received"], ["open", "Not finished"], ["back", "Sent back", due]]} />
       {open && (
         <Card className="text-sm">

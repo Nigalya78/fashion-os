@@ -48,7 +48,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ storeS
         </ol>
       ) : <Badge tone={statusTones[order.status]}>{statusLabels[order.status]}</Badge>}
 
-      {upi && !(order.status === "CANCELLED" && !order.paymentRef && !order.paidAt) && (
+      {upi && order.totalPaise > 0 && !(order.status === "CANCELLED" && !order.paymentRef && !order.paidAt) && (
         <Card title={order.paidAt ? "Paid by UPI" : order.paymentRef ? "Customer says they have paid" : "Waiting for the customer to pay"}>
           <p className="text-sm text-stone-600">
             {order.paymentRef && <>Reference number <strong className="select-all break-all font-mono text-stone-900">{order.paymentRef}</strong>. </>}

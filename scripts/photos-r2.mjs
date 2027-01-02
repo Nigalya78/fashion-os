@@ -38,17 +38,28 @@ let seen = false;
 let status = "no answer";
 for (let tries = 0; tries < 4 && !seen; tries++) {
   if (tries) await wait(1500);
-  const response = await fetch(shown(test)).catch(() => null);
-  if (response) status = response.status;
-  seen = !!response?.ok && Buffer.from(await response.arrayBuffer()).equals(sent);
+  // Whatever goes wrong here, the test photo still has to be removed below.
+  try {
+    const response = await fetch(shown(test), { signal: AbortSignal.timeout(15_000) });
+    status = response.status;
+    seen = response.ok && Buffer.from(await response.arrayBuffer()).equals(sent);
+  } catch (error) {
+    status = error.cause?.code ?? error.message;
+  }
 }
 await ask(test, "DELETE");
 console.log("✓ Photos can be deleted");
 if (!seen) stop(`The photo was saved, but ${publicUrl} did not show it (${status}). Turn on public access for this bucket and check MEDIA_PUBLIC_URL.`);
 console.log("✓ Shoppers can see them");
 
-const folder = resolve(process.env.MEDIA_DIR ?? resolve(import.meta.dirname, "../.data/uploads"));
-const files = (await readdir(folder, { recursive: true }).catch(() => []))
+// The apps run in their own folders, so a relative MEDIA_DIR counts from there (packages/core/src/media.ts).
+const folder = resolve(import.meta.dirname, "../apps/storefront", process.env.MEDIA_DIR ?? "../../.data/uploads");
+const found = await readdir(folder, { recursive: true }).catch((error) => {
+  // No folder yet only means no photos yet, unless somebody named the folder.
+  if (error.code === "ENOENT" && !process.env.MEDIA_DIR) return [];
+  return stop(`Could not read the photos in ${folder} (${error.code ?? error.message}). Nothing was copied.`);
+});
+const files = found
   .map((file) => file.replaceAll("\\", "/")).filter((file) => /^[\w-]{1,64}\/[a-f0-9]{32}(-s)?\.webp$/.test(file));
 let copied = 0;
 async function copyNext() {

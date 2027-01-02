@@ -9,7 +9,7 @@ let productB: string;
 let categoryB: string;
 
 async function makeShop(slug: string) {
-  const plan = await admin.plan.findUniqueOrThrow({ where: { code: "founding" } });
+  const plan = await admin.plan.findUniqueOrThrow({ where: { code: "starter" } });
   const store = await admin.store.create({ data: { slug, name: slug, planId: plan.id } });
   return store.id;
 }

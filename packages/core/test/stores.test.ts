@@ -29,12 +29,12 @@ afterAll(async () => {
 describe("signing up and creating a shop", () => {
   const slug = `lakshmi-${run}`;
 
-  it("creates the shop, owner, price lock and home page together", async () => {
+  it("creates the shop, owner and home page together", async () => {
     const store = await createStore(userId, { name: "Lakshmi", slug });
     const membership = await findMembership(userId, slug);
     expect(membership?.role).toBe("OWNER");
-    expect(membership?.store.plan.code).toBe("founding");
-    expect(membership?.store.planOverrides).toMatchObject({ lockedPricePaise: 49900 });
+    expect(membership?.store.plan.code).toBe("starter");
+    expect(membership?.store.plan.pricePaise).toBe(49900);
     const pages = await withStore(store.id, (tx) => tx.page.findMany());
     expect(pages.map((p) => p.slug)).toEqual(["home"]);
   });

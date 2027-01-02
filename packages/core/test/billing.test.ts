@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient, disconnectDb } from "@fashionos/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addMonths, addPlanMonths, feeFor, feeState, listPlanPayments, remindAboutFees, settlePlanPayments, startPlanPayment } from "../src/billing";
+import { addMonths, addPlanMonths, feeFor, feeState, listPlanPayments, remindAboutFees, settlePlanPayments, startPlanPayment, upgradeFee } from "../src/billing";
 import { createStore } from "../src/stores";
 
 interface Pay { id: string; amount: number; currency: string; status: string }
@@ -58,7 +58,9 @@ describe("dates and amounts", () => {
     const now = new Date("2027-01-10T00:00:00Z");
     const shop = { plan: { pricePaise: 999_00 }, planOverrides: { lockedPricePaise: 499_00, lockedUntil: "2027-04-01T00:00:00Z" }, paidUntil: null };
     expect(feeFor(shop, 1, now)).toBe(499_00);
-    expect(feeFor(shop, 12, now)).toBe(3 * 499_00 + 9 * 999_00);
+    // A year has two months free, in whole rupees.
+    expect(feeFor(shop, 12, now)).toBe(8740_00);
+    expect(feeFor({ plan: { pricePaise: 499_00 }, planOverrides: {}, paidUntil: null }, 12, now)).toBe(4990_00);
   });
 
   it("tells soon from late", () => {
@@ -69,14 +71,16 @@ describe("dates and amounts", () => {
 
 describe("paying", () => {
   it("is for the owner, and for the months on offer", async () => {
-    await expect(startPlanPayment(`${slug}-m`, slug, 1)).rejects.toThrow("Only the owner");
-    await expect(startPlanPayment(slug, slug, 5)).rejects.toThrow("Choose how many");
+    await expect(startPlanPayment(`${slug}-m`, slug, "starter", 1)).rejects.toThrow("Only the owner");
+    await expect(startPlanPayment(slug, slug, "starter", 5)).rejects.toThrow("Choose a pack");
+    await expect(startPlanPayment(slug, slug, "pro", 1)).rejects.toThrow("Choose a pack");
+    await expect(startPlanPayment(slug, slug, "growth", 0)).rejects.toThrow("Choose a pack");
   });
 
   it("counts a payment once, however often it is asked about", async () => {
     await set(null);
-    const first = await startPlanPayment(slug, slug, 1);
-    expect((await startPlanPayment(slug, slug, 1)).providerOrderId).toBe(first.providerOrderId);
+    const first = await startPlanPayment(slug, slug, "starter", 1);
+    expect((await startPlanPayment(slug, slug, "starter", 1)).providerOrderId).toBe(first.providerOrderId);
     expect(await settlePlanPayments(storeId)).toBe(0);
     pay(first.providerOrderId, 100);
     expect(await settlePlanPayments(storeId)).toBe(0);
@@ -87,7 +91,7 @@ describe("paying", () => {
     expect(Math.abs((await until())!.getTime() - addMonths(new Date(), 1).getTime())).toBeLessThan(60_000);
     // Paid early: no days are lost.
     const before = (await until())!;
-    const next = await startPlanPayment(slug, slug, 12);
+    const next = await startPlanPayment(slug, slug, "starter", 12);
     expect(next.providerOrderId).not.toBe(first.providerOrderId);
     pay(next.providerOrderId);
     await settlePlanPayments(storeId);
@@ -97,7 +101,7 @@ describe("paying", () => {
 
   it("lets a paused shop pay", async () => {
     await admin.store.update({ where: { id: storeId }, data: { status: "PAUSED" } });
-    expect((await startPlanPayment(slug, slug, 1)).amountPaise).toBeGreaterThan(0);
+    expect((await startPlanPayment(slug, slug, "starter", 1)).amountPaise).toBeGreaterThan(0);
     await admin.store.update({ where: { id: storeId }, data: { status: "ACTIVE" } });
   });
 });
@@ -130,14 +134,53 @@ it("opens a new shop with its first payment, and not before", async () => {
   const shop = await createStore(owner, { name: "New", slug: owner }, { payFirst: true });
   const now = () => admin.store.findUniqueOrThrow({ where: { id: shop.id }, select: { status: true, opensOnPayment: true } });
   expect(await now()).toEqual({ status: "PAUSED", opensOnPayment: true });
-  const { providerOrderId } = await startPlanPayment(owner, owner, 12);
+  const { providerOrderId } = await startPlanPayment(owner, owner, "growth", 12);
   await settlePlanPayments(shop.id);
   expect((await now()).status).toBe("PAUSED");
   pay(providerOrderId);
   await settlePlanPayments(shop.id);
   expect(await now()).toEqual({ status: "ACTIVE", opensOnPayment: false });
+  expect((await admin.store.findUniqueOrThrow({ where: { id: shop.id }, include: { plan: true } })).plan.code).toBe("growth");
   // Closed by staff for another reason: paying does not open it again.
   await admin.store.update({ where: { id: shop.id }, data: { status: "PAUSED" } });
   await addPlanMonths(`${slug}-a`, shop.id, { months: 1, amount: "", note: "x" });
   expect((await now()).status).toBe("PAUSED");
+});
+
+describe("moving up", () => {
+  const plan = { pricePaise: 499_00 };
+  const growth = { pricePaise: 999_00 };
+  const now = new Date("2027-01-10T00:00:00Z");
+  const left = (days: number) => upgradeFee({ plan, planOverrides: {}, paidUntil: new Date(now.getTime() + days * DAY) }, growth, now);
+
+  it("costs the difference for the time left, and no more than yearly buyers pay", () => {
+    expect(left(365 / 12)).toBe(500_00);
+    expect(left(365 / 24)).toBe(250_00);
+    expect(left(365)).toBe(5000_00);
+    expect(left(360)).toBe(5000_00);
+    expect(left(0.001)).toBe(100);
+    expect(left(-1)).toBe(0);
+  });
+
+  it("changes the pack at once and keeps the time", async () => {
+    const code = async () => (await admin.store.findUniqueOrThrow({ where: { id: storeId }, include: { plan: true } })).plan.code;
+    const end = new Date(Date.now() + 20 * DAY);
+    await set(end);
+    const older = await startPlanPayment(slug, slug, "starter", 1);
+    const up = await startPlanPayment(slug, slug, "growth", 0);
+    expect(up.amountPaise).toBeLessThan(500_00);
+    pay(up.providerOrderId);
+    await settlePlanPayments(storeId);
+    expect([await code(), await until()]).toEqual(["growth", end]);
+    // Begun before moving up, paid after: more time, same pack.
+    pay(older.providerOrderId);
+    await settlePlanPayments(storeId);
+    expect([await code(), await until()]).toEqual(["growth", addMonths(end, 1)]);
+    // Smaller again only once the paid time is over.
+    await expect(startPlanPayment(slug, slug, "starter", 1)).rejects.toThrow("Choose a pack");
+    await set(new Date(Date.now() - DAY));
+    pay((await startPlanPayment(slug, slug, "starter", 1)).providerOrderId);
+    await settlePlanPayments(storeId);
+    expect(await code()).toBe("starter");
+  });
 });

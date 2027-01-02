@@ -18,7 +18,7 @@ export function NewStoreForm({ host, payFirst }: { host: string; payFirst: boole
   const slug = custom ?? suggest(name);
 
   return (
-    <Card title="Create a shop" description={payFirst ? "Next you choose monthly or yearly payment, and your shop opens." : "It goes live at its own web address."}>
+    <Card title="Create a shop" description={payFirst ? "Next you choose a pack, monthly or yearly, and your shop opens." : "It goes live at its own web address."}>
       <form action={action} className="space-y-4">
         <Field label="Shop name" name="name" required minLength={2} maxLength={80} placeholder="Priya Boutique"
           value={name} onChange={(e) => setName(e.target.value)} aria-invalid={state.field === "name"} />

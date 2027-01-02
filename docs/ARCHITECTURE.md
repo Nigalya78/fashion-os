@@ -92,8 +92,8 @@ audit entries, or make anyone a platform admin.
 - Stock cannot go below zero (database check). Checkout will use a conditional `UPDATE`.
 - Plan limits are rows in `Plan`, with per-shop `planOverrides`. Seeding never overwrites them.
 - An account can own one shop; each shop has its own plan.
-- The first 50 shops get the founding plan and a price locked for 12 months. An advisory lock
-  stops two sign-ups taking the last place.
+- Two packs, Starter and Growth, paid a month or a year ahead; a year costs ten months. The owner chooses
+  one while opening the shop, and can move up by paying the difference for the time left.
 
 ## Differences from the blueprint
 

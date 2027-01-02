@@ -4,7 +4,7 @@ import { emailReady, sendEmail } from "./email";
 import { formatPaise } from "./money";
 import { askRazorpay, findPaid, RazorpayError, type RazorpayKeys } from "./online-payment";
 import { OrderError } from "./orders";
-import { monthlyPrice } from "./plans";
+import { monthlyPrice, type PlanSource } from "./plans";
 import { change, PlatformError } from "./platform";
 import { findMembership } from "./stores";
 
@@ -38,10 +38,37 @@ export function addMonths(from: Date, months: number): Date {
 interface Priced { plan: { pricePaise: number }; planOverrides: unknown; paidUntil: Date | null }
 const startOf = (paidUntil: Date | null, now: Date) => (paidUntil && paidUntil > now ? paidUntil : now);
 
-/** Each month at the price that holds when it starts, so a founding price counts for exactly as long as promised. */
+/** A year costs as much as this many months. */
+export const YEAR_COSTS = 10;
+/** Whole rupees, never more than promised. */
+const forYear = (paise: number) => Math.floor((paise * YEAR_COSTS) / 12 / 100) * 100;
+
+/** Each month at the price that holds when it starts, so a locked price counts for exactly as long as promised. A year has two months free. */
 export function feeFor(store: Priced, months: number, now = new Date()): number {
   const start = startOf(store.paidUntil, now);
-  return Array.from({ length: months }, (_, i) => monthlyPrice(store, addMonths(start, i))).reduce((a, b) => a + b, 0);
+  const total = Array.from({ length: months }, (_, i) => monthlyPrice(store, addMonths(start, i))).reduce((a, b) => a + b, 0);
+  return months === 12 ? forYear(total) : total;
+}
+
+/** Moving up now: the difference for the time already paid, with a year's discount for each whole year. */
+export function upgradeFee(store: Priced, to: { pricePaise: number }, now = new Date()): number {
+  const more = to.pricePaise - monthlyPrice(store, now);
+  if (!store.paidUntil || store.paidUntil <= now || more <= 0) return 0;
+  const months = (store.paidUntil.getTime() - now.getTime()) / (DAY * 365) * 12;
+  const paidFor = Math.floor(months / 12) * YEAR_COSTS + Math.min(YEAR_COSTS, months % 12);
+  return Math.max(100, Math.floor((more * paidFor) / 100) * 100);
+}
+
+/** The packs a shop can choose from now, smallest first. While there is paid time left, only its own and bigger ones. */
+export async function listPacks(store: Priced & PlanSource & { planId: string }, now = new Date()) {
+  const plans = await getDb().plan.findMany({ where: { OR: [{ isPublic: true }, { id: store.planId }] }, orderBy: { pricePaise: "asc" } });
+  const running = !!store.paidUntil && store.paidUntil > now;
+  const mine = plans.find((p) => p.id === store.planId)!;
+  return plans
+    // An old pack that is no longer offered can be left, but not chosen.
+    .filter((p) => p.isPublic || (running && p.id === mine.id) || plans.every((x) => !x.isPublic))
+    .filter((p) => !running || p.id === mine.id || p.pricePaise > mine.pricePaise)
+    .map((plan) => ({ plan, upgrade: running && plan.id !== mine.id, as: plan.id === mine.id ? store : { ...store, plan, planOverrides: {} } }));
 }
 
 export type FeeState = "new" | "paid" | "soon" | "late";
@@ -59,33 +86,43 @@ async function ownedShop(userId: string, storeSlug: string) {
 }
 
 /** What the payment window needs. An unfinished payment for the same thing is used again. */
-export async function startPlanPayment(userId: string, storeSlug: string, wanted: number) {
-  const months = PAY_MONTHS.find((m) => m === wanted);
-  if (!months) throw new OrderError("Choose how many months to pay for");
+export async function startPlanPayment(userId: string, storeSlug: string, code: string, wanted: number) {
   const store = await ownedShop(userId, storeSlug);
   const keys = platformKeys();
   if (!keys) throw new OrderError("Paying online is not open yet. Please contact FashionOS.");
-  const amountPaise = feeFor(store, months);
+  const pack = (await listPacks(store)).find((p) => p.plan.code === code);
+  const months = pack?.upgrade ? [0].find((m) => m === wanted) : PAY_MONTHS.find((m) => m === wanted);
+  if (!pack || months === undefined) throw new OrderError("Choose a pack, and monthly or yearly");
+  const planId = pack.plan.id;
+  const amountPaise = pack.upgrade ? upgradeFee(store, pack.plan) : feeFor(pack.as, months);
   if (!amountPaise) throw new OrderError("Your plan is free, so there is nothing to pay");
   const open = await getDb().planPayment.findFirst({
-    where: { storeId: store.id, status: "CREATED", months, amountPaise, providerOrderId: { not: null }, createdAt: { gt: new Date(Date.now() - DAY) } },
+    where: { storeId: store.id, status: "CREATED", planId, months, amountPaise, providerOrderId: { not: null }, createdAt: { gt: new Date(Date.now() - DAY) } },
     orderBy: { createdAt: "desc" },
   });
   let providerOrderId = open?.providerOrderId;
   if (!providerOrderId) {
-    const made = await askRazorpay<{ id: string }>(keys, "/orders", { amount: amountPaise, currency: "INR", receipt: store.id, notes: { shop: store.slug, months: String(months) } });
+    const made = await askRazorpay<{ id: string }>(keys, "/orders", { amount: amountPaise, currency: "INR", receipt: store.id, notes: { shop: store.slug, pack: code, months: String(months) } });
     providerOrderId = made.id;
-    await getDb().planPayment.create({ data: { storeId: store.id, months, amountPaise, providerOrderId } });
+    await getDb().planPayment.create({ data: { storeId: store.id, planId, months, amountPaise, providerOrderId } });
   }
-  return { keyId: keys.keyId, providerOrderId, amountPaise, months };
+  return { keyId: keys.keyId, providerOrderId, amountPaise, months, pack: pack.plan.name };
 }
 
 /** Moves the paid time on, opens a new shop, and says from when to when. The shop's row must be locked. */
-async function extend(tx: Prisma.TransactionClient, storeId: string, months: number, now: Date) {
-  const { paidUntil, opensOnPayment } = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { paidUntil: true, opensOnPayment: true } });
+async function extend(tx: Prisma.TransactionClient, storeId: string, months: number, now: Date, planId?: string | null) {
+  const { paidUntil, opensOnPayment, planId: had, planOverrides, plan } = await tx.store.findUniqueOrThrow({
+    where: { id: storeId }, select: { paidUntil: true, opensOnPayment: true, planId: true, planOverrides: true, plan: { select: { pricePaise: true } } },
+  });
+  const to = planId && planId !== had ? await tx.plan.findUniqueOrThrow({ where: { id: planId } }) : null;
+  // A payment begun before moving up must not move the shop down again.
+  const moves = to && !(paidUntil && paidUntil > now && to.pricePaise < plan.pricePaise);
+  // A locked price belonged to the old pack. Extra room given by staff stays.
+  const { lockedPricePaise: _, lockedUntil: __, ...room } = (planOverrides ?? {}) as Record<string, Prisma.InputJsonValue>;
   const fromDate = startOf(paidUntil, now);
-  const untilDate = addMonths(fromDate, months);
-  await tx.store.update({ where: { id: storeId }, data: { paidUntil: untilDate, ...(opensOnPayment && { status: "ACTIVE", opensOnPayment: false }) } });
+  // Moving up changes the pack, not the time.
+  const untilDate = months ? addMonths(fromDate, months) : (paidUntil ?? now);
+  await tx.store.update({ where: { id: storeId }, data: { paidUntil: untilDate, ...(moves && { planId: to.id, planOverrides: room }), ...(opensOnPayment && { status: "ACTIVE", opensOnPayment: false }) } });
   return { fromDate, untilDate };
 }
 
@@ -108,7 +145,7 @@ export async function settlePlanPayments(storeId?: string): Promise<number> {
         const { count } = await tx.planPayment.updateMany({ where: { id: row.id, status: "CREATED" }, data: { status: "PAID", providerPaymentId: paid.id, paidAt: now } });
         // Somebody else counted it a moment ago.
         if (!count) return;
-        await tx.planPayment.update({ where: { id: row.id }, data: await extend(tx, row.storeId, row.months, now) });
+        await tx.planPayment.update({ where: { id: row.id }, data: await extend(tx, row.storeId, row.months, now, row.planId) });
         settled++;
       });
     } catch (error) {
@@ -125,7 +162,7 @@ export async function hasOpenPlanPayment(storeId: string): Promise<boolean> {
 }
 
 export function listPlanPayments(storeId: string, take = 12) {
-  return getDb().planPayment.findMany({ where: { storeId, status: "PAID" }, orderBy: { paidAt: "desc" }, take });
+  return getDb().planPayment.findMany({ where: { storeId, status: "PAID" }, orderBy: { paidAt: "desc" }, take, include: { plan: { select: { name: true } } } });
 }
 
 /** FashionOS staff write down money that came another way, or give free months. */
@@ -165,7 +202,7 @@ export async function remindAboutFees(now = Date.now()): Promise<number> {
     const late = shop.paidUntil!.getTime() <= now;
     const done = await sendEmail({
       to, subject: late ? `The monthly fee for ${shop.name} is due` : `${shop.name} is paid until ${day}`,
-      lines: [late ? `The time you paid for ended on ${day}. Your shop is still open.` : `Your shop is paid until ${day}. Pay before then and nothing changes: no days are lost.`, `One month is ${formatPaise(fee)}.`],
+      lines: [late ? `The time you paid for ended on ${day}. Your shop is still open.` : `Your shop is paid until ${day}. Pay before then and nothing changes: no days are lost.`, `One month is ${formatPaise(fee)}. A year is ${formatPaise(feeFor(shop, 12))}, which is two months free.`],
       button: { label: "Pay for your plan", url: `${process.env.DASHBOARD_URL ?? "http://localhost:3001"}/${shop.slug}/plan` },
       key: `fee-${shop.id}-${shop.paidUntil!.getTime()}-${late ? "late" : "soon"}`,
     });

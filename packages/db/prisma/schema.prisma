@@ -83,6 +83,7 @@ model Plan {
   limits     Json
   isPublic   Boolean @default(true)
   stores     Store[]
+  payments   PlanPayment[]
 }
 
 model Store {
@@ -146,6 +147,9 @@ model Store {
 model PlanPayment {
   id                String        @id @default(cuid())
   storeId           String
+  /// The pack it is for. Blank when staff only added time.
+  planId            String?
+  /// None when moving up to a bigger pack for the time already paid.
   months            Int
   amountPaise       Int
   status            PaymentStatus @default(CREATED)
@@ -159,6 +163,7 @@ model PlanPayment {
   fromDate          DateTime?
   untilDate         DateTime?
   store             Store         @relation(fields: [storeId], references: [id])
+  plan              Plan?         @relation(fields: [planId], references: [id])
 
   @@index([storeId, createdAt])
   @@index([status, createdAt])

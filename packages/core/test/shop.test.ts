@@ -120,6 +120,7 @@ describe("shop details and staff", () => {
   });
 
   it("lets an invite link be used once, within the plan's limit", async () => {
+    await admin.store.update({ where: { id: shop.id }, data: { planOverrides: { staffLogins: 1 } } });
     const token = await createInvite(owner, slug, "STAFF");
     await expect(createInvite(owner, slug, "STAFF")).rejects.toThrow("plan allows 1");
     await expect(createInvite(helper, slug, "STAFF")).rejects.toThrow("owner");
@@ -265,15 +266,16 @@ describe("platform staff", () => {
     await expect(setShopStatus(staff, shop.id, "PAUSED", "")).rejects.toThrow("why");
     await setShopStatus(staff, shop.id, "PAUSED", "Checking a complaint");
     await setShopStatus(staff, shop.id, "ACTIVE", "");
+    await admin.store.update({ where: { id: shop.id }, data: { planOverrides: { lockedPricePaise: 29900, lockedUntil: new Date(Date.now() + 86_400_000).toISOString() } } });
     await setShopLimits(staff, shop.id, { products: "900", categories: "" });
     const saved = await admin.store.findUniqueOrThrow({ where: { id: shop.id }, include: { plan: true } });
-    expect(saved.planOverrides).toMatchObject({ products: 900, lockedPricePaise: expect.any(Number) });
+    expect(saved.planOverrides).toMatchObject({ products: 900, lockedPricePaise: 29900 });
     expect(getLimits(saved).products).toBe(900);
-    expect(monthlyPrice(saved)).toBe((saved.planOverrides as { lockedPricePaise: number }).lockedPricePaise);
-    const starter = await admin.plan.findUniqueOrThrow({ where: { code: "starter" } });
-    await setShopPlan(staff, shop.id, starter.id);
+    expect(monthlyPrice(saved)).toBe(29900);
+    const growth = await admin.plan.findUniqueOrThrow({ where: { code: "growth" } });
+    await setShopPlan(staff, shop.id, growth.id);
     const moved = await admin.store.findUniqueOrThrow({ where: { id: shop.id }, include: { plan: true } });
-    expect(monthlyPrice(moved)).toBe(starter.pricePaise);
+    expect(monthlyPrice(moved)).toBe(growth.pricePaise);
     expect(moved.planOverrides).toEqual({ products: 900 });
     expect(await admin.auditLog.count({ where: { storeId: shop.id, actorId: staff } })).toBe(4);
   });

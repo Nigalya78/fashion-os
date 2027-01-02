@@ -1,4 +1,4 @@
-import { formatPaise, getLimits, showMb } from "@fashionos/core";
+import { feeFor, formatPaise, getLimits, showMb } from "@fashionos/core";
 import { getDb } from "@fashionos/db";
 import { CheckIcon, Wordmark } from "@fashionos/ui";
 import type { Metadata } from "next";
@@ -40,7 +40,7 @@ const ownDomains = !!process.env.DOMAINS_VERCEL_PROJECT;
 const questions = [
   ["Do I need to know computers?", "If you can use WhatsApp, you can use this. Everything is a short form, and it all works on your phone."],
   ["When do I pay?", "When you open your shop, for a month or a year ahead. Nothing is taken from your account by itself: we remind you before the time is over."],
-  ["Do you take a share of my sales?", "No. You pay the monthly price and nothing per order. If you connect Razorpay, they charge their own fee on online payments."],
+  ["Do you take a share of my sales?", "No. You pay for your pack and nothing per order. If you connect Razorpay, they charge their own fee on online payments."],
   ["What will my shop's address be?", ownDomains ? "You choose the name, and it is ready at once. If you own a domain name, your shop can use that too." : "You choose the name, and it is ready at once. Using a domain name you already own is not possible yet; we are working on it."],
   ["Can my staff use it too?", "Yes. Invite them with a link. They can look after products and orders, but not payments or your shop's settings."],
   ["Can I change the design later?", "Any time. Your products, orders and customers stay exactly as they are."],
@@ -107,7 +107,7 @@ export default async function Website() {
                 <h2 className={heading}>{plans.length === 1 ? "One price, every month" : "Prices"}</h2>
                 <p className="mt-4 max-w-md text-lg leading-relaxed text-stone-600">No commission on your sales, however much you sell.</p>
               </div>
-              <ul className={plans.length === 1 ? "" : "mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3"}>
+              <ul className={plans.length === 1 ? "" : "mt-10 grid gap-5 md:grid-cols-2"}>
                 {plans.map((plan) => {
                   const limits = getLimits({ plan, planOverrides: {} });
                   const many = (n: number, one: string, more: string) => (n === -1 ? `Unlimited ${more}` : `${n.toLocaleString("en-IN")} ${n === 1 ? one : more}`);
@@ -115,6 +115,7 @@ export default async function Website() {
                     <li key={plan.name} className="rounded-2xl border border-stone-300 p-6 sm:p-8">
                       <h3 className="font-semibold text-brand-700">{plan.name}</h3>
                       <p className="mt-2"><span className="font-display text-5xl font-semibold">{formatPaise(plan.pricePaise)}</span> <span className="text-stone-600">a month</span></p>
+                      <p className="mt-2 text-stone-600">or {formatPaise(feeFor({ plan, planOverrides: {}, paidUntil: null }, 12))} a year: two months free</p>
                       <ul className="mt-6 space-y-3">
                         {[many(limits.products, "product", "products"), `${limits.photoMb === -1 ? "Unlimited room" : showMb(limits.photoMb)} for photos`, "All three designs", "Cash on delivery, UPI and Razorpay", `You and ${many(limits.staffLogins, "staff login", "staff logins")}`, ...(limits.fullReports ? ["Sales reports for the whole year"] : [])].map((line) => (
                           <li key={line} className="flex gap-3"><CheckIcon className="mt-1 h-4 w-4 flex-none text-brand-600" /> {line}</li>

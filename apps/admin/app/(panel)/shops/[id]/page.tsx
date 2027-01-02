@@ -84,7 +84,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
             <Field label="Why" name="reason" maxLength={200} hint="Needed unless the shop is being made active." />
           </ActionForm>
         </Card>
-        <Card title="Plan" description="Moving plans ends any locked founding price.">
+        <Card title="Plan" description="Moving packs ends any locked price. It does not change how long the shop has paid for.">
           <ActionForm action={shopPlanAction.bind(null, shop.id)} submit="Change plan" confirm={`Change the plan of ${shop.name}?`}>
             <Select label="Plan" name="planId" defaultValue={shop.planId}>
               {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}, {formatPaise(plan.pricePaise)} a month</option>)}
@@ -96,7 +96,7 @@ export default async function ShopDetail({ params }: { params: Promise<{ id: str
         <p className="mb-4"><FeeBadge state={feeState(shop.paidUntil)} /></p>
         {payments.length > 0 && (
           <ul className="mb-5 space-y-1 text-sm text-stone-600">
-            {payments.map((p) => <li key={p.id} className="break-words">{date(p.paidAt!)}: {p.amountPaise ? formatPaise(p.amountPaise) : "free"}, {p.months === 1 ? "1 month" : `${p.months} months`}. {p.note || `Razorpay ${p.providerPaymentId}`}</li>)}
+            {payments.map((p) => <li key={p.id} className="break-words">{date(p.paidAt!)}: {p.amountPaise ? formatPaise(p.amountPaise) : "free"}, {p.plan && `${p.plan.name}, `}{p.months === 0 ? "moved up" : p.months === 1 ? "1 month" : `${p.months} months`}. {p.note || `Razorpay ${p.providerPaymentId}`}</li>)}
           </ul>
         )}
         <ActionForm action={shopFeeAction.bind(null, shop.id)} submit="Add months" confirm={`Add paid time to ${shop.name}?`} resetOnSave>

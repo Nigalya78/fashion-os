@@ -8,7 +8,7 @@ await seedPlans(db);
 // Two demo shops, only for a local database, to show subdomain routing.
 const host = new URL(requireEnv("DATABASE_ADMIN_URL")).hostname;
 if (host === "127.0.0.1" || host === "localhost") {
-  const plan = await db.plan.findUniqueOrThrow({ where: { code: "founding" } });
+  const plan = await db.plan.findUniqueOrThrow({ where: { code: "starter" } });
   const demos = [
     { slug: "priya", name: "Priya Boutique", theme: { primaryColor: "#9d174d", backgroundColor: "#fff7fb" } },
     { slug: "meena", name: "Meena Silks", theme: { primaryColor: "#065f46", backgroundColor: "#f4fbf7" } },

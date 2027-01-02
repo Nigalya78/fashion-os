@@ -4,11 +4,11 @@ import { formatPaise } from "@fashionos/core/money";
 import { Button } from "@fashionos/ui";
 import { usePayWindow } from "@fashionos/ui/pay-window";
 
-export function PayPlan({ keyId, providerOrderId, amountPaise, months, email, shop, back }: {
-  keyId: string; providerOrderId: string; amountPaise: number; months: number; email: string; shop: string; back: string;
+export function PayPlan({ keyId, providerOrderId, amountPaise, what, email, shop, back }: {
+  keyId: string; providerOrderId: string; amountPaise: number; what: string; email: string; shop: string; back: string;
 }) {
   const { state, open } = usePayWindow({
-    keyId, providerOrderId, amountPaise, back, name: "FashionOS", description: `${shop}, ${months === 1 ? "1 month" : `${months} months`}`, prefill: { email }, color: () => "#8f2a56",
+    keyId, providerOrderId, amountPaise, back, name: "FashionOS", description: `${shop}: ${what}`, prefill: { email }, color: () => "#8f2a56",
   });
   if (state === "failed") {
     return (

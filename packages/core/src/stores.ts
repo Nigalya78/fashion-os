@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseHost } from "./host";
 import { storeSlugSchema } from "./slug";
 
-export const FOUNDING_PLACES = 50;
 export class ShopLimitError extends Error {
   constructor() {
     super("Your account already has a shop. Each account can have one.");
@@ -28,29 +27,20 @@ export async function createStore(userId: string, input: z.input<typeof newStore
   const { name, slug } = newStoreSchema.parse(input);
   try {
     return await getDb().$transaction(async (tx) => {
-      // Serialise sign-ups so two shops cannot both take the last founding place.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('founding-places'))::text`;
+      // One at a time for each person, so that two clicks do not make two shops.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))::text`;
       // One subscription, one shop: an account owns at most one.
       if (await tx.membership.findFirst({ where: { userId, role: "OWNER" }, select: { id: true } })) {
         throw new ShopLimitError();
       }
-      const founding = await tx.plan.findUniqueOrThrow({ where: { code: "founding" } });
-      // Somebody who never paid does not keep a place for ever.
-      const taken = await tx.store.count({ where: { planId: founding.id, NOT: { opensOnPayment: true, createdAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } } });
-      const isFounding = taken < FOUNDING_PLACES;
-      const plan = isFounding ? founding : await tx.plan.findUniqueOrThrow({ where: { code: "starter" } });
-
-      // Price promise: the founding price is fixed for 12 months.
-      const lockedUntil = new Date();
-      lockedUntil.setFullYear(lockedUntil.getFullYear() + 1);
-
+      // The smaller pack, until the owner chooses while paying.
+      const plan = await tx.plan.findUniqueOrThrow({ where: { code: "starter" } });
       const store = await tx.store.create({
         data: {
           name,
           slug,
           planId: plan.id,
           ...(payFirst && { status: "PAUSED", opensOnPayment: true }),
-          planOverrides: isFounding ? { lockedPricePaise: plan.pricePaise, lockedUntil: lockedUntil.toISOString() } : {},
           memberships: { create: { userId, role: "OWNER" } },
         },
       });
@@ -59,9 +49,7 @@ export async function createStore(userId: string, input: z.input<typeof newStore
           actorId: userId,
           storeId: store.id,
           action: "store.created",
-          data: isFounding
-            ? { plan: plan.code, lockedPricePaise: plan.pricePaise, lockedUntil: lockedUntil.toISOString() }
-            : { plan: plan.code },
+          data: { plan: plan.code },
         },
       });
       await setStoreContext(tx, store.id);
